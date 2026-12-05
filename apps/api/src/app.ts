@@ -15,6 +15,8 @@ import { aiRoutes } from "./routes/ai.js";
 import { uploadRoutes } from "./routes/uploads.js";
 import { billingRoutes } from "./routes/billing.js";
 import { chatRoutes } from "./routes/chat.js";
+import { socialRoutes } from "./routes/social.js";
+import { createBot, type Bot } from "./telegram/bot.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
 import { HttpError } from "./lib/errors.js";
 
@@ -32,11 +34,13 @@ export interface AppOptions {
   ai?: AiProvider;
   /** Yangi ish navbatga qoʻshilganda ishchini uygʻotadi */
   onJobCreated?: () => void;
+  bot?: Bot | null;
 }
 
 export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const ai = options.ai ?? createProvider(env);
   const onJobCreated = options.onJobCreated ?? (() => {});
+  const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
@@ -65,11 +69,12 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   }
   app.use("/api", meRoutes(db, env));
   app.use("/api", draftRoutes(db));
-  app.use("/api", jobRoutes(db, env, onJobCreated));
+  app.use("/api", jobRoutes(db, env, onJobCreated, bot));
   app.use("/api", aiRoutes(db, ai));
   app.use("/api", uploadRoutes(db, env));
   app.use("/api", billingRoutes(db, env));
   app.use("/api", chatRoutes(db, ai, onJobCreated));
+  app.use("/api", socialRoutes(db, env));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

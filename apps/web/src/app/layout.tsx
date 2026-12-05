@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
 import { PreferencesProvider } from "@/components/preferences";
+import { RefCapture } from "@/components/ref-capture";
 import "./globals.css";
 
 const font = Onest({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-app" });
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh font-sans antialiased">
+        <RefCapture />
         <PreferencesProvider>{children}</PreferencesProvider>
       </body>
     </html>

@@ -61,6 +61,15 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Takroriy tasdiqlash** → `chat:<suhbat>:<buyurtma>` kaliti → ikki marta bosilsa ham bitta ish.
 - **Boʻsh suhbatlar** → sahifaga kirishda yozuv yaratilmaydi, faqat birinchi xabar yoki tanlovda.
 
+## 8-bosqich
+
+- **Referal kodi** → foydalanuvchi IDsi; `?ref=` 30 kunlik cookie da, birinchi havola ustun; bot `/start ref_ID` esa `BotUser` jadvalida.
+- **Referal puli qayerga?** → bonus balansga (naqdlashtirib boʻlmaydi) → soxta hisoblar bilan suiisteʼmol zarari cheklangan. Baribir admin kuzatishi kerak.
+- **12 oy qachondan?** → doʻst roʻyxatdan oʻtgan kundan.
+- **Telegramga yuborish** → ish tayyor boʻlganda avtomatik (hisob bogʻlangan boʻlsa) va sahifadagi tugma orqali. Haqiqiy token bilan sinalmagan, soxta `fetch` bilan test qilingan.
+- **Bot long polling** → webhook sozlash shart emas; API servisi bitta nusxada ishlashi kerak (`TELEGRAM_BOT_POLLING`).
+- **Eʼlonlar** → har foydalanuvchiga alohida bildirishnoma yoziladi → oʻqilgan holati uchun qoʻshimcha jadval shart emas.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

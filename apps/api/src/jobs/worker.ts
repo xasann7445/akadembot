@@ -7,6 +7,7 @@ import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage, type Storage } from "../files/storage.js";
 import { notify } from "../notify/index.js";
+import { rewardFirstJob } from "../referral/rewards.js";
 import { GENERATORS } from "./generators/index.js";
 import { hub } from "./hub.js";
 import type { GeneratedOutput, Generator } from "./types.js";
@@ -21,7 +22,7 @@ export interface WorkerDeps {
   env: Env;
   ai: AiProvider;
   generators?: Partial<Record<string, Generator>>;
-  /** Ish muvaffaqiyatli tugagach (referal, Telegram) */
+  /** Ish muvaffaqiyatli tugagach (Telegramga yuborish) */
   onDone?: (job: Job) => Promise<void>;
 }
 
@@ -86,6 +87,7 @@ async function completeJob(db: Db, storage: Storage, job: Job, folder: string, o
       })),
     });
     await captureCharge(tx, job.id);
+    await rewardFirstJob(tx, job.userId);
     await notify(tx, job.userId, "jobDone", { title: job.title }, `/tasks/${job.id}`);
     return true;
   });

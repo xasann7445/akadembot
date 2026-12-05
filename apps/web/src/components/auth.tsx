@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { Locale, MeDto, Theme } from "@akadembot/shared";
 import { api, ApiError } from "@/lib/api";
 import { usePreferences } from "./preferences";
@@ -48,6 +48,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error instanceof ApiError && error.status === 401) router.replace("/login");
     }
   }, [router]);
+
+  // Balans va oʻqilmaganlar soni sahifa almashganda va har daqiqada yangilanadi.
+  const pathname = usePathname();
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => void refresh(), 60_000);
+    return () => clearInterval(timer);
+  }, [pathname, refresh]);
 
   const save = useCallback((body: { locale?: Locale; theme?: Theme }) => {
     setMe((current) => (current ? { ...current, ...body } : current));

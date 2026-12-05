@@ -5,6 +5,7 @@ import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { findSoffice, toPdf } from "../documents/pdf.js";
 import { createStorage, safeName } from "../files/storage.js";
+import type { Bot } from "../telegram/bot.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
@@ -22,7 +23,7 @@ const createBody = z.object({
 
 const PAGE = 20;
 
-export function jobRoutes(db: Db, env: Env, onJobCreated: () => void) {
+export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot | null = null) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
   const soffice = findSoffice(env.SOFFICE_PATH);
@@ -152,6 +153,17 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void) {
       });
     }
     res.json(toJobDetail(await own(job.id, job.userId), true));
+  });
+
+  router.post("/jobs/:id/telegram", requireAuth, async (req, res) => {
+    const job = await own(String(req.params.id), req.user!.id);
+    if (!bot) throw new HttpError(503, "telegram_not_configured");
+    if (job.status !== "DONE") throw new HttpError(409, "job_active");
+    const result = await bot.sendJob(job);
+    if (result === "not_linked") throw new HttpError(409, "telegram_not_linked");
+    if (result === "not_started") throw new HttpError(409, "telegram_not_started");
+    if (result === "failed") throw new HttpError(502, "telegram_failed");
+    res.json({ ok: true });
   });
 
   router.get("/jobs/:id/images/:name", requireAuth, async (req, res) => {

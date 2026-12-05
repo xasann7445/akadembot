@@ -1,0 +1,66 @@
+const uz = {
+  markedRead: "Barchasi oʻqilgan",
+  help: "Yordam",
+  helpText: "Savolingizni yozing, javob bildirishnomaga keladi.",
+  helpPlaceholder: "Savolingiz…",
+  send: "Yuborish",
+  you: "Siz",
+  support: "Yordam xizmati",
+  telegramWrite: "Telegramda yozish",
+  invite: "Doʻstlarni taklif qilish",
+  inviteText: "Doʻstingiz birinchi ishini olsa, sizga {bonus} soʻm bonus. Toʻlovlaridan {months} oy davomida {percent}% bonus.",
+  siteLink: "Sayt havolasi",
+  botLink: "Bot havolasi",
+  copy: "Nusxalash",
+  copied: "Nusxalandi",
+  share: "Ulashish",
+  shareText: "AkademBot: taqdimot, referat va insho tayyorlaydigan yordamchi.",
+  invited: "Taklif qilinganlar",
+  earned: "Ishlangan bonus",
+};
+
+export type SocialStrings = typeof uz;
+
+const ru: SocialStrings = {
+  markedRead: "Всё прочитано",
+  help: "Помощь",
+  helpText: "Напишите вопрос — ответ придёт в уведомления.",
+  helpPlaceholder: "Ваш вопрос…",
+  send: "Отправить",
+  you: "Вы",
+  support: "Поддержка",
+  telegramWrite: "Написать в Telegram",
+  invite: "Пригласить друзей",
+  inviteText: "Когда друг получит первую работу, вам {bonus} сум бонуса. С его пополнений — {percent}% бонусом в течение {months} мес.",
+  siteLink: "Ссылка на сайт",
+  botLink: "Ссылка на бота",
+  copy: "Копировать",
+  copied: "Скопировано",
+  share: "Поделиться",
+  shareText: "AkademBot — помощник для презентаций, рефератов и эссе.",
+  invited: "Приглашено",
+  earned: "Получено бонусов",
+};
+
+const en: SocialStrings = {
+  markedRead: "All read",
+  help: "Help",
+  helpText: "Write your question; the answer arrives in notifications.",
+  helpPlaceholder: "Your question…",
+  send: "Send",
+  you: "You",
+  support: "Support",
+  telegramWrite: "Message us on Telegram",
+  invite: "Invite friends",
+  inviteText: "When a friend receives their first work you get a {bonus} soʻm bonus, plus {percent}% of their top-ups for {months} months.",
+  siteLink: "Website link",
+  botLink: "Bot link",
+  copy: "Copy",
+  copied: "Copied",
+  share: "Share",
+  shareText: "AkademBot: a helper for presentations, reports and essays.",
+  invited: "Invited",
+  earned: "Bonus earned",
+};
+
+export const social = { uz, ru, en };

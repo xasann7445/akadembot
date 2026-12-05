@@ -1,11 +1,9 @@
 import type { Prisma, TopUpRequest } from "@prisma/client";
+import { rewardTopUp } from "../referral/rewards.js";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { notify } from "../notify/index.js";
 import { lockUser } from "./ledger.js";
-
-/** Tasdiqlangan toʻlovdan keyingi qoʻshimcha amallar (referal) shu tranzaksiyada. */
-export type TopUpHook = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<void>;
 
 /** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
 async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string }) {
@@ -35,7 +33,7 @@ async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpReque
   await notify(tx, topUp.userId, "promoApplied", { amount: bonus }, "/balance");
 }
 
-export function approveTopUp(db: Db, id: string, hooks: TopUpHook[] = []) {
+export function approveTopUp(db: Db, id: string) {
   return db.$transaction(async (tx) => {
     const topUp = await review(tx, id, { status: "APPROVED" });
     await lockUser(tx, topUp.userId);
@@ -45,7 +43,7 @@ export function approveTopUp(db: Db, id: string, hooks: TopUpHook[] = []) {
     });
     await notify(tx, topUp.userId, "topUpApproved", { amount: topUp.amount }, "/balance");
     await applyPercentPromo(tx, topUp);
-    for (const hook of hooks) await hook(tx, topUp);
+    await rewardTopUp(tx, topUp);
     return topUp;
   });
 }

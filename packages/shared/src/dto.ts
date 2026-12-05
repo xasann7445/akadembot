@@ -21,6 +21,8 @@ export interface PublicConfigDto {
   googleEnabled: boolean;
   devLogin: boolean;
   signupBonus: number;
+  /** "Telegramda yozish" havolasi */
+  supportUrl: string | null;
 }
 
 export type JobStatusDto = "queued" | "processing" | "done" | "failed";
@@ -132,4 +134,30 @@ export interface ChatSummaryDto {
   id: string;
   title: string;
   updatedAt: string;
+}
+
+export interface ReferralDto {
+  siteLink: string;
+  botLink: string | null;
+  invited: number;
+  earned: number;
+  inviterBonus: number;
+  percent: number;
+  months: number;
+}
+
+export interface NotificationDto {
+  id: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface SupportMessageDto {
+  id: string;
+  fromAdmin: boolean;
+  body: string;
+  createdAt: string;
 }

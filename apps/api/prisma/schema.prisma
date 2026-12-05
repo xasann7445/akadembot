@@ -316,6 +316,13 @@ model Notification {
   @@index([userId, createdAt])
 }
 
+/// Botga /start bosganlar (referal havolasi roʻyxatdan oʻtishgacha shu yerda turadi)
+model BotUser {
+  telegramId String   @id
+  referrerId String?
+  createdAt  DateTime @default(now())
+}
+
 model SupportMessage {
   id        String    @id @default(cuid())
   userId    String

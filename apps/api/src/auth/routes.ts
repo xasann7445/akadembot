@@ -12,6 +12,12 @@ import { cookieOptions, endSession, requireAuth, startSession } from "./session.
 
 const STATE_COOKIE = "ab_oauth_state";
 
+/** ?ref= havolasidan brauzer saqlagan taklif qiluvchi. */
+export const referrerFrom = (req: { cookies?: Record<string, unknown> }) => {
+  const value = req.cookies?.ab_ref;
+  return typeof value === "string" && /^[a-z0-9]{10,40}$/i.test(value) ? value : undefined;
+};
+
 export function authRoutes(db: Db, env: Env) {
   const router = Router();
   const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -28,6 +34,7 @@ export function authRoutes(db: Db, env: Env) {
       googleEnabled,
       devLogin: env.NODE_ENV === "development",
       signupBonus: await getSetting(db, "signup.bonus"),
+      supportUrl: env.SUPPORT_TELEGRAM_URL ?? null,
     };
     res.json(config);
   });
@@ -50,6 +57,7 @@ export function authRoutes(db: Db, env: Env) {
         avatarUrl: data.photo_url,
       },
       req.user?.id,
+      referrerFrom(req),
     );
     if (!req.user) await startSession(db, env, req, res, userId);
     res.json({ ok: true });
@@ -89,6 +97,7 @@ export function authRoutes(db: Db, env: Env) {
           avatarUrl: profile.picture,
         },
         req.user?.id,
+        referrerFrom(req),
       );
       if (!req.user) await startSession(db, env, req, res, userId);
       res.redirect(`${env.WEB_URL}${req.user ? "/profile" : "/"}`);

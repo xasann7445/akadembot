@@ -15,11 +15,13 @@ export interface ExternalIdentity {
 /**
  * Tashqi hisob boʻyicha foydalanuvchini topadi, bogʻlaydi yoki yaratadi.
  * currentUserId berilsa, hisob oʻsha foydalanuvchiga bogʻlanadi.
+ * referrerId faqat yangi foydalanuvchi yaratilganda hisobga olinadi.
  */
 export async function signInWith(
   db: Db,
   identity: ExternalIdentity,
   currentUserId?: string,
+  referrerId?: string,
 ): Promise<string> {
   const { provider, providerUserId, name, avatarUrl, username, email } = identity;
   const where = { provider_providerUserId: { provider, providerUserId } };
@@ -43,8 +45,13 @@ export async function signInWith(
 
     return await db.$transaction(async (tx) => {
       const bonus = await getSetting(tx, "signup.bonus");
+      // Telegram orqali kelganda taklif botdagi /start dan ham olinadi.
+      const invitedBy =
+        referrerId ?? (provider === "TELEGRAM" ? (await tx.botUser.findUnique({ where: { telegramId: providerUserId } }))?.referrerId : undefined);
+      const referrer = invitedBy ? await tx.user.findUnique({ where: { id: invitedBy }, select: { id: true } }) : null;
       const user = await tx.user.create({
         data: {
+          referrerId: referrer?.id,
           name,
           avatarUrl,
           bonusBalance: bonus,

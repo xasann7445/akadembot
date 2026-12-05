@@ -3,12 +3,14 @@ import { wizard } from "./wizard";
 import { tasks } from "./tasks";
 import { topup } from "./topup";
 import { assistant } from "./assistant";
+import { social } from "./social";
 
 export const en: Dictionary = {
   wizard: wizard.en,
   tasks: tasks.en,
   topup: topup.en,
   assistant: assistant.en,
+  social: social.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
@@ -43,6 +45,9 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    telegram_not_linked: "Link your Telegram account first.",
+    telegram_not_started: "Press /start in the bot first.",
+    telegram_failed: "Could not send to Telegram.",
     stale_step: "The chat changed, please answer again.",
     topup_unavailable: "Card top-up is not available yet.",
     too_many_pending: "You already have several requests under review.",

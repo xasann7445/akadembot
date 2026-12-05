@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LOCALES, THEMES, type Locale, type PublicConfigDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
+import { Referral } from "@/components/referral";
 import { Avatar } from "@/components/shell/avatar";
 import { TelegramButton } from "@/components/telegram-button";
 import { PageTitle } from "@/components/ui";
@@ -93,6 +94,8 @@ export default function ProfilePage() {
           )}
         </div>
       </section>
+
+      <Referral />
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" onClick={() => void logout()} className="btn border border-line">

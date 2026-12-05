@@ -5,6 +5,7 @@ import type { Db } from "../db.js";
 import { parse } from "../lib/validate.js";
 import { signInWith } from "./accounts.js";
 import { DEV_USER_ID } from "./admin.js";
+import { referrerFrom } from "./routes.js";
 import { startSession } from "./session.js";
 
 const body = z.object({ as: z.string().regex(/^[a-z0-9-]{1,30}$/).optional() });
@@ -22,7 +23,7 @@ export function devAuthRoutes(db: Db, env: Env) {
       provider: "TELEGRAM",
       providerUserId: as ? `${DEV_USER_ID}:${as}` : DEV_USER_ID,
       name: as ? `Test ${as}` : "Test foydalanuvchi",
-    });
+    }, undefined, referrerFrom(req));
     await startSession(db, env, req, res, userId);
     res.json({ ok: true });
   });

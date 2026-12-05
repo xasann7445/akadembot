@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, Wallet } from "lucide-react";
 import { formatSom } from "@akadembot/shared";
 import { useAuth } from "../auth";
+import { HelpPanel } from "../help";
+import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
 import { CATEGORY_NAV, MAIN_NAV, PROFILE_NAV, UTILITY_NAV, isActive, type NavItem } from "./nav";
 
@@ -13,9 +16,21 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { me, logout } = useAuth();
   const { t } = usePreferences();
+  const [help, setHelp] = useState(false);
 
   const link = ({ href, key, icon: Icon }: NavItem) => {
     const active = isActive(pathname, href);
+    // Yordam sahifaga oʻtmasdan oyna boʻlib ochiladi.
+    if (key === "help") {
+      return (
+        <li key={href}>
+          <button type="button" onClick={() => setHelp(true)} className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text">
+            <Icon className="size-[18px]" aria-hidden="true" />
+            {t.nav[key]}
+          </button>
+        </li>
+      );
+    }
     return (
       <li key={href}>
         <Link
@@ -63,6 +78,9 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
           {t.nav.logout}
         </button>
       </div>
+      <Modal open={help} title={t.social.help} onClose={() => setHelp(false)}>
+        {help && <HelpPanel />}
+      </Modal>
     </nav>
   );
 }

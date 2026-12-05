@@ -3,12 +3,14 @@ import { wizard } from "./wizard";
 import { tasks } from "./tasks";
 import { topup } from "./topup";
 import { assistant } from "./assistant";
+import { social } from "./social";
 
 export const ru: Dictionary = {
   wizard: wizard.ru,
   tasks: tasks.ru,
   topup: topup.ru,
   assistant: assistant.ru,
+  social: social.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
@@ -43,6 +45,9 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    telegram_not_linked: "Сначала привяжите Telegram.",
+    telegram_not_started: "Сначала нажмите /start в боте.",
+    telegram_failed: "Не удалось отправить в Telegram.",
     stale_step: "Чат обновился, ответьте ещё раз.",
     topup_unavailable: "Пополнение картой пока недоступно.",
     too_many_pending: "У вас уже несколько заявок на проверке.",

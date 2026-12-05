@@ -12,6 +12,7 @@ import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
 import { ReferatView } from "@/components/results/referat-result";
+import { TelegramSend } from "@/components/results/telegram-send";
 import { EmptyState, LoadError, SkeletonList } from "@/components/ui";
 import { fill } from "@/lib/i18n";
 import { useJob } from "@/lib/use-job";
@@ -95,6 +96,7 @@ export default function JobPage() {
           <div className="flex flex-wrap gap-2">
             <DownloadButtons files={job.files} />
             <PdfButton job={job} onDone={() => void reload()} />
+            <TelegramSend jobId={job.id} />
           </div>
           <Result job={job} />
         </>
