@@ -60,7 +60,7 @@ async function sourceContext({ db, job, answers, ai }: GenerationContext): Promi
 }
 
 export const referatGenerator: Generator = async (context) => {
-  const { ai, answers, job, stream, progress, userName } = context;
+  const { ai, answers, job, stream, progress } = context;
   const topic = String(answers.topic);
   const subject = String(answers.subject);
   const language = String(answers.language);
@@ -218,7 +218,8 @@ export const referatGenerator: Generator = async (context) => {
     ministry: answers.ministry ? String(answers.ministry) : undefined,
     institution: String(answers.institution),
     title: topic,
-    student: String(answers.student || userName),
+    // "student": eski navbatdagi ishlar uchun.
+    student: String(answers.author ?? answers.student ?? "") || undefined,
     teacher: answers.teacher ? String(answers.teacher) : undefined,
     city: String(answers.city || "Toshkent"),
     year: new Date().getFullYear(),

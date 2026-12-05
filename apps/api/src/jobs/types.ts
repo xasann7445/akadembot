@@ -12,8 +12,6 @@ export interface GenerationContext {
   ai: TrackedAi;
   job: Job;
   answers: Answers;
-  /** Foydalanuvchining ismi (muallif koʻrsatilmagan joylar uchun) */
-  userName: string;
   /** Shu ish uchun fayllar papkasi (FILES_DIR ichida) */
   folder: string;
   progress(percent: number): Promise<void>;

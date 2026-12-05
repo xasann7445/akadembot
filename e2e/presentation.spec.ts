@@ -13,6 +13,10 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await next(page);
   await page.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
   await type(page, "subject", "Ekologiya");
+  // Tayyorlovchi profildagi ism bilan toʻldirilgan
+  await stepIs(page, "author");
+  await expect(page.locator('[data-step="author"] input')).toHaveValue("Test Taqdimot");
+  await next(page);
   await stepIs(page, "teacher");
   await skip(page);
   await choose(page, "planMode", /AI tuzsin/);

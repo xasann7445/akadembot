@@ -55,7 +55,7 @@ function normalize(slide: ContentSlide): SlideData {
   };
 }
 
-export const presentationGenerator: Generator = async ({ ai, answers, env, storage, folder, userName, job, progress }) => {
+export const presentationGenerator: Generator = async ({ ai, answers, env, storage, folder, job, progress }) => {
   const topic = String(answers.topic);
   const language = String(answers.language);
   const total = Number(answers.slides);
@@ -108,7 +108,11 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   // Doimiy sarlavhalar koddagi lugʻatdan olinadi, AI javobiga bogʻliq emas.
   const labels = DECK_LABELS[language];
   const named = (label: string | undefined, name: string) => (label ? `${label}: ${name}` : name);
-  const meta = [named(labels?.preparedBy, userName), answers.teacher ? named(labels?.acceptedBy, String(answers.teacher)) : ""].filter(Boolean);
+  // Ism kiritilmagan qator titulga chiqmaydi.
+  const meta = [
+    answers.author ? named(labels?.preparedBy, String(answers.author)) : "",
+    answers.teacher ? named(labels?.acceptedBy, String(answers.teacher)) : "",
+  ].filter(Boolean);
   const title = cleanItem(deck.title);
   const content = slides.map(normalize).map((slide, i, list): SlideData => {
     if (i !== list.length - 1) return slide;

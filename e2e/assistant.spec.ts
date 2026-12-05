@@ -16,6 +16,10 @@ test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
   await expect(chat).toContainText("Mavzu nima?");
   await page.getByRole("textbox", { name: "Xabar yozing…" }).fill("Nyuton qonunlari");
   await page.keyboard.press("Enter");
+  await expect(chat).toContainText("Ismingiz nima? (titulga yoziladi)");
+  await page.getByRole("textbox", { name: "Xabar yozing…" }).fill("xasan");
+  await page.keyboard.press("Enter");
+  await expect(chat).toContainText("Oʻqituvchi ism-sharifi? (ixtiyoriy, oʻtkazib yuborish mumkin)");
   await step("teacher").getByRole("button", { name: "Oʻtkazib yuborish" }).click();
   for (const id of ["planMode", "tier"]) await step(id).getByRole("button", { name: /Standartini qoldirish/ }).click();
   await step("chapters").getByRole("button", { name: "Tanlash" }).click();
@@ -24,6 +28,7 @@ test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
 
   const confirm = page.getByTestId("chat-confirm");
   await expect(confirm).toContainText("Nyuton qonunlari");
+  await expect(confirm).toContainText("Xasan");
   await expect(confirm.getByTestId("price")).toHaveText("3 000 soʻm");
   await shot(page, "12-ai-yordamchi", true);
 

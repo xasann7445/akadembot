@@ -19,7 +19,7 @@ const answers = (extra: object = {}) => ({
   ministry: "Oliy taʼlim, fan va innovatsiyalar vazirligi",
   subject: "Ekologiya",
   topic: "Orol dengizi muammosi",
-  student: "Karimova Dilnoza",
+  author: "Karimova Dilnoza",
   teacher: "A. Sodiqov",
   city: "Samarqand",
   pages: 10,

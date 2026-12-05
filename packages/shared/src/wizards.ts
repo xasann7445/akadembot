@@ -35,6 +35,26 @@ const text = (id: string, title: [string, string, string], label: [string, strin
   ...extra,
 });
 
+/** Titulga "Tayyorladi:" qatoriga yoziladigan ism. */
+const author = text("author", ["Tayyorlovchi (sizning ismingiz)", "Кто подготовил (ваше имя)", "Prepared by (your name)"], ["Tayyorlovchi", "Подготовил", "Prepared by"], {
+  optional: true,
+  personName: true,
+  fromProfile: true,
+  ask: l("Ismingiz nima? (titulga yoziladi)", "Как вас зовут? (будет на титуле)", "What is your name? (printed on the title page)"),
+  hint: l("Titulga yoziladi. Boʻsh qoldirilsa, bu qator chiqmaydi.", "Печатается на титуле. Если оставить пустым, строки не будет.", "Printed on the title page. Leave empty to omit the line."),
+  placeholder: l("Ism va familiya", "Имя и фамилия", "Full name"),
+});
+
+const teacher = text("teacher", ["Oʻqituvchi ism-sharifi", "ФИО преподавателя", "Teacher's full name"], ["Oʻqituvchi", "Преподаватель", "Teacher"], {
+  optional: true,
+  personName: true,
+  ask: l(
+    "Oʻqituvchi ism-sharifi? (ixtiyoriy, oʻtkazib yuborish mumkin)",
+    "ФИО преподавателя? (необязательно, можно пропустить)",
+    "Teacher's full name? (optional, you can skip)",
+  ),
+});
+
 const planSteps: WizardStep[] = [
   {
     id: "planMode",
@@ -98,10 +118,7 @@ export const essayWizard: WizardConfig = {
       optional: true,
       maxLength: 1000,
     },
-    text("author", ["Muallif kim?", "Кто автор?", "Who is the author?"], ["Muallif", "Автор", "Author"], {
-      optional: true,
-      placeholder: l("Ism va familiya", "Имя и фамилия", "Full name"),
-    }),
+    author,
     {
       id: "level",
       type: "choice",
@@ -136,7 +153,8 @@ export const presentationWizard: WizardConfig = {
       optional: true,
       placeholder: l("Masalan: Biologiya", "Например: биология", "E.g. Biology"),
     }),
-    text("teacher", ["Oʻqituvchi kim?", "Кто преподаватель?", "Who is the teacher?"], ["Oʻqituvchi", "Преподаватель", "Teacher"], { optional: true }),
+    author,
+    teacher,
     ...planSteps,
     {
       id: "tier",
@@ -215,11 +233,8 @@ const referatSteps: WizardStep[] = [
     minLength: 2,
   }),
   { ...topic, suggest: true },
-  text("student", ["Talaba (oʻquvchi) kim?", "Кто студент (ученик)?", "Student name?"], ["Talaba", "Студент", "Student"], {
-    placeholder: l("Ism va familiya", "Имя и фамилия", "Full name"),
-    minLength: 2,
-  }),
-  text("teacher", ["Oʻqituvchi kim?", "Кто преподаватель?", "Who is the teacher?"], ["Oʻqituvchi", "Преподаватель", "Teacher"], { optional: true }),
+  author,
+  teacher,
   text("city", ["Qaysi shahar?", "Какой город?", "Which city?"], ["Shahar", "Город", "City"], { default: "Toshkent", maxLength: 60 }),
   {
     id: "pages",

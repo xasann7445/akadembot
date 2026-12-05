@@ -100,3 +100,10 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 ## Ochiq muammolar
 
 Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
+
+## Titul va matn sifati
+
+- **Titul ismlari** → barcha ish turida `author` qadami (referatdagi `student` oʻrniga), profildan faqat brauzerda oldindan toʻldiriladi. → Boʻsh qoldirilgan ism titulga chiqmasin.
+- **Referat yozuvi** → oʻzbekchada «Bajardi» oʻrniga «Tayyorladi». → Hamma hujjatda bir xil.
+- **Hajm nazorati** → 90% dan kam boʻlim koʻpi bilan 2 marta toʻliq qayta yoziladi; qoʻshimcha soʻrov xato bersa, bor matn qoladi.
+- **Doimiy slayd sarlavhalari** → `documents/labels.ts` dagi tillar uchun koddan; boshqa tillarda sarlavhani AI beradi, «Tayyorladi» kabi yozuvsiz faqat ism qoʻyiladi.

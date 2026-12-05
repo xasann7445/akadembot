@@ -34,7 +34,7 @@ export interface ReferatDocument {
   ministry?: string;
   institution: string;
   title: string;
-  student: string;
+  student?: string;
   teacher?: string;
   city: string;
   year: number;
@@ -65,8 +65,7 @@ function titlePage(doc: ReferatDocument): Paragraph[] {
     centered(labels.subjectLine, { before: filled > 1 ? 800 : 1200 }),
     centered(labels.work.toUpperCase(), { bold: true, size: 52, before: 1200, after: 300 }),
     centered(`${labels.topic}: ${doc.title}`, { bold: true, size: 32, after: 1600 }),
-    rightBlock(`${labels.preparedBy}:`, true),
-    rightBlock(doc.student),
+    ...(doc.student ? [rightBlock(`${labels.preparedBy}:`, true), rightBlock(doc.student)] : []),
     ...(doc.teacher ? [rightBlock(`${labels.acceptedBy}:`, true), rightBlock(doc.teacher)] : []),
   ];
 }

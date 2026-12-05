@@ -117,7 +117,7 @@ describe("hajm nazorati", () => {
   it("referatning har bir qisqa boʻlimi kengaytiriladi", async () => {
     const me = await client(env);
     await db.user.updateMany({ data: { realBalance: 100_000 } });
-    const answers = { language: "uz", institution: "TDPU", subject: "Ekologiya", topic: "Suv resurslari", student: "Ali Valiyev", pages: 5 };
+    const answers = { language: "uz", institution: "TDPU", subject: "Ekologiya", topic: "Suv resurslari", author: "Ali Valiyev", pages: 5 };
     const created = (await me.post("/api/jobs").send({ service: "referat", answers, requestKey: "len-key-0002" }).expect(201)).body;
     const ai = scripted([20]);
     await processNextJob({ db, env, ai: ai.provider });

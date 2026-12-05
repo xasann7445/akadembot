@@ -40,6 +40,9 @@ describe("chat orqali buyurtma", () => {
     thread = await post(me, id, "messages", { text: "Oʻzbekcha (lotin)" });
     expect(thread.state.stepId).toBe("topic");
     thread = await post(me, id, "messages", { text: "Nyuton qonunlari" });
+    expect(thread.state.stepId).toBe("author");
+    thread = await post(me, id, "messages", { text: "xasan" });
+    expect(thread.state.answers.author).toBe("Xasan");
     expect(thread.state.stepId).toBe("teacher");
     thread = await post(me, id, "messages", { text: "oʻtkazib yuborish" });
     expect(thread.state.answers.teacher).toBeUndefined();

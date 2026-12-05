@@ -1,4 +1,5 @@
 import {
+  capitalizeName,
   CONTENT_LANGUAGES,
   defaultAnswers,
   describeAnswer,
@@ -75,6 +76,7 @@ export function advance(state: ChatState): ChatState {
 export const question = (state: ChatState, locale: Locale) => {
   const step = findStep(state, state.stepId);
   if (!step) return reply(locale, "confirm");
+  if (step.ask) return step.ask[locale];
   return step.hint ? `${step.title[locale]}\n${step.hint[locale]}` : step.title[locale];
 };
 
@@ -108,7 +110,7 @@ export const startMessage = (state: ChatState, locale: Locale) =>
 /** Javobni tekshirib yozadi; null — oʻtkazib yuborish (yoki standart qiymat). */
 export function applyAnswer(state: ChatState, step: WizardStep, value: AnswerValue | null, locale: Locale) {
   const fallback = defaultAnswers(findWizard(state.service!)!)[step.id];
-  const chosen = value === null ? fallback : typeof value === "string" ? value.trim() : value;
+  const chosen = value === null ? fallback : typeof value !== "string" ? value : step.personName ? capitalizeName(value) : value.trim();
   if (validateStep(step, chosen)) return null;
 
   const answers = { ...state.answers };

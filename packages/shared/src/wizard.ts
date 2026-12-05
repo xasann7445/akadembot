@@ -43,6 +43,12 @@ export interface WizardStep {
   placeholder?: L;
   optional?: boolean;
   options?: StepOption[];
+  /** Odam ismi: soʻzlarning bosh harfi kattalashtiriladi */
+  personName?: boolean;
+  /** Boshlangʻich qiymat profildagi ismdan olinadi */
+  fromProfile?: boolean;
+  /** Chatdagi savol (boʻlmasa sarlavha soʻraladi) */
+  ask?: L;
   min?: number;
   max?: number;
   step?: number;
@@ -79,6 +85,22 @@ export function defaultAnswers(config: WizardConfig): Answers {
   }
   return answers;
 }
+
+/** Otasining ismidan keyingi soʻzlar kichik harfda qoladi. */
+const NAME_PARTICLES = new Set(["ogli", "ugli", "qizi", "kizi", "ўғли", "қизи", "угли", "кизи"]);
+
+/** "xasan yarashov" → "Xasan Yarashov". Qolgan harflar oʻzgartirilmaydi. */
+export const capitalizeName = (value: string): string =>
+  value
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/(?<=^|[\s.\-("«])\p{Ll}[^\s.\-("«]*/gu, (word) =>
+      NAME_PARTICLES.has(word.replace(/[ʻʼ‘’'`]/g, "")) ? word : word.charAt(0).toUpperCase() + word.slice(1),
+    );
+
+/** Profildan toʻldiriladigan maydonlarning boshlangʻich qiymati. */
+export const profileAnswers = (config: WizardConfig, name: string): Answers =>
+  Object.fromEntries(config.steps.filter((s) => s.fromProfile).map((s) => [s.id, capitalizeName(name).slice(0, s.maxLength)]));
 
 export const isEmpty = (value: AnswerValue | undefined): boolean =>
   value === undefined || (typeof value === "string" ? value.trim() === "" : Array.isArray(value) && value.length === 0);
@@ -131,7 +153,7 @@ export function validateAnswers(config: WizardConfig, input: Record<string, unkn
     const value = merged[step.id];
     const error = validateStep(step, value);
     if (error) errors[step.id] = error;
-    else if (!isEmpty(value)) answers[step.id] = typeof value === "string" ? value.trim() : value!;
+    else if (!isEmpty(value)) answers[step.id] = typeof value !== "string" ? value! : step.personName ? capitalizeName(value) : value.trim();
   }
   return { ok: Object.keys(errors).length === 0, answers, errors };
 }
@@ -157,6 +179,6 @@ export function describeAnswer(step: WizardStep, value: AnswerValue | undefined,
     case "file":
       return (value as FileRef[]).map((f) => f.name).join(", ");
     default:
-      return String(value);
+      return step.personName ? capitalizeName(String(value)) : String(value);
   }
 }

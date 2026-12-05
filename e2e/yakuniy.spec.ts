@@ -18,6 +18,8 @@ async function presentationSteps(page: Page) {
   await next(page);
   await page.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
   await type(page, "subject", "Fizika");
+  await stepIs(page, "author");
+  await next(page);
   await stepIs(page, "teacher");
   await skip(page);
   await choose(page, "planMode", /AI tuzsin/);
@@ -41,7 +43,7 @@ async function referatSteps(page: Page) {
   await type(page, "subject", "Ekologiya");
   await type(page, "topic", "Atmosfera havosi muhofazasi");
   await page.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
-  await type(page, "student", "Karimova Dilnoza");
+  await type(page, "author", "Karimova Dilnoza");
   await type(page, "teacher", "A. Sodiqov");
   for (const id of ["city", "pages"]) {
     await stepIs(page, id);

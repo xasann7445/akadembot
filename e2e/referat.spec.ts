@@ -14,7 +14,7 @@ test("referat: manba yuklash, shablon, mundarija va .docx", async ({ page }) => 
   await type(page, "subject", "Ekologiya");
   await type(page, "topic", "Orol dengizi muammosi");
   await page.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
-  await type(page, "student", "Karimova Dilnoza");
+  await type(page, "author", "Karimova Dilnoza");
   await type(page, "teacher", "A. Sodiqov");
   await stepIs(page, "city");
   await next(page);

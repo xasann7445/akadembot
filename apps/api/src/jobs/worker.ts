@@ -111,7 +111,6 @@ export async function runJob(deps: WorkerDeps, job: Job) {
   hub.update(job.id);
   try {
     if (!generator) throw new Error(`Generator yoʻq: ${job.service}`);
-    const user = await db.user.findUniqueOrThrow({ where: { id: job.userId }, select: { name: true } });
     const folder = jobFolder(job);
     const output = await generator({
       db,
@@ -119,7 +118,6 @@ export async function runJob(deps: WorkerDeps, job: Job) {
       storage,
       job,
       folder,
-      userName: user.name,
       answers: job.input as unknown as Answers,
       ai: trackedAi(db, deps.ai, { userId: job.userId, jobId: job.id, service: job.service }),
       async progress(percent) {

@@ -9,6 +9,7 @@ import {
   formatSom,
   defaultAnswers,
   isEmpty,
+  profileAnswers,
   validateStep,
   visibleSteps,
   type Answers,
@@ -105,7 +106,8 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const { service } = config;
   const pricing = useLoad<Settings>("/pricing");
 
-  const [state, setState] = useState<{ answers: Answers; index: number }>(() => ({ answers: defaultAnswers(config), index: 0 }));
+  const initialAnswers = useCallback((): Answers => ({ ...defaultAnswers(config), ...profileAnswers(config, me.name) }), [config, me.name]);
+  const [state, setState] = useState<{ answers: Answers; index: number }>(() => ({ answers: initialAnswers(), index: 0 }));
   const [phase, setPhase] = useState<"loading" | "failed" | "resume" | "ready">("loading");
   const [draft, setDraft] = useState<DraftDto | null>(null);
   const [stepError, setStepError] = useState<StepError | null>(null);
@@ -130,13 +132,13 @@ export function Wizard({ config }: { config: WizardConfig }) {
       if (!draft) return setPhase("ready");
       setDraft(draft);
       if (new URLSearchParams(window.location.search).has("resume")) {
-        setState({ answers: { ...defaultAnswers(config), ...draft.data }, index: draft.step });
+        setState({ answers: { ...initialAnswers(), ...draft.data }, index: draft.step });
         setPhase("ready");
       } else setPhase("resume");
     } catch {
       setPhase("failed");
     }
-  }, [config, service]);
+  }, [initialAnswers, service]);
 
   useEffect(() => {
     void loadDraft();
@@ -210,7 +212,9 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const skip = () => {
     change((a) => {
       const copy = { ...a };
-      delete copy[step.id];
+      // Boʻsh satr: qoralamadan tiklanganda profil ismi qayta qoʻyilmaydi.
+      if (step.fromProfile) copy[step.id] = "";
+      else delete copy[step.id];
       return copy;
     });
     go(position + 1);
@@ -247,7 +251,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
   };
 
   const resume = () => {
-    setState({ answers: { ...defaultAnswers(config), ...draft!.data }, index: draft!.step });
+    setState({ answers: { ...initialAnswers(), ...draft!.data }, index: draft!.step });
     setPhase("ready");
   };
 

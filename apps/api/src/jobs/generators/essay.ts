@@ -4,6 +4,7 @@ import { CLOSING, fillTopic, OPENING, paragraphs } from "../../ai/mock-content/t
 import { systemPrompt } from "../../ai/prompts.js";
 import { toParagraphs } from "../../documents/common.js";
 import { essayDocx } from "../../documents/essay.js";
+import { DECK_LABELS } from "../../documents/labels.js";
 import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
 import type { Generator } from "../types.js";
@@ -91,7 +92,8 @@ export const essayGenerator: Generator = async ({ ai, answers, job, stream, prog
   const { heading, lines } = split(text);
   const title = cleanItem(heading.replace(/^["«]|["»]$/g, "")).slice(0, 200) || topic;
   const total = countWords(lines.join(" "), language);
-  const data = await essayDocx({ title, author, paragraphs: lines });
+  const preparedBy = DECK_LABELS[language]?.preparedBy;
+  const data = await essayDocx({ title, author: author && preparedBy ? `${preparedBy}: ${author}` : author, paragraphs: lines });
 
   return {
     result: { title, paragraphs: lines, words: total },

@@ -26,7 +26,7 @@ const SAMPLES = [
     id: "3-taqdimot-quyosh",
     service: "presentation",
     target: "8 slayd",
-    answers: { language: "uz", topic: "Quyosh energiyasidan foydalanish", slides: 8, chapters: 3 },
+    answers: { language: "uz", topic: "Quyosh energiyasidan foydalanish", slides: 8, chapters: 3, author: "Namuna Talaba" },
   },
   {
     id: "4-referat-suv",
@@ -38,7 +38,7 @@ const SAMPLES = [
       pages: 5,
       subject: "Ekologiya",
       institution: "Namuna universiteti",
-      student: "Namuna Talaba",
+      author: "Namuna Talaba",
     },
   },
 ];
@@ -84,7 +84,6 @@ for (const sample of SAMPLES) {
       storage: createStorage(temp),
       job: { id: sample.id, userId: "samples", service: sample.service, title } as never,
       answers: checked.answers,
-      userName: "Namuna Talaba",
       folder: sample.id,
       ai: trackedAi(memory, provider, { userId: "samples", service: sample.service }),
       progress: async () => {},
