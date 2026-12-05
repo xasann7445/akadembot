@@ -83,12 +83,12 @@ const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): Admi
 const paged = <T, R>(rows: T[], map: (row: T) => R): Paged<R> => ({ items: rows.slice(0, PAGE).map(map), more: rows.length > PAGE });
 
 /** requireAdmin app.ts da ulanadi: bu yerga faqat admin yetib keladi. */
-export function adminRoutes(db: Db, env: Env, onJobCreated: () => void) {
+export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
 
   router.get("/stats", async (_req, res) => {
-    res.json(await adminStats(db));
+    res.json({ ...(await adminStats(db)), generationAvailable: available });
   });
 
   // ---------- Foydalanuvchilar ----------
@@ -225,6 +225,7 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void) {
   /** Xato bergan ishni qayta ishga tushirish. Pul allaqachon qaytgan, shuning uchun bepul. */
   router.post("/jobs/:id/retry", async (req, res) => {
     const jobId = parse(id, req.params.id);
+    if (!available) throw new HttpError(503, "generation_unavailable");
     try {
       await db.$transaction(async (tx) => {
         const { count } = await tx.job.updateMany({

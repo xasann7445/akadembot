@@ -15,13 +15,15 @@ export interface CreateJobInput {
   expectedPrice?: number;
 }
 
-export async function createJob(db: Db, userId: string, input: CreateJobInput): Promise<Job> {
+export async function createJob(db: Db, userId: string, input: CreateJobInput, available: boolean): Promise<Job> {
   const service = findService(input.service);
   const wizard = findWizard(input.service);
   if (!service?.available || !wizard) throw new HttpError(400, "service_unavailable");
 
   const existing = await db.job.findUnique({ where: { userId_requestKey: { userId, requestKey: input.requestKey } } });
   if (existing) return existing;
+  // Ish yaratilmaydi, pul ushlanmaydi, qoralama saqlanib qoladi.
+  if (!available) throw new HttpError(503, "generation_unavailable");
 
   const checked = validateAnswers(wizard, input.answers);
   if (!checked.ok) throw new HttpError(400, "invalid_input");

@@ -12,7 +12,7 @@ type Row = { day: Date; value: number };
 
 const empty = (): AdminTotals => ({ users: 0, jobs: 0, revenue: 0, serviceSales: 0, aiCost: 0, profit: 0 });
 
-export async function adminStats(db: Db, now = Date.now()): Promise<AdminStatsDto> {
+export async function adminStats(db: Db, now = Date.now()): Promise<Omit<AdminStatsDto, "generationAvailable">> {
   const dates = Array.from({ length: 30 }, (_, i) => localDate(now - (29 - i) * DAY));
   const from = new Date(Date.parse(`${dates[0]}T00:00:00Z`) - OFFSET);
 

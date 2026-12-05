@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthProvider } from "@/components/auth";
 import { Logo } from "@/components/logo";
+import { ServiceNotice } from "@/components/service-notice";
 import { Menu } from "@/components/shell/menu";
 import { TabBar } from "@/components/shell/tab-bar";
 import { TopBar } from "@/components/shell/top-bar";
@@ -16,7 +17,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="lg:pl-64">
         <TopBar />
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 lg:px-8 lg:pb-12">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 lg:px-8 lg:pb-12">
+          <ServiceNotice />
+          {children}
+        </main>
       </div>
       <TabBar />
     </AuthProvider>

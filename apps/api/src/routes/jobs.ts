@@ -23,7 +23,7 @@ const createBody = z.object({
 
 const PAGE = 20;
 
-export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot | null = null) {
+export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot | null, available: boolean) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
   const soffice = findSoffice(env.SOFFICE_PATH);
@@ -40,7 +40,7 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
 
   router.post("/jobs", requireAuth, async (req, res) => {
     const input = parse(createBody, req.body);
-    const job = await createJob(db, req.user!.id, input);
+    const job = await createJob(db, req.user!.id, input, available);
     onJobCreated();
     res.status(201).json(toJobDto(job));
   });

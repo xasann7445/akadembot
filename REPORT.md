@@ -3,7 +3,7 @@
 ## Xulosa
 
 0–10 bosqichlar bajarildi. Sayt hech qanday tashqi kalitsiz lokalda toʻliq ishlaydi (mock AI).
-`npm run check` yashil, 85 ta API testi va 8 ta brauzer testi oʻtdi.
+`npm run check` yashil, 96 ta API testi va 8 ta brauzer testi oʻtdi.
 **Haqiqiy kalitlar bilan va Railway da hech narsa sinalmagan.** Deploy va push qilinmagan.
 
 ## Nima qilindi
@@ -25,7 +25,7 @@ Qarorlar va sabablari: `DECISIONS.md`. Skrinshotlar: `docs/screenshots` (`mobil-
 
 ## Nima sinaldi va qanday
 
-- **`npm run check`:** typecheck, lint, 85 ta API testi (haqiqiy Postgres bilan: pul amallari,
+- **`npm run check`:** typecheck, lint, 96 ta API testi (haqiqiy Postgres bilan: pul amallari,
   navbat, fayllar, toʻlov, chat, referal, admin huquqlari va audit), production build.
 - **`npm run e2e`:** 8 ta Playwright testi (Chromium, mock AI). Yakuniysi: referal bilan
   roʻyxatdan oʻtish → bonus → insho → mablagʻ yetmasligi → chek → admin tasdigʻi → balans →
@@ -72,8 +72,9 @@ Qarorlar va sabablari: `DECISIONS.md`. Skrinshotlar: `docs/screenshots` (`mobil-
 
 ## Ochiq muammolar va ogohlantirishlar
 
-- **Kalitsiz production xavfli:** mock AI oʻrinbosar matn yozadi, foydalanuvchi esa pul toʻlaydi.
-  API logda ogohlantiradi, lekin toʻxtatmaydi.
+- **Productionda AI kaliti shart:** `mock` yoki kalitsiz boʻlsa yangi ishlar qabul qilinmaydi (503),
+  saytda xabar, admin dashboardda qizil ogohlantirish chiqadi. Kalit notoʻgʻri yoki muddati oʻtgan
+  boʻlsa buni oldindan aniqlamaydi: ish xato beradi va pul qaytadi.
 - **AI adabiyotlar roʻyxati** toʻqib chiqarilgan boʻlishi mumkin; foydalanuvchi tekshirishi kerak.
 - **Dev baza eski loyiha bilan umumiy:** `akadembot` bazasiga faqat qoʻshuvchi migratsiyalar
   qoʻllandi. `C:\dev\student` va uning 3000/4000 serverlariga tegilmadi.

@@ -2,6 +2,7 @@ import { loadEnv } from "./env.js";
 import { prisma } from "./db.js";
 import { createApp } from "./app.js";
 import { createProvider } from "./ai/index.js";
+import { generationAvailable } from "./ai/availability.js";
 import { startWorker } from "./jobs/worker.js";
 import { createBot } from "./telegram/bot.js";
 
@@ -10,8 +11,8 @@ const ai = createProvider(env);
 // Development rejimida test kirish ochiq, shuning uchun tarmoqqa chiqmaymiz.
 const host = env.NODE_ENV === "development" ? "127.0.0.1" : "::"; // IPv4 va IPv6 (Railway ichki tarmogʻi)
 
-if (env.NODE_ENV === "production" && ai.id === "mock") {
-  console.warn("DIQQAT: AI mock rejimida. Foydalanuvchilar oʻrinbosar matn uchun pul toʻlaydi: AI_PROVIDER va kalitni sozlang.");
+if (!generationAvailable(env, ai)) {
+  console.warn("DIQQAT: AI sozlanmagan, yangi ishlar qabul qilinmaydi. AI_PROVIDER va kalitni sozlang.");
 }
 const bot = createBot(prisma, env);
 if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();

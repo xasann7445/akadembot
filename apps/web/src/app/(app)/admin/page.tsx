@@ -33,6 +33,14 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-5">
       <PageTitle>Dashboard</PageTitle>
+      {!data.generationAvailable && (
+        <div role="alert" data-testid="ai-warning" className="rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200">
+          <p className="font-bold">AI sozlanmagan: yangi ishlar qabul qilinmayapti</p>
+          <p className="mt-1 text-sm">
+            Serverda <code>AI_PROVIDER</code> (anthropic yoki groq) va uning kalitini yozing, keyin API ni qayta ishga tushiring.
+          </p>
+        </div>
+      )}
       <ul className="grid gap-3 sm:grid-cols-3">
         {pending.map((p) => (
           <li key={p.href}>

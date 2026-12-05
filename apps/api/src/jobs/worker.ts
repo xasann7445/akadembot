@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Job } from "@prisma/client";
 import type { Answers } from "@akadembot/shared";
+import { generationAvailable } from "../ai/availability.js";
 import { trackedAi, type AiProvider } from "../ai/index.js";
 import { captureCharge, refundCharge } from "../billing/ledger.js";
 import type { Db } from "../db.js";
@@ -98,6 +99,8 @@ export const jobFolder = (job: { userId: string; id: string }) => path.posix.joi
 export async function runJob(deps: WorkerDeps, job: Job) {
   const { db, env } = deps;
   const storage = createStorage(env.FILES_DIR);
+  // Sozlama oʻzgarishidan oldin navbatda qolgan ish: pul qaytariladi.
+  if (!generationAvailable(env, deps.ai)) return failJob(db, job, "AI xizmati sozlanmagan");
   if (job.attempts > MAX_ATTEMPTS) return failJob(db, job, "Urinishlar tugadi");
 
   const generator = (deps.generators ?? GENERATORS)[job.service];

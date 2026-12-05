@@ -20,6 +20,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { requireAdmin } from "./auth/admin.js";
 import { createBot, type Bot } from "./telegram/bot.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
+import { generationAvailable } from "./ai/availability.js";
 import { HttpError } from "./lib/errors.js";
 
 /** CSRF himoyasi: oʻzgartiruvchi soʻrovlar faqat oʻz saytimizdan qabul qilinadi. */
@@ -41,6 +42,7 @@ export interface AppOptions {
 
 export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const ai = options.ai ?? createProvider(env);
+  const available = generationAvailable(env, ai);
   const onJobCreated = options.onJobCreated ?? (() => {});
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const app = express();
@@ -69,15 +71,15 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));
   }
-  app.use("/api", meRoutes(db, env));
+  app.use("/api", meRoutes(db, env, available));
   app.use("/api", draftRoutes(db));
-  app.use("/api", jobRoutes(db, env, onJobCreated, bot));
+  app.use("/api", jobRoutes(db, env, onJobCreated, bot, available));
   app.use("/api", aiRoutes(db, ai));
   app.use("/api", uploadRoutes(db, env));
   app.use("/api", billingRoutes(db, env));
-  app.use("/api", chatRoutes(db, ai, onJobCreated));
+  app.use("/api", chatRoutes(db, ai, onJobCreated, available));
   app.use("/api", socialRoutes(db, env));
-  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated));
+  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

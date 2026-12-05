@@ -44,6 +44,7 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    generation_unavailable: "Xizmat vaqtincha ishlamayapti.",
     account_blocked: "Hisobingiz bloklangan. Yordam xizmatiga murojaat qiling.",
     balance_negative: "Balans manfiy boʻlib qoladi.",
     cannot_block_admin: "Administratorni bloklab boʻlmaydi.",

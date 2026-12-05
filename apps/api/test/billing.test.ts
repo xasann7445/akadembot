@@ -56,7 +56,7 @@ describe("balans yadrosi", () => {
 
   it("hold, capture va refund bir martadan ishlaydi", async () => {
     const me = await client(env);
-    const job = await createJob(db, me.id, { service: "essay", answers: essayAnswers(), requestKey: "key-00000001" });
+    const job = await createJob(db, me.id, { service: "essay", answers: essayAnswers(), requestKey: "key-00000001" }, true);
     expect((await user(me.id)).bonusBalance).toBe(1000);
 
     const first = await db.$transaction((tx) => refundCharge(tx, job.id));
@@ -69,7 +69,7 @@ describe("balans yadrosi", () => {
 
   it("capture qilingan pul oddiy refund bilan qaytmaydi, admin qaytara oladi", async () => {
     const me = await client(env);
-    const job = await createJob(db, me.id, { service: "essay", answers: essayAnswers(), requestKey: "key-00000002" });
+    const job = await createJob(db, me.id, { service: "essay", answers: essayAnswers(), requestKey: "key-00000002" }, true);
     expect(await captureCharge(db, job.id)).toBe(true);
     expect(await captureCharge(db, job.id)).toBe(false);
     expect(await db.$transaction((tx) => refundCharge(tx, job.id))).toBe(false);

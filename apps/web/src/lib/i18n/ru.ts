@@ -45,6 +45,7 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    generation_unavailable: "Сервис временно не работает.",
     account_blocked: "Ваш аккаунт заблокирован. Обратитесь в поддержку.",
     balance_negative: "Баланс станет отрицательным.",
     cannot_block_admin: "Администратора заблокировать нельзя.",

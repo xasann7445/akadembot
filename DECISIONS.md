@@ -89,6 +89,14 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Bogʻliqlik zaifliklari** → asosiy paketlar major yangilanmadi; ichki bogʻliqliklar `overrides` bilan yangilandi (postcss, effect, deepmerge-ts, image-size). `deepmerge-ts` va `image-size` uchun bu major sakrash: testlar, build, migratsiya va hujjat yaratish tekshirildi.
 - **Yakuniy E2E tartibi** → inshodan keyin bonus taqdimotga yetmaydi, shuning uchun chek → admin tasdigʻi → taqdimot → referat.
 
+## Productionda AI sozlanmagan holat
+
+- **Qachon toʻxtaydi?** → `NODE_ENV=production` va amaldagi provayder `mock` (tanlangan kalit yoʻq boʻlsa ham shu) → bitta shart: `ai/availability.ts`.
+- **Nima toʻxtaydi?** → wizard va chatdan ish yaratish, adminning qayta ishga tushirishi (503 `generation_unavailable`).
+- **Navbatda qolgan ishlar** → mock bilan bajarilmaydi, xatoga oʻtadi va pul qaytadi → ushlangan pul osilib qolmasin.
+- **Bepul AI yordamchilari** (mavzu taklifi, chatda niyatni aniqlash) → oʻzgartirilmadi: pul yechilmaydi.
+- **Balans toʻldirish** → ochiq qoldi: talab faqat generatsiyaga tegishli.
+
 ## Ochiq muammolar
 
 Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".

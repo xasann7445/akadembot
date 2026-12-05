@@ -13,7 +13,7 @@ const settingsBody = z
   .partial()
   .strict();
 
-export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: number): MeDto {
+export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: number, available: boolean): MeDto {
   const telegram = user.accounts.find((a) => a.provider === "TELEGRAM");
   return {
     id: user.id,
@@ -27,10 +27,11 @@ export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: n
     isNew: jobCount === 0,
     linked: { telegram: Boolean(telegram), google: user.accounts.some((a) => a.provider === "GOOGLE") },
     unreadNotifications: unread,
+    generationAvailable: available,
   };
 }
 
-export function meRoutes(db: Db, env: Env) {
+export function meRoutes(db: Db, env: Env, available: boolean) {
   const router = Router();
 
   router.get("/me", requireAuth, async (req, res) => {
@@ -39,7 +40,7 @@ export function meRoutes(db: Db, env: Env) {
       db.notification.count({ where: { userId, readAt: null } }),
       db.job.count({ where: { userId } }),
     ]);
-    res.json(toMeDto(req.user!, env, unread, jobCount));
+    res.json(toMeDto(req.user!, env, unread, jobCount, available));
   });
 
   router.patch("/me", requireAuth, async (req, res) => {

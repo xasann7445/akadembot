@@ -34,7 +34,7 @@ const answered = (content: string) => ({ role: "ASSISTANT" as const, content });
 
 const readState = (thread: ChatThread): ChatState => ({ ...emptyState(), ...(thread.state as unknown as Partial<ChatState>) });
 
-export function chatRoutes(db: Db, ai: AiProvider, onJobCreated: () => void) {
+export function chatRoutes(db: Db, ai: AiProvider, onJobCreated: () => void, available: boolean) {
   const router = Router();
   const limit = rateLimit({
     windowMs: 10 * 60_000,
@@ -211,7 +211,7 @@ export function chatRoutes(db: Db, ai: AiProvider, onJobCreated: () => void) {
       answers: state.answers,
       requestKey: `chat:${thread.id}:${state.round}`,
       expectedPrice,
-    });
+    }, available);
     onJobCreated();
     res.json(
       await save(thread.id, {

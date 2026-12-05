@@ -67,7 +67,7 @@ Ikkalasiga ham ishlab turgan Postgres kerak. E2E `docs/screenshots` rasmlarini y
 | `TELEGRAM_BOT_POLLING` | — | `true`. Bir nechta nusxada ishlasa, faqat bittasida |
 | `ADMIN_TELEGRAM_IDS` | productionda | Admin Telegram ID lari, vergul bilan. ID ni @userinfobot beradi |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | Google Cloud Console (pastda) |
-| `AI_PROVIDER` | productionda | `mock`, `groq` yoki `anthropic`. **Kalit yozishning oʻzi yetmaydi** |
+| `AI_PROVIDER` | productionda | `mock`, `groq` yoki `anthropic`. **Kalit yozishning oʻzi yetmaydi.** Productionda `mock` yoki kalitsiz boʻlsa yangi ishlar qabul qilinmaydi |
 | `ANTHROPIC_API_KEY` | — | https://console.anthropic.com → API Keys |
 | `ANTHROPIC_MODEL` | — | Standart `claude-haiku-5-5` |
 | `GROQ_API_KEY`, `GROQ_MODEL` | — | https://console.groq.com/keys |
@@ -150,7 +150,8 @@ Bitta loyihada uchta servis: **Postgres**, **api**, **web**.
 4. Web domenini api ning `WEB_URL` iga yozing va api ni qayta deploy qiling.
 5. Telegram `/setdomain` va Google redirect URI ni shu domenga moslang.
 6. Tekshiring: `https://<domen>/api/health` → `{"ok":true}`; kirish; bitta insho yarating;
-   api logida `DIQQAT: AI mock rejimida` ogohlantirishi **yoʻqligiga** ishonch hosil qiling.
+   api logida `DIQQAT: AI sozlanmagan` ogohlantirishi va saytda "Xizmat vaqtincha ishlamayapti" yozuvi
+   **yoʻqligiga** ishonch hosil qiling.
 
 Migratsiyalar har deployda avtomatik qoʻllanadi (`prisma migrate deploy`). LibreOffice va
 shriftlar `apps/api/Dockerfile` da oʻrnatiladi. Narxlar admin paneldan oʻzgartiriladi;

@@ -14,6 +14,7 @@ export interface AdminTotals {
 }
 
 export interface AdminStatsDto {
+  generationAvailable: boolean;
   today: AdminTotals;
   week: AdminTotals;
   month: AdminTotals;

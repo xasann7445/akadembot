@@ -14,6 +14,8 @@ export interface MeDto {
   isNew: boolean;
   linked: { telegram: boolean; google: boolean };
   unreadNotifications: number;
+  /** false: AI sozlanmagan, yangi ish qabul qilinmaydi */
+  generationAvailable: boolean;
 }
 
 export interface PublicConfigDto {

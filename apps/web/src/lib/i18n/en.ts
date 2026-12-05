@@ -45,6 +45,7 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    generation_unavailable: "The service is temporarily unavailable.",
     account_blocked: "Your account is blocked. Please contact support.",
     balance_negative: "The balance would become negative.",
     cannot_block_admin: "An administrator cannot be blocked.",
