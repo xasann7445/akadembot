@@ -186,3 +186,5 @@ tekshiruvdan chiqaring.
 - Fayl turi baytlar boʻyicha tekshiriladi; hajm chegarasi; chek va natijalar faqat egasiga/adminga.
 - Admin yoʻllari serverda himoyalangan; har oʻzgarish audit jurnaliga yoziladi.
 - Pul butun soʻmda, har harakat `LedgerEntry` da, takroriy soʻrov ikki marta yechmaydi.
+#   a k a d e m b o t  
+ 
