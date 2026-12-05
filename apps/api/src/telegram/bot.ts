@@ -71,16 +71,19 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     if (!known) await db.botUser.create({ data: { telegramId, referrerId: referrer?.id } });
 
     const url = referrer ? `${env.WEB_URL}/login?ref=${referrer.id}` : env.WEB_URL;
-    await call("sendMessage", {
+    const sent = await call("sendMessage", {
       chat_id: message.chat.id,
       text: `Assalomu alaykum! Men AkademBot yordamchisiman. Tayyor fayllaringizni shu yerga yuboraman.\n\nSayt: ${url}`,
     });
+    // Foydalanuvchi ID si logga yozilmaydi.
+    console.log(sent.ok ? "telegram: /start ga javob yuborildi" : `telegram: /start javobi ketmadi (${sent.status})`);
   }
 
   /** Long polling. Webhook shart emas, bitta server nusxasi uchun yetarli. */
   function startPolling() {
     let offset = 0;
     let stopped = false;
+    console.log("telegram: bot xabarlarni tinglayapti");
     void (async () => {
       while (!stopped) {
         try {

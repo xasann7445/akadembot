@@ -24,3 +24,6 @@ next-env.d.ts
 /playwright-report/
 
 *.log
+
+# Lokal eslatma: yetishmayotgan kalitlar
+/MISSING_KEYS.md
