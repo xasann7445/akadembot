@@ -119,7 +119,7 @@ describe("referat", () => {
 
     const file = await download(me.get(`/api/files/${done.files[0].id}`));
     const { value } = await mammoth.extractRawText({ buffer: file });
-    for (const expected of ["TOSHKENT DAVLAT UNIVERSITETI", "Karimova Dilnoza", "A. Sodiqov", "Samarqand – ", "Mavzu: Orol dengizi muammosi", "Foydalanilgan adabiyotlar"]) {
+    for (const expected of ["TOSHKENT DAVLAT UNIVERSITETI", "Karimova Dilnoza", "A. Sodiqov", "Mavzu: Orol dengizi muammosi", "Foydalanilgan adabiyotlar"]) {
       expect(value).toContain(expected);
     }
     const zip = await JSZip.loadAsync(file);
@@ -128,7 +128,11 @@ describe("referat", () => {
     expect(xml).toMatch(/w:pgMar [^>]*w:left="1701"/);
     const footers = await Promise.all(Object.keys(zip.files).filter((n) => /footer\d\.xml/.test(n)).map((n) => zip.file(n)!.async("string")));
     expect(footers.join("")).toContain("PAGE");
-    expect(await zip.file("word/styles.xml")!.async("string")).toContain("Times New Roman");
+    // Shahar va yil titul varagʻi footerida
+    expect(footers.join("")).toContain("Samarqand – ");
+    const styles = await zip.file("word/styles.xml")!.async("string");
+    expect(styles).toContain("Times New Roman");
+    expect(styles).toMatch(/w:line="360" w:lineRule="auto"|w:lineRule="auto" w:line="360"/);
   });
 
   it("narx betga qarab oshadi, mustaqil ish va qoʻlda reja ishlaydi", async () => {

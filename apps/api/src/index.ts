@@ -8,8 +8,11 @@ import { createBot } from "./telegram/bot.js";
 const env = loadEnv();
 const ai = createProvider(env);
 // Development rejimida test kirish ochiq, shuning uchun tarmoqqa chiqmaymiz.
-const host = env.NODE_ENV === "development" ? "127.0.0.1" : "0.0.0.0";
+const host = env.NODE_ENV === "development" ? "127.0.0.1" : "::"; // IPv4 va IPv6 (Railway ichki tarmogʻi)
 
+if (env.NODE_ENV === "production" && ai.id === "mock") {
+  console.warn("DIQQAT: AI mock rejimida. Foydalanuvchilar oʻrinbosar matn uchun pul toʻlaydi: AI_PROVIDER va kalitni sozlang.");
+}
 const bot = createBot(prisma, env);
 if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 const worker = env.WORKER_ENABLED

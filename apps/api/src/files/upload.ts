@@ -1,6 +1,25 @@
-import type { RequestHandler } from "express";
+import type { NextFunction, Request, RequestHandler } from "express";
 import multer from "multer";
 import { HttpError } from "../lib/errors.js";
+
+/**
+ * Juda katta soʻrovning tanasi saqlanmasdan oʻqib tashlanadi, keyin 413.
+ * Oʻqimay javob berilsa, web proksisi 500 qaytaradi. Proksi tanani kesgan boʻlsa
+ * oxiri kelmaydi, shuning uchun kutish vaqti cheklangan.
+ */
+function rejectTooLarge(req: Request, next: NextFunction) {
+  let sent = false;
+  const reply = () => {
+    if (sent) return;
+    sent = true;
+    clearTimeout(timer);
+    next(new HttpError(413, "file_too_large"));
+  };
+  const timer = setTimeout(reply, 5000);
+  req.on("end", reply);
+  req.on("close", reply);
+  req.resume();
+}
 
 /** Bitta faylni xotiraga qabul qiladi; hajm chegarasidan oshsa 413. */
 export function singleFile(maxBytes: number): RequestHandler {
@@ -11,6 +30,7 @@ export function singleFile(maxBytes: number): RequestHandler {
   }).single("file");
 
   return (req, res, next) => {
+    if (Number(req.headers["content-length"] ?? 0) > maxBytes + 100_000) return rejectTooLarge(req, next);
     receive(req, res, (error: unknown) => {
       if (!error) return next();
       const tooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";

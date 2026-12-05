@@ -4,6 +4,7 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  LineRuleType,
   Packer,
   PageBorderDisplay,
   PageBorderOffsetFrom,
@@ -42,7 +43,8 @@ export interface ReferatDocument {
   references: string[];
 }
 
-const WORDS_PER_PAGE = 270;
+/** Mundarija taxmini uchun: render qilingan hujjatda oʻlchangan (LibreOffice, 14 pt, 1.5). */
+const WORDS_PER_PAGE = 250;
 
 const centered = (text: string, options: { bold?: boolean; size?: number; before?: number; after?: number } = {}) =>
   new Paragraph({
@@ -66,12 +68,6 @@ function titlePage(doc: ReferatDocument): Paragraph[] {
     rightBlock(`${labels.preparedBy}:`, true),
     rightBlock(doc.student),
     ...(doc.teacher ? [rightBlock(`${labels.acceptedBy}:`, true), rightBlock(doc.teacher)] : []),
-    // Shahar va yil sahifa pastida turadi
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      frame: { type: "absolute", position: { x: MARGINS.left, y: A4.height - 2000 }, width: A4.width - MARGINS.left - MARGINS.right, height: 500, anchor: { horizontal: "page", vertical: "page" } },
-      children: [new TextRun(`${doc.city} – ${doc.year}`)],
-    }),
   ];
 }
 
@@ -85,7 +81,7 @@ function headingStyle(theme: DocTheme) {
     run: { font: FONT, size: BODY_SIZE + 2, bold: true, color: theme.headingColor, allCaps: theme.upperHeadings },
     paragraph: {
       alignment: theme.centeredHeadings ? AlignmentType.CENTER : AlignmentType.LEFT,
-      spacing: { before: 360, after: 240, line: LINE_15 },
+      spacing: { before: 360, after: 240, line: LINE_15, lineRule: LineRuleType.AUTO },
       keepNext: true,
       outlineLevel: 0,
       ...(theme.rule ? { border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: theme.headingColor, space: 4 } } } : {}),
@@ -103,7 +99,9 @@ function estimateToc(doc: ReferatDocument) {
     words += section.paragraphs.join(" ").split(/\s+/).length + 20;
     return { title: section.title, level: 1, page };
   });
-  entries.push({ title: doc.labels.references, level: 1, page: 3 + Math.ceil(words / WORDS_PER_PAGE) });
+  // Adabiyotlar har doim yangi betdan boshlanadi.
+  const last = entries.at(-1)?.page ?? 2;
+  entries.push({ title: doc.labels.references, level: 1, page: Math.max(last + 1, 3 + Math.floor(words / WORDS_PER_PAGE)) });
   return entries;
 }
 
@@ -142,7 +140,8 @@ export function referatDocx(doc: ReferatDocument): Promise<Buffer> {
           },
         },
         footers: {
-          first: new Footer({ children: [new Paragraph("")] }),
+          // Shahar va yil titul varagʻining pastida turadi.
+          first: new Footer({ children: [centered(`${doc.city} – ${doc.year}`)] }),
           default: new Footer({
             children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT] })] })],
           }),

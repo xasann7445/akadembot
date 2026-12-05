@@ -15,10 +15,10 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [x] 7 AI yordamchi
 - [x] 8 Referal, bildirishnomalar, yordam, Telegram bot
 - [x] 9 Admin panel
-- [ ] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
+- [x] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
 
 ## Hozirgi ish
-10-bosqich.
+Hammasi tugagan. Yakuniy hisobot: `REPORT.md`.
 
 ## Eslatmalar
 - Tekshiruv: `npm run check` (typecheck, lint, test, build). Baza: `docker compose up -d --wait`.

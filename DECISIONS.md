@@ -79,6 +79,16 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Bloklash** → sessiyalar oʻchiriladi, qayta kirish 403; adminni bloklab boʻlmaydi.
 - **Audit** → barcha oʻzgartiruvchi amallar; koʻrish (GET) yozilmaydi.
 
+## 10-bosqich
+
+- **Railway build** → har servisga alohida Dockerfile (`apps/api/Dockerfile`, `apps/web/Dockerfile`, `railway.json`), nixpacks emas → LibreOffice va shriftlarni aniq boshqarish, lokal `docker build` bilan sinash mumkin.
+- **Migratsiyalar** → API konteyneri ishga tushganda `prisma migrate deploy`.
+- **API konteyneri root foydalanuvchida** → Railway Volume root egaligida ulanadi.
+- **Katta fayl** → Next proksisi standart 10 MB da tanani kesib, soʻrov osilib qolardi. Chegara 25 MB ga oshirildi (`middlewareClientMaxBodySize`); API 20 MB dan kattasini 413 bilan rad etadi. 25 MB dan katta toʻgʻridan-toʻgʻri soʻrov 413 yoki 500 bilan tugaydi (brauzer bunday faylni yubormaydi).
+- **DOCX satr oraligʻi** → `lineRule: auto` majburiy, aks holda LibreOffice 1.5 intervalni 18 pt deb oʻqiydi.
+- **Bogʻliqlik zaifliklari** → asosiy paketlar major yangilanmadi; ichki bogʻliqliklar `overrides` bilan yangilandi (postcss, effect, deepmerge-ts, image-size). `deepmerge-ts` va `image-size` uchun bu major sakrash: testlar, build, migratsiya va hujjat yaratish tekshirildi.
+- **Yakuniy E2E tartibi** → inshodan keyin bonus taqdimotga yetmaydi, shuning uchun chek → admin tasdigʻi → taqdimot → referat.
+
 ## Ochiq muammolar
 
-(hozircha yo'q)
+Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".

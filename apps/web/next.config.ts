@@ -3,11 +3,26 @@ import type { NextConfig } from "next";
 
 const apiUrl = process.env.API_URL ?? "http://127.0.0.1:4000";
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+];
+
 const config: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    // /api javoblarida API ning oʻz (helmet) sarlavhalari bor.
+    return [{ source: "/((?!api/).*)", headers: securityHeaders }];
+  },
   // Lint ildizdagi `npm run lint` da alohida ishlaydi.
   eslint: { ignoreDuringBuilds: true },
   // SSE ulanishi 30 soniyada uzilib qolmasin.
-  experimental: { proxyTimeout: 600_000 },
+  // middlewareClientMaxBodySize: proksi standart holatda 10 MB dan keyinini kesadi,
+  // manba fayl esa 20 MB gacha (chegarani API tekshiradi).
+  experimental: { proxyTimeout: 600_000, middlewareClientMaxBodySize: "25mb" },
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   // Brauzer faqat shu domen bilan gaplashadi: cookie birinchi tomon boʻlib qoladi.
   async rewrites() {

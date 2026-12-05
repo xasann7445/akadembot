@@ -1,4 +1,4 @@
-import { AlignmentType, Paragraph, TextRun } from "docx";
+import { AlignmentType, LineRuleType, Paragraph, TextRun } from "docx";
 
 export const FONT = "Times New Roman";
 export const BODY_SIZE = 28; // yarim punktda: 14 pt
@@ -13,7 +13,8 @@ export const DEFAULT_STYLES = {
   default: {
     document: {
       run: { font: FONT, size: BODY_SIZE },
-      paragraph: { spacing: { line: LINE_15 } },
+      // lineRule boʻlmasa LibreOffice 360 ni "kamida 18 pt" deb oʻqiydi.
+      paragraph: { spacing: { line: LINE_15, lineRule: LineRuleType.AUTO } },
     },
   },
 };

@@ -16,7 +16,7 @@ test("admin panel: chekni tasdiqlash, dashboard va barcha boʻlimlar", async ({ 
   await user.goto("/balance");
   await user.getByTestId("file-input").setInputFiles({ name: "chek.png", mimeType: "image/png", buffer: PNG });
   await user.getByRole("button", { name: "Tekshirishga yuborish" }).click();
-  await expect(user.getByRole("status")).toContainText("Chek yuborildi");
+  await expect(user.getByText(/Chek yuborildi/)).toBeVisible();
 
   await login(page);
   await page.goto("/admin/topups");

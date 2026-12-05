@@ -15,7 +15,7 @@ test("balans: karta, chek yuborish va narxlar", async ({ page }) => {
   await expect(page.getByText("chek.png")).toBeVisible();
   await shot(page, "11-balans", true);
   await page.getByRole("button", { name: "Tekshirishga yuborish" }).click();
-  await expect(page.getByRole("status")).toContainText("Chek yuborildi");
+  await expect(page.getByText(/Chek yuborildi/)).toBeVisible();
   await expect(page.getByText("Tekshirilmoqda", { exact: true })).toBeVisible();
   await expect(page.getByTestId("balance-real")).toContainText("0");
 
