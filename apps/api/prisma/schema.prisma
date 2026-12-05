@@ -244,6 +244,8 @@ model TopUpRequest {
   amount      Int
   status      TopUpStatus       @default(PENDING)
   receiptPath String?
+  /// Bir xil chek qayta yuborilganini aniqlash uchun
+  receiptHash String?
   externalId  String?           @unique
   adminNote   String?
   createdAt   DateTime          @default(now())
@@ -253,9 +255,18 @@ model TopUpRequest {
   @@index([userId, createdAt])
 }
 
+enum PromoKind {
+  /// Darhol bonus balansga
+  AMOUNT
+  /// Keyingi toʻlovga foiz bonus
+  PERCENT
+}
+
 model PromoCode {
   id          String            @id @default(cuid())
   code        String            @unique
+  kind        PromoKind         @default(AMOUNT)
+  /// AMOUNT: soʻm, PERCENT: foiz
   amount      Int
   maxUses     Int?
   usedCount   Int               @default(0)
@@ -272,6 +283,8 @@ model PromoRedemption {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime  @default(now())
+  /// Bonus berilgan vaqt (PERCENT uchun keyingi toʻlovda)
+  appliedAt DateTime?
 
   @@unique([promoId, userId])
 }

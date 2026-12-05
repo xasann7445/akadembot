@@ -13,6 +13,7 @@ import { draftRoutes } from "./routes/drafts.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { aiRoutes } from "./routes/ai.js";
 import { uploadRoutes } from "./routes/uploads.js";
+import { billingRoutes } from "./routes/billing.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
 import { HttpError } from "./lib/errors.js";
 
@@ -66,6 +67,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", jobRoutes(db, env, onJobCreated));
   app.use("/api", aiRoutes(db, ai));
   app.use("/api", uploadRoutes(db, env));
+  app.use("/api", billingRoutes(db, env));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

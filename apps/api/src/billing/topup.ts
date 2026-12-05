@@ -1,0 +1,59 @@
+import type { Prisma, TopUpRequest } from "@prisma/client";
+import type { Db } from "../db.js";
+import { HttpError } from "../lib/errors.js";
+import { notify } from "../notify/index.js";
+import { lockUser } from "./ledger.js";
+
+/** Tasdiqlangan toʻlovdan keyingi qoʻshimcha amallar (referal) shu tranzaksiyada. */
+export type TopUpHook = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<void>;
+
+/** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
+async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string }) {
+  const { count } = await tx.topUpRequest.updateMany({
+    where: { id, status: "PENDING" },
+    data: { ...data, reviewedAt: new Date() },
+  });
+  if (count !== 1) throw new HttpError(409, "already_reviewed");
+  return tx.topUpRequest.findUniqueOrThrow({ where: { id } });
+}
+
+/** Foizli promokod keyingi tasdiqlangan toʻlovga bir marta qoʻllanadi. */
+async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpRequest) {
+  const redemption = await tx.promoRedemption.findFirst({
+    where: { userId: topUp.userId, appliedAt: null, promo: { kind: "PERCENT" } },
+    orderBy: { createdAt: "asc" },
+    include: { promo: true },
+  });
+  if (!redemption) return;
+  const bonus = Math.floor((topUp.amount * redemption.promo.amount) / 100);
+  await tx.promoRedemption.update({ where: { id: redemption.id }, data: { appliedAt: new Date() } });
+  if (bonus <= 0) return;
+  await tx.user.update({ where: { id: topUp.userId }, data: { bonusBalance: { increment: bonus } } });
+  await tx.ledgerEntry.create({
+    data: { userId: topUp.userId, type: "PROMO", bonusDelta: bonus, idempotencyKey: `promo:${redemption.id}`, note: redemption.promo.code },
+  });
+  await notify(tx, topUp.userId, "promoApplied", { amount: bonus }, "/balance");
+}
+
+export function approveTopUp(db: Db, id: string, hooks: TopUpHook[] = []) {
+  return db.$transaction(async (tx) => {
+    const topUp = await review(tx, id, { status: "APPROVED" });
+    await lockUser(tx, topUp.userId);
+    await tx.user.update({ where: { id: topUp.userId }, data: { realBalance: { increment: topUp.amount } } });
+    await tx.ledgerEntry.create({
+      data: { userId: topUp.userId, type: "TOPUP", realDelta: topUp.amount, idempotencyKey: `topup:${topUp.id}` },
+    });
+    await notify(tx, topUp.userId, "topUpApproved", { amount: topUp.amount }, "/balance");
+    await applyPercentPromo(tx, topUp);
+    for (const hook of hooks) await hook(tx, topUp);
+    return topUp;
+  });
+}
+
+export function rejectTopUp(db: Db, id: string, reason: string) {
+  return db.$transaction(async (tx) => {
+    const topUp = await review(tx, id, { status: "REJECTED", adminNote: reason });
+    await notify(tx, topUp.userId, "topUpRejected", { amount: topUp.amount, reason }, "/balance");
+    return topUp;
+  });
+}

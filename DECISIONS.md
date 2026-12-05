@@ -46,6 +46,13 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Skanerlangan PDF** → sahifasiga oʻrtacha 50 belgidan kam matn boʻlsa ogohlantiriladi (OCR yoʻq).
 - **Boshqa tillardagi hujjat yozuvlari** → uz, kirill, ru, en uchun qatʼiy; qolganlari uchun AI mundarija bilan birga qaytaradi.
 
+## 6-bosqich
+
+- **Summa chegarasi** → 1 000 – 5 000 000 soʻm, kutilayotgan soʻrov 3 tagacha → spam va xato kiritishdan himoya.
+- **CARD_NUMBER boʻsh boʻlsa** → devda namuna karta (ogohlantirish bilan), productionda toʻldirish yopiq → haqiqiy pul notoʻgʻri kartaga ketmasin.
+- **Foizli promokod qachon ishlaydi?** → keyingi tasdiqlangan toʻlovga, bir marta, bonus balansga → toʻlovsiz foiz hisoblab boʻlmaydi.
+- **Bir chekni qayta yuborish** → faylning SHA-256 izi saqlanadi, admin panelda ogohlantirish chiqadi; avtomatik rad etilmaydi (qarorni admin beradi).
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

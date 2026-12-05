@@ -1,10 +1,12 @@
 import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
+import { topup } from "./topup";
 
 export const en: Dictionary = {
   wizard: wizard.en,
   tasks: tasks.en,
+  topup: topup.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
@@ -39,6 +41,13 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    topup_unavailable: "Card top-up is not available yet.",
+    too_many_pending: "You already have several requests under review.",
+    promo_invalid: "No such promo code.",
+    promo_expired: "This promo code has expired.",
+    promo_exhausted: "This promo code is used up.",
+    promo_used: "You have already used this code.",
+    already_reviewed: "This request has already been reviewed.",
     pdf_unavailable: "PDF is not available on this server.",
     pdf_failed: "Could not make the PDF. Try again later.",
     insufficient_funds: "Not enough balance.",

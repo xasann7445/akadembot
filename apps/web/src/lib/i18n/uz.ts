@@ -1,9 +1,11 @@
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
+import { topup } from "./topup";
 
 export const uz = {
   wizard: wizard.uz,
   tasks: tasks.uz,
+  topup: topup.uz,
   nav: {
     home: "Asosiy",
     assistant: "AI yordamchi",
@@ -38,6 +40,13 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    topup_unavailable: "Karta orqali toʻldirish hozircha yopiq.",
+    too_many_pending: "Tekshirilayotgan soʻrovlaringiz koʻp. Javobni kuting.",
+    promo_invalid: "Bunday promokod yoʻq.",
+    promo_expired: "Promokod muddati tugagan.",
+    promo_exhausted: "Promokod limiti tugagan.",
+    promo_used: "Bu promokoddan foydalangansiz.",
+    already_reviewed: "Bu soʻrov allaqachon koʻrib chiqilgan.",
     pdf_unavailable: "PDF xizmati bu serverda yoʻq.",
     pdf_failed: "PDF tayyorlab boʻlmadi. Keyinroq urinib koʻring.",
     insufficient_funds: "Balansingiz yetarli emas.",

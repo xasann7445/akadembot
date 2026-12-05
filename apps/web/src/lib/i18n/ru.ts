@@ -1,10 +1,12 @@
 import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
+import { topup } from "./topup";
 
 export const ru: Dictionary = {
   wizard: wizard.ru,
   tasks: tasks.ru,
+  topup: topup.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
@@ -39,6 +41,13 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    topup_unavailable: "Пополнение картой пока недоступно.",
+    too_many_pending: "У вас уже несколько заявок на проверке.",
+    promo_invalid: "Такого промокода нет.",
+    promo_expired: "Срок промокода истёк.",
+    promo_exhausted: "Лимит промокода исчерпан.",
+    promo_used: "Вы уже использовали этот промокод.",
+    already_reviewed: "Эта заявка уже рассмотрена.",
     pdf_unavailable: "PDF на этом сервере недоступен.",
     pdf_failed: "Не удалось сделать PDF. Попробуйте позже.",
     insufficient_funds: "Недостаточно средств на балансе.",

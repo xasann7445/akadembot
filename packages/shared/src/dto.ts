@@ -83,3 +83,29 @@ export interface ReferatResult {
   references: string[];
   words: number;
 }
+
+export const TOPUP_LIMITS = { min: 1_000, max: 5_000_000, maxPending: 3, presets: [10_000, 25_000, 50_000, 100_000] } as const;
+
+export interface TopUpInfoDto {
+  /** null boʻlsa toʻldirish hozircha yopiq */
+  cardNumber: string | null;
+  cardHolder: string | null;
+  /** Dev rejimidagi namuna karta */
+  demo: boolean;
+}
+
+export interface TopUpDto {
+  id: string;
+  amount: number;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  note: string | null;
+  createdAt: string;
+}
+
+export interface LedgerDto {
+  id: string;
+  type: "SIGNUP_BONUS" | "TOPUP" | "CHARGE" | "REFUND" | "PROMO" | "REFERRAL" | "ADMIN";
+  amount: number;
+  title: string | null;
+  createdAt: string;
+}
