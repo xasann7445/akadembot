@@ -11,7 +11,7 @@ import { accessDate, candidateSources, gostEntry, MAX_SOURCES, MIN_SOURCES, pick
 import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
 import type { GenerationContext, Generator } from "../types.js";
-import { ensureLength, lengthRule } from "./length.js";
+import { dropAnnouncements, ensureLength, lengthRule } from "./length.js";
 import { FIXED_LABELS } from "./referat-labels.js";
 
 /** Word da oʻlchangan: A4, 14 pt, 1.5 interval, oʻzbekcha matn. */
@@ -149,7 +149,7 @@ export const referatGenerator: Generator = async (context) => {
     ? plan.map((title) => ({ title, points: [] as string[] }))
     : outline.sections.slice(0, sectionCount).map((s) => ({ title: cleanItem(s.title), points: cleanItems(s.points) }));
   const parts = [
-    { title: labels.introduction, words: introWords, brief: "Write the introduction: why the topic matters, then the goal and tasks of the work stated directly (for example \"Ishning maqsadi — ...\" in the document language)." },
+    { title: labels.introduction, words: introWords, brief: "Write the introduction: why the topic matters, then the goal and tasks of the work stated directly (for example \"Ishning maqsadi — ...\" in the document language). List the tasks as actions (infinitives). Never write that a question is considered, studied or covered in this work (no \"koʻrib chiqiladi\", \"oʻrganiladi\", \"yoritiladi\")." },
     ...chosen.map((s, i) => ({
       title: `${i + 1}. ${spell(s.title)}`,
       words: sectionWords,
@@ -200,7 +200,8 @@ export const referatGenerator: Generator = async (context) => {
     const body = (value: string) => {
       const lines = toParagraphs(value);
       if (lines.length > 1 && lines[0]!.length < 120 && part.title.toLowerCase().includes(lines[0]!.toLowerCase())) lines.shift();
-      return lines;
+      // Eʼlon gaplari faqat kirishda uchraydi; boʻlimlarda "oʻrganiladi" oddiy gap boʻlishi mumkin.
+      return index === 0 ? dropAnnouncements(lines) : lines;
     };
     const size = (value: string) => countWords(body(value).join(" "), language);
     const text = await ensureLength({

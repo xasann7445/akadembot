@@ -6,7 +6,7 @@ import { systemPrompt } from "../src/ai/prompts.js";
 import { noUsage } from "../src/ai/types.js";
 import { accessDate, candidateSources, gostEntry, pickSources } from "../src/documents/sources.js";
 import { countWords } from "../src/documents/words.js";
-import { lengthRule, trimToWords } from "../src/jobs/generators/length.js";
+import { dropAnnouncements, lengthRule, trimToWords } from "../src/jobs/generators/length.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, download, essayAnswers, resetDb, testEnv } from "./helpers.js";
 
@@ -91,6 +91,13 @@ describe("meta jumlalar", () => {
   it("system promptda taqiqlangan", () => {
     const prompt = systemPrompt("Role", "uz");
     for (const phrase of ["Kirishda ... beriladi", "Ushbu matnda ... oʻrganiladi", "Ushbu referatda"]) expect(prompt).toContain(phrase);
+  });
+});
+
+describe("kirishdagi eʼlon gaplari", () => {
+  it("olib tashlanadi, mazmunli gaplar qoladi", () => {
+    expect(dropAnnouncements(["Suv muhim. Bu masalalar koʻrib chiqiladi.", "Shuningdek, oqimlar ham o‘rganiladi."])).toEqual(["Suv muhim."]);
+    expect(dropAnnouncements(["Suvga eʼtibor beriladi."])).toEqual(["Suvga eʼtibor beriladi."]);
   });
 });
 

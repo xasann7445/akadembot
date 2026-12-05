@@ -14,6 +14,15 @@ export function lengthRule(words: number): string {
 // Bosh harfli initsialdan keyingi nuqta gap oxiri emas.
 const SENTENCE_BREAK = /(?<=(?<![\s.]\p{Lu})[.!?…])\s+(?=[\p{Lu}«"\d])/u;
 
+// "… masalalari koʻrib chiqiladi" kabi eʼlonlar. Apostrof turi har xil kelishi mumkin.
+const ANNOUNCEMENT = /ko.?rib chiqil|o.?rganiladi|yoritil(?:adi|ib beril)|rejalashtiriladi|tahlil qilinadi/i;
+
+/** Prompt taqiqlasa ham model kirishga qoʻshadigan "nima oʻrganiladi" gaplarini olib tashlaydi. */
+export function dropAnnouncements(lines: string[]): string[] {
+  const kept = lines.map((line) => line.split(SENTENCE_BREAK).filter((s) => !ANNOUNCEMENT.test(s)).join(" ")).filter(Boolean);
+  return kept.length ? kept : lines;
+}
+
 /** Eng uzun abzaslarning oxirgi gaplarini olib, hajmni chegaraga tushiradi. */
 export function trimToWords(text: string, max: number, count: (text: string) => number): string {
   const blocks = text.split(/\n+/).filter((b) => b.trim());
