@@ -1,4 +1,7 @@
+import { wizard } from "./wizard";
+
 export const uz = {
+  wizard: wizard.uz,
   nav: {
     home: "Asosiy",
     assistant: "AI yordamchi",
@@ -33,6 +36,15 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    insufficient_funds: "Balansingiz yetarli emas.",
+    active_job_exists: "Avvalgi ishingiz hali tayyorlanmoqda. Tugashini kuting.",
+    price_changed: "Narx oʻzgardi. Yangi narxni koʻrib, qayta tasdiqlang.",
+    service_unavailable: "Bu xizmat hozircha mavjud emas.",
+    invalid_input: "Maʼlumot notoʻgʻri kiritilgan.",
+    not_found: "Topilmadi.",
+    file_too_large: "Fayl hajmi juda katta.",
+    file_type: "Bu turdagi fayl qabul qilinmaydi.",
+    telegram_not_configured: "Telegram hali sozlanmagan.",
     account_taken: "Bu hisob boshqa foydalanuvchiga bogʻlangan.",
     provider_already_linked: "Hisobingizga shu turdagi boshqa akkaunt allaqachon bogʻlangan.",
     google_failed: "Google orqali kirib boʻlmadi. Qayta urinib koʻring.",

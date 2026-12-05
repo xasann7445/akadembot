@@ -4,6 +4,7 @@ import { LOCALES, THEMES, type DashboardDto, type MeDto, type ServiceId } from "
 import type { Env } from "../env.js";
 import type { Db } from "../db.js";
 import { requireAuth, type SessionUser } from "../auth/session.js";
+import { isAdmin } from "../auth/admin.js";
 import { HttpError } from "../lib/errors.js";
 import { getSetting } from "../lib/settings.js";
 
@@ -22,7 +23,7 @@ export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: n
     theme: user.theme,
     realBalance: user.realBalance,
     bonusBalance: user.bonusBalance,
-    isAdmin: Boolean(env.ADMIN_TELEGRAM_ID && telegram?.providerUserId === env.ADMIN_TELEGRAM_ID),
+    isAdmin: isAdmin(user, env),
     isNew: jobCount === 0,
     linked: { telegram: Boolean(telegram), google: user.accounts.some((a) => a.provider === "GOOGLE") },
     unreadNotifications: unread,
@@ -55,7 +56,7 @@ export function meRoutes(db: Db, env: Env) {
     const monthStart = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - 5 * 3600_000);
 
     const [done, active, thisMonth, drafts, files, signupBonus] = await Promise.all([
-      db.job.count({ where: { userId, status: "DONE" } }),
+      db.job.count({ where: { userId, status: "DONE", deletedAt: null } }),
       db.job.count({ where: { userId, status: { in: ["QUEUED", "PROCESSING"] } } }),
       db.job.count({ where: { userId, createdAt: { gte: monthStart } } }),
       db.draft.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, take: 5 }),
@@ -70,10 +71,12 @@ export function meRoutes(db: Db, env: Env) {
         id: d.id,
         service: d.service as ServiceId,
         title: d.title,
+        step: d.step,
         updatedAt: d.updatedAt.toISOString(),
       })),
       files: files.map((f) => ({
         id: f.id,
+        jobId: f.jobId,
         name: f.name,
         kind: f.kind,
         createdAt: f.createdAt.toISOString(),

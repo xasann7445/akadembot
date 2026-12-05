@@ -12,6 +12,13 @@ export const DEFAULT_SETTINGS = {
   "price.referat.base": 3000,
   "price.referat.basePages": 15,
   "price.referat.pagePrice": 200,
+  "referral.inviterBonus": 1500,
+  "referral.percent": 20,
+  "referral.months": 12,
+  /** AI xarajatini soʻmga aylantirish kursi (1 USD) */
+  "fx.usdUzs": 12800,
 } as const;
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
+export type Settings = Record<SettingKey, number>;
+export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[];

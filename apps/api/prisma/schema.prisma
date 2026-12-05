@@ -31,6 +31,13 @@ enum JobStatus {
   FAILED
 }
 
+/// Ish uchun ushlangan pulning holati
+enum ChargeState {
+  HELD
+  CAPTURED
+  REFUNDED
+}
+
 enum FileKind {
   DOCX
   PPTX
@@ -139,29 +146,35 @@ model Draft {
 }
 
 model Job {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  service    String
-  title      String
-  status     JobStatus @default(QUEUED)
-  progress   Int       @default(0)
-  input      Json
-  result     Json?
-  price      Int
-  paidReal   Int       @default(0)
-  paidBonus  Int       @default(0)
-  error      String?
-  attempts   Int       @default(0)
-  lockedAt   DateTime?
-  createdAt  DateTime  @default(now())
-  startedAt  DateTime?
-  finishedAt DateTime?
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service     String
+  title       String
+  status      JobStatus   @default(QUEUED)
+  progress    Int         @default(0)
+  input       Json
+  result      Json?
+  price       Int
+  paidReal    Int         @default(0)
+  paidBonus   Int         @default(0)
+  chargeState ChargeState @default(HELD)
+  /// Brauzer yuborgan kalit: ikki marta bosilsa ham bitta ish yaratiladi
+  requestKey  String?
+  /// Foydalanuvchi oʻchirgan ish: fayllari oʻchiriladi, hisob yozuvi qoladi
+  deletedAt   DateTime?
+  error       String?
+  attempts    Int         @default(0)
+  lockedAt    DateTime?
+  createdAt   DateTime    @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
 
   files  GeneratedFile[]
   ledger LedgerEntry[]
   usage  ApiUsage[]
 
+  @@unique([userId, requestKey])
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -284,6 +297,8 @@ model ApiUsage {
   jobId            String?
   job              Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
   purpose          String
+  provider         String   @default("mock")
+  service          String?
   model            String
   inputTokens      Int
   outputTokens     Int

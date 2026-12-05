@@ -7,13 +7,19 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function api<T>(path: string, init?: { method?: string; body?: unknown; form?: FormData }): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: init?.method ?? "GET",
     headers: init?.body ? { "content-type": "application/json" } : undefined,
-    body: init?.body ? JSON.stringify(init.body) : undefined,
+    body: init?.form ?? (init?.body ? JSON.stringify(init.body) : undefined),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data?.error ?? "server_error");
   return data as T;
 }
+
+export const errorCode = (error: unknown) => (error instanceof ApiError ? error.code : "server_error");
+
+/** crypto.randomUUID faqat xavfsiz kontekstda bor (http:// LAN manzilida yoʻq). */
+export const requestKey = () =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;

@@ -1,11 +1,33 @@
 "use client";
 
-import { Hourglass } from "lucide-react";
+import { Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
 import { usePreferences } from "./preferences";
 
 export function Loading() {
   const { t } = usePreferences();
-  return <p className="p-10 text-center text-muted">{t.common.loading}</p>;
+  return (
+    <p className="flex items-center justify-center gap-2 p-10 text-muted" role="status">
+      <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+      {t.common.loading}
+    </p>
+  );
+}
+
+export const Spinner = () => <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />;
+
+export function Skeleton({ className = "h-20" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-2xl bg-surface-2 ${className}`} aria-hidden="true" />;
+}
+
+export function SkeletonList({ rows = 3, className = "h-20" }: { rows?: number; className?: string }) {
+  const { t } = usePreferences();
+  return (
+    <div className="space-y-3" role="status" aria-label={t.common.loading}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className={className} />
+      ))}
+    </div>
+  );
 }
 
 export function LoadError({ onRetry }: { onRetry: () => void }) {
@@ -16,6 +38,29 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
       <button type="button" onClick={onRetry} className="btn bg-brand text-on-brand">
         {t.common.retry}
       </button>
+    </div>
+  );
+}
+
+/** Server xato kodini foydalanuvchi tiliga oʻgiradi. */
+export function ErrorNote({ code, children }: { code: string | null; children?: React.ReactNode }) {
+  const { t } = usePreferences();
+  if (!code) return null;
+  return (
+    <p role="alert" className="animate-pop rounded-xl bg-accent-soft p-3 text-sm">
+      {(t.errors as Record<string, string>)[code] ?? t.errors.server_error} {children}
+    </p>
+  );
+}
+
+export function EmptyState({ icon: Icon, text, children }: { icon: LucideIcon; text: string; children?: React.ReactNode }) {
+  return (
+    <div className="card flex flex-col items-center px-6 py-12 text-center">
+      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
+        <Icon className="size-7" aria-hidden="true" />
+      </span>
+      <p className="max-w-md text-muted">{text}</p>
+      {children && <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>}
     </div>
   );
 }

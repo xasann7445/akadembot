@@ -1,3 +1,4 @@
+import cors from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -8,6 +9,10 @@ import { loadSession } from "./auth/session.js";
 import { authRoutes } from "./auth/routes.js";
 import { devAuthRoutes } from "./auth/dev.js";
 import { meRoutes } from "./routes/me.js";
+import { draftRoutes } from "./routes/drafts.js";
+import { jobRoutes } from "./routes/jobs.js";
+import { aiRoutes } from "./routes/ai.js";
+import { createProvider, type AiProvider } from "./ai/index.js";
 import { HttpError } from "./lib/errors.js";
 
 /** CSRF himoyasi: oʻzgartiruvchi soʻrovlar faqat oʻz saytimizdan qabul qilinadi. */
@@ -20,10 +25,20 @@ function sameOrigin(env: Env): RequestHandler {
   };
 }
 
-export function createApp(db: Db, env: Env) {
+export interface AppOptions {
+  ai?: AiProvider;
+  /** Yangi ish navbatga qoʻshilganda ishchini uygʻotadi */
+  onJobCreated?: () => void;
+}
+
+export function createApp(db: Db, env: Env, options: AppOptions = {}) {
+  const ai = options.ai ?? createProvider(env);
+  const onJobCreated = options.onJobCreated ?? (() => {});
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
+  // Brauzer /api ga web proksisi orqali keladi; toʻgʻridan-toʻgʻri chaqiruv faqat oʻz saytimizdan.
+  app.use(cors({ origin: env.WEB_URL, credentials: true }));
   app.use(express.json({ limit: "200kb" }));
   app.use(cookieParser());
 
@@ -46,6 +61,9 @@ export function createApp(db: Db, env: Env) {
     app.use("/api/auth", devAuthRoutes(db, env));
   }
   app.use("/api", meRoutes(db, env));
+  app.use("/api", draftRoutes(db));
+  app.use("/api", jobRoutes(db, onJobCreated));
+  app.use("/api", aiRoutes(db, ai));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

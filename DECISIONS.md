@@ -11,6 +11,19 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Testlar qaysi bazada?** → Shu konteyner ichida alohida `akadembot_test` va `akadembot_e2e` bazalari. → Dev ma'lumotlariga tegmaslik; volume nomi o'zgarmaydi.
 - **Lint yo'q edi** → ESLint 9 (flat config) + typescript-eslint + Next va React Hooks qoidalari.
 
+## 2-bosqich: wizard va balans
+
+- **Wizard matnlari qayerda?** → `packages/shared/src/wizards.ts` ichida, uch tilda. → Bitta config'ni web ham, server tekshiruvi ham, chat yordamchisi ham ishlatadi.
+- **Qaysi balans avval sarflanadi?** → Avval bonus, keyin asosiy. → Foydalanuvchi uchun foydali; Premium/PRO uchun `realOnly` bayrogʻi tayyor.
+- **hold/capture qanday ifodalanadi?** → `Job.chargeState` (HELD → CAPTURED yoki REFUNDED). Pul `hold` paytida yechiladi, `capture` holatni yopadi. → Har harakat `LedgerEntry` da, kalitlar `hold:<job>` / `refund:<job>` takrorlanmaydi.
+- **Bir foydalanuvchiga bitta faol ish** → Ikkinchi ish rad etiladi (409), navbatga qoʻyilmaydi. → 1-bosqich migratsiyasidagi qisman unique indeks buni poyga holatida ham kafolatlaydi.
+- **Narx wizard davomida oʻzgarsa?** → Brauzer koʻrsatgan narx yuboriladi; farq boʻlsa 409 `price_changed`. → Foydalanuvchi koʻrmagan summa yechilmaydi.
+- **Til daraja slideri, turlar** → "maktab/OTM" va "IELTS/SAT" alohida bitta variant. → Topshiriqdagi roʻyxatga mos.
+- **Slayd maketlari** → `packages/shared/src/deck.ts`; brauzer preview (SVG) va `.pptx` bitta koddan. → Preview fayldan farq qilmaydi, alohida rasm saqlash shart emas.
+- **Anthropic parametrlari** → `claude-haiku-5-5`; matn uchun `effort: low`, JSON uchun majburiy tool chaqiruvi + `strict: true`; `max_tokens` ga fikrlash uchun 2000 zaxira. Narx: $0.10/$0.50 (1M token, 100K gacha), uzun soʻrovda $0.50/$2.50.
+- **Groq modeli** → `openai/gpt-oss-120b` (`GROQ_MODEL` bilan almashtiriladi). → 2026-yil manbalari Llama modellari bepul tarifdan chiqqanini, gpt-oss-120b qolganini aytadi: [localaimaster](https://localaimaster.com/blog/groq-api-free-guide), [plugsky](https://plugsky.com/articles/free-groq-api-limits). Bepul limit (≈8000 token/daqiqa) uchun 429 da kutib qayta uriniladi. Haqiqiy kalit bilan sinalmagan.
+- **Kalit yoʻq boʻlsa** → `AI_PROVIDER` dan qatʼi nazar mock ishlaydi, logda ogohlantirish.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

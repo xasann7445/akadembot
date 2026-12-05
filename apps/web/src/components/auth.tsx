@@ -9,6 +9,8 @@ import { LoadError, Loading } from "./ui";
 
 interface Auth {
   me: MeDto;
+  /** Balans yoki bildirishnomalar oʻzgarganda qayta oʻqish */
+  refresh: () => Promise<void>;
   logout: (everywhere?: boolean) => Promise<void>;
   saveLocale: (locale: Locale) => void;
   saveTheme: (theme: Theme) => void;
@@ -39,6 +41,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void load();
   }, [load]);
 
+  const refresh = useCallback(async () => {
+    try {
+      setMe(await api<MeDto>("/me"));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) router.replace("/login");
+    }
+  }, [router]);
+
   const save = useCallback((body: { locale?: Locale; theme?: Theme }) => {
     setMe((current) => (current ? { ...current, ...body } : current));
     // Saqlanmasa ham tanlov shu qurilmada ishlayveradi.
@@ -50,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value: Auth = {
     me,
+    refresh,
     logout: async (everywhere) => {
       await api(everywhere ? "/auth/logout-all" : "/auth/logout", { method: "POST" });
       router.replace("/login");

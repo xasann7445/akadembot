@@ -8,7 +8,7 @@ import { formatSom, SERVICES, type DashboardDto, type ServiceCategory } from "@a
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
 import { ServiceGrid } from "@/components/services";
-import { LoadError } from "@/components/ui";
+import { LoadError, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fill } from "@/lib/i18n";
 
@@ -16,7 +16,7 @@ const CATEGORIES: ServiceCategory[] = ["presentations", "documents", "tests"];
 
 export default function HomePage() {
   const router = useRouter();
-  const { me } = useAuth();
+  const { me, refresh } = useAuth();
   const { t } = usePreferences();
   const [data, setData] = useState<DashboardDto | null>(null);
   const [failed, setFailed] = useState(false);
@@ -26,6 +26,7 @@ export default function HomePage() {
     api<DashboardDto>("/dashboard").then(setData, () => setFailed(true));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => void refresh(), [refresh]);
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,6 +84,7 @@ export default function HomePage() {
       )}
 
       {failed && <LoadError onRetry={load} />}
+      {!data && !failed && <Skeleton className="h-24" />}
 
       {data && data.drafts.length > 0 && (
         <section>
@@ -94,7 +96,7 @@ export default function HomePage() {
                   <span className="block font-semibold">{draft.title ?? t.home.untitled}</span>
                   <span className="text-sm text-muted">{t.services[draft.service]?.name}</span>
                 </span>
-                <Link href={`/create/${draft.service}`} className="btn border border-line">
+                <Link href={`/create/${draft.service}?resume=1`} className="btn border border-line">
                   {t.home.continue}
                 </Link>
               </li>
@@ -130,10 +132,12 @@ export default function HomePage() {
         {data && data.files.length > 0 ? (
           <ul className="card divide-y divide-line">
             {data.files.map((file) => (
-              <li key={file.id} className="flex items-center gap-3 p-4">
-                <FileText className="size-5 text-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                <span className="text-xs text-muted">{file.kind}</span>
+              <li key={file.id}>
+                <Link href={`/tasks/${file.jobId}`} className="flex items-center gap-3 p-4 hover:bg-surface-2">
+                  <FileText className="size-5 text-brand" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                  <span className="text-xs text-muted">{file.kind}</span>
+                </Link>
               </li>
             ))}
           </ul>

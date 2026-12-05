@@ -1,6 +1,8 @@
 import type { Dictionary } from "./uz";
+import { wizard } from "./wizard";
 
 export const en: Dictionary = {
+  wizard: wizard.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
@@ -35,6 +37,15 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    insufficient_funds: "Not enough balance.",
+    active_job_exists: "Your previous task is still being prepared. Please wait.",
+    price_changed: "The price changed. Check the new one and confirm again.",
+    service_unavailable: "This service is not available yet.",
+    invalid_input: "Some of the data is invalid.",
+    not_found: "Not found.",
+    file_too_large: "The file is too large.",
+    file_type: "This file type is not accepted.",
+    telegram_not_configured: "Telegram is not configured yet.",
     account_taken: "That account is linked to another user.",
     provider_already_linked: "Another account of this type is already linked.",
     google_failed: "Google sign-in failed. Please try again.",

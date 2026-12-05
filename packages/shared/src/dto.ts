@@ -1,5 +1,6 @@
 import type { Locale, Theme } from "./locale.js";
 import type { ServiceId } from "./services.js";
+import type { Answers } from "./wizard.js";
 
 export interface MeDto {
   id: string;
@@ -24,9 +25,37 @@ export interface PublicConfigDto {
 
 export type JobStatusDto = "queued" | "processing" | "done" | "failed";
 
+export interface DraftDto {
+  service: ServiceId;
+  step: number;
+  data: Answers;
+  updatedAt: string;
+}
+
 export interface DashboardDto {
   stats: { done: number; active: number; thisMonth: number };
   signupBonus: number;
-  drafts: { id: string; service: ServiceId; title: string | null; updatedAt: string }[];
-  files: { id: string; name: string; kind: string; createdAt: string }[];
+  drafts: { id: string; service: ServiceId; title: string | null; step: number; updatedAt: string }[];
+  files: { id: string; jobId: string; name: string; kind: string; createdAt: string }[];
+}
+
+export interface FileDto {
+  id: string;
+  name: string;
+  kind: "DOCX" | "PPTX" | "PDF";
+  size: number;
+}
+
+export interface JobDto {
+  id: string;
+  service: ServiceId;
+  title: string;
+  status: JobStatusDto;
+  progress: number;
+  price: number;
+  refunded: boolean;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  files: FileDto[];
 }

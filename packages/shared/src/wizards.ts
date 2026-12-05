@@ -1,0 +1,265 @@
+import { l } from "./locale.js";
+import type { ServiceId } from "./services.js";
+import type { StepOption, WizardConfig, WizardStep } from "./wizard.js";
+
+const option = (value: string, uz: string, ru: string, en: string, extra?: Partial<StepOption>): StepOption => ({
+  value,
+  label: l(uz, ru, en),
+  ...extra,
+});
+
+const language: WizardStep = {
+  id: "language",
+  type: "languages",
+  title: l("Qaysi tilda yozilsin?", "На каком языке писать?", "Which language should it be written in?"),
+  label: l("Til", "Язык", "Language"),
+  default: "uz",
+};
+
+const topic: WizardStep = {
+  id: "topic",
+  type: "text",
+  title: l("Mavzu nima?", "Какая тема?", "What is the topic?"),
+  label: l("Mavzu", "Тема", "Topic"),
+  placeholder: l("Masalan: Orol dengizining qurishi", "Например: высыхание Аральского моря", "E.g. the drying of the Aral Sea"),
+  minLength: 3,
+  maxLength: 200,
+};
+
+const text = (id: string, title: [string, string, string], label: [string, string, string], extra?: Partial<WizardStep>): WizardStep => ({
+  id,
+  type: "text",
+  title: l(...title),
+  label: l(...label),
+  maxLength: 150,
+  ...extra,
+});
+
+const planSteps: WizardStep[] = [
+  {
+    id: "planMode",
+    type: "choice",
+    title: l("Rejani kim tuzadi?", "Кто составит план?", "Who writes the outline?"),
+    label: l("Reja", "План", "Outline"),
+    default: "ai",
+    options: [
+      option("ai", "AI tuzsin", "Пусть составит ИИ", "Let AI write it", { hint: l("Mavzuga mos reja avtomatik tuziladi", "План составится по теме автоматически", "Built automatically from the topic") }),
+      option("manual", "Oʻzim yozaman", "Напишу сам", "I will write it", { hint: l("Oʻqituvchi bergan reja boʻlsa", "Если план дал преподаватель", "If your teacher gave you one") }),
+    ],
+  },
+  {
+    id: "planText",
+    type: "textarea",
+    title: l("Rejani yozing", "Напишите план", "Write the outline"),
+    label: l("Reja matni", "Пункты плана", "Outline text"),
+    hint: l("Har bir bandni yangi qatorda yozing", "Каждый пункт с новой строки", "One item per line"),
+    showIf: { field: "planMode", equals: "manual" },
+    minLength: 5,
+    maxLength: 1500,
+  },
+];
+
+export const essayWizard: WizardConfig = {
+  service: "essay",
+  steps: [
+    {
+      id: "type",
+      type: "choice",
+      title: l("Qanday insho kerak?", "Какое эссе нужно?", "What kind of essay?"),
+      label: l("Insho turi", "Тип эссе", "Essay type"),
+      options: [
+        option("school", "Maktab / OTM", "Школа / вуз", "School / university"),
+        option("exam", "IELTS / SAT", "IELTS / SAT", "IELTS / SAT"),
+        option("argumentative", "Argumentativ", "Аргументативное", "Argumentative"),
+        option("creative", "Ijodiy", "Творческое", "Creative"),
+        option("free", "Erkin", "Свободное", "Free form"),
+        option("literary", "Adabiy", "Литературное", "Literary"),
+      ],
+    },
+    language,
+    { ...topic, suggest: true },
+    {
+      id: "words",
+      type: "slider",
+      title: l("Necha soʻz boʻlsin?", "Сколько слов?", "How many words?"),
+      label: l("Hajmi", "Объём", "Length"),
+      min: 200,
+      max: 2000,
+      step: 50,
+      default: 500,
+      unit: l("soʻz", "слов", "words"),
+    },
+    {
+      id: "experience",
+      type: "textarea",
+      title: l("Shaxsiy tajriba qoʻshamizmi?", "Добавить личный опыт?", "Add a personal experience?"),
+      label: l("Shaxsiy tajriba", "Личный опыт", "Personal experience"),
+      hint: l("Boshingizdan oʻtgan voqeani qisqa yozing, insho jonliroq chiqadi", "Кратко опишите случай из жизни — эссе станет живее", "A short story from your life makes the essay livelier"),
+      optional: true,
+      maxLength: 1000,
+    },
+    text("author", ["Muallif kim?", "Кто автор?", "Who is the author?"], ["Muallif", "Автор", "Author"], {
+      optional: true,
+      placeholder: l("Ism va familiya", "Имя и фамилия", "Full name"),
+    }),
+    {
+      id: "level",
+      type: "choice",
+      title: l("Til darajasi qanday boʻlsin?", "Какой уровень сложности?", "How advanced should it be?"),
+      label: l("Daraja", "Уровень", "Level"),
+      default: "medium",
+      options: [
+        option("easy", "Oson", "Простой", "Easy"),
+        option("medium", "Oʻrtacha", "Средний", "Medium"),
+        option("hard", "Qiyin", "Сложный", "Hard"),
+      ],
+    },
+    { id: "summary", type: "summary", title: l("Hammasi toʻgʻrimi?", "Всё верно?", "Is everything right?"), label: l("Xulosa", "Итог", "Summary") },
+  ],
+};
+
+export const presentationWizard: WizardConfig = {
+  service: "presentation",
+  steps: [
+    language,
+    topic,
+    {
+      id: "refine",
+      type: "choice",
+      title: l("AI mavzuni aniqlashtirsinmi?", "Уточнить тему с помощью ИИ?", "Should AI sharpen the topic?"),
+      label: l("AI aniqlashtirish", "Уточнение ИИ", "AI refinement"),
+      default: "yes",
+      refines: "topic",
+      options: [option("yes", "Ha, taklif bersin", "Да, предложить", "Yes, suggest one"), option("no", "Yoʻq, shundayligicha", "Нет, оставить как есть", "No, keep it")],
+    },
+    text("subject", ["Qaysi fan uchun?", "По какому предмету?", "Which subject?"], ["Fan", "Предмет", "Subject"], {
+      optional: true,
+      placeholder: l("Masalan: Biologiya", "Например: биология", "E.g. Biology"),
+    }),
+    text("teacher", ["Oʻqituvchi kim?", "Кто преподаватель?", "Who is the teacher?"], ["Oʻqituvchi", "Преподаватель", "Teacher"], { optional: true }),
+    ...planSteps,
+    {
+      id: "tier",
+      type: "choice",
+      title: l("Sifat darajasini tanlang", "Выберите уровень качества", "Choose the quality level"),
+      label: l("Daraja", "Тариф", "Tier"),
+      default: "standard",
+      options: [
+        option("standard", "Standart", "Стандарт", "Standard", { hint: l("AI matn, rasmlar va 8 xil dizayn", "Текст ИИ, фото и 8 дизайнов", "AI text, photos and 8 designs") }),
+        option("premium", "Premium", "Премиум", "Premium", { soon: true, hint: l("Faqat asosiy balansdan", "Только с основного баланса", "Paid balance only") }),
+        option("pro", "PRO", "PRO", "PRO", { soon: true, hint: l("Faqat asosiy balansdan", "Только с основного баланса", "Paid balance only") }),
+      ],
+    },
+    {
+      id: "chapters",
+      type: "slider",
+      title: l("Nechta bob boʻlsin?", "Сколько разделов?", "How many chapters?"),
+      label: l("Boblar soni", "Разделов", "Chapters"),
+      min: 2,
+      max: 8,
+      step: 1,
+      default: 4,
+      unit: l("bob", "разд.", "chapters"),
+    },
+    {
+      id: "density",
+      type: "choice",
+      title: l("Slaydlarda matn qancha boʻlsin?", "Сколько текста на слайдах?", "How much text per slide?"),
+      label: l("Matn hajmi", "Объём текста", "Text amount"),
+      default: "short",
+      options: [
+        option("veryShort", "Juda qisqa", "Очень кратко", "Very short"),
+        option("short", "Qisqa", "Кратко", "Short"),
+        option("detailed", "Batafsil", "Подробно", "Detailed"),
+        option("veryDetailed", "Juda batafsil", "Очень подробно", "Very detailed"),
+      ],
+    },
+    {
+      id: "template",
+      type: "templates",
+      templates: "presentation",
+      title: l("Dizaynni tanlang", "Выберите дизайн", "Pick a design"),
+      label: l("Dizayn", "Дизайн", "Design"),
+      default: "random",
+    },
+    {
+      id: "slides",
+      type: "slider",
+      title: l("Necha sahifa boʻlsin?", "Сколько слайдов?", "How many slides?"),
+      label: l("Sahifalar", "Слайдов", "Slides"),
+      min: 8,
+      max: 30,
+      step: 1,
+      default: 12,
+      unit: l("sahifa", "слайдов", "slides"),
+    },
+    { id: "summary", type: "summary", title: l("Hammasi toʻgʻrimi?", "Всё верно?", "Is everything right?"), label: l("Xulosa", "Итог", "Summary") },
+  ],
+};
+
+const referatSteps: WizardStep[] = [
+  language,
+  text("institution", ["Oʻquv muassasasi nomi?", "Название учебного заведения?", "Name of your institution?"], ["Muassasa", "Учебное заведение", "Institution"], {
+    placeholder: l("Masalan: Toshkent davlat pedagogika universiteti", "Например: Ташкентский педагогический университет", "E.g. Tashkent State Pedagogical University"),
+    minLength: 3,
+    maxLength: 200,
+  }),
+  text("ministry", ["Vazirlik qatori", "Строка министерства", "Ministry line"], ["Vazirlik", "Министерство", "Ministry"], {
+    hint: l("Titul varagʻining eng yuqorisida turadi. Kerak boʻlmasa oʻchiring.", "Стоит в самом верху титульного листа. Можно удалить.", "Printed at the top of the title page. Clear it if not needed."),
+    optional: true,
+    maxLength: 200,
+    default: "Oʻzbekiston Respublikasi Oliy taʼlim, fan va innovatsiyalar vazirligi",
+  }),
+  text("subject", ["Qaysi fandan?", "По какому предмету?", "Which subject?"], ["Fan", "Предмет", "Subject"], {
+    placeholder: l("Masalan: Ekologiya", "Например: экология", "E.g. Ecology"),
+    minLength: 2,
+  }),
+  { ...topic, suggest: true },
+  text("student", ["Talaba (oʻquvchi) kim?", "Кто студент (ученик)?", "Student name?"], ["Talaba", "Студент", "Student"], {
+    placeholder: l("Ism va familiya", "Имя и фамилия", "Full name"),
+    minLength: 2,
+  }),
+  text("teacher", ["Oʻqituvchi kim?", "Кто преподаватель?", "Who is the teacher?"], ["Oʻqituvchi", "Преподаватель", "Teacher"], { optional: true }),
+  text("city", ["Qaysi shahar?", "Какой город?", "Which city?"], ["Shahar", "Город", "City"], { default: "Toshkent", maxLength: 60 }),
+  {
+    id: "pages",
+    type: "slider",
+    title: l("Necha bet boʻlsin?", "Сколько страниц?", "How many pages?"),
+    label: l("Hajmi", "Объём", "Length"),
+    min: 5,
+    max: 40,
+    step: 1,
+    default: 15,
+    unit: l("bet", "стр.", "pages"),
+  },
+  ...planSteps,
+  {
+    id: "sources",
+    type: "file",
+    title: l("Manba fayllaringiz bormi?", "Есть файлы-источники?", "Do you have source files?"),
+    label: l("Manbalar", "Источники", "Sources"),
+    hint: l("PDF, DOCX yoki TXT. 5 tagacha, har biri 20 MB gacha.", "PDF, DOCX или TXT. До 5 файлов по 20 МБ.", "PDF, DOCX or TXT. Up to 5 files, 20 MB each."),
+    optional: true,
+    maxFiles: 5,
+    maxSizeMb: 20,
+    accept: [".pdf", ".docx", ".txt"],
+  },
+  {
+    id: "template",
+    type: "templates",
+    templates: "document",
+    title: l("Hujjat shablonini tanlang", "Выберите шаблон документа", "Pick a document template"),
+    label: l("Shablon", "Шаблон", "Template"),
+    default: "classic",
+  },
+  { id: "summary", type: "summary", title: l("Hammasi toʻgʻrimi?", "Всё верно?", "Is everything right?"), label: l("Xulosa", "Итог", "Summary") },
+];
+
+export const WIZARDS: Partial<Record<ServiceId, WizardConfig>> = {
+  essay: essayWizard,
+  presentation: presentationWizard,
+  referat: { service: "referat", steps: referatSteps },
+  independent: { service: "independent", steps: referatSteps },
+};
+
+export const findWizard = (service: string): WizardConfig | undefined => WIZARDS[service as ServiceId];

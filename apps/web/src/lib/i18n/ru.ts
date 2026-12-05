@@ -1,6 +1,8 @@
 import type { Dictionary } from "./uz";
+import { wizard } from "./wizard";
 
 export const ru: Dictionary = {
+  wizard: wizard.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
@@ -35,6 +37,15 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    insufficient_funds: "Недостаточно средств на балансе.",
+    active_job_exists: "Предыдущее задание ещё готовится. Дождитесь его.",
+    price_changed: "Цена изменилась. Проверьте новую и подтвердите ещё раз.",
+    service_unavailable: "Эта услуга пока недоступна.",
+    invalid_input: "Данные заполнены неверно.",
+    not_found: "Не найдено.",
+    file_too_large: "Файл слишком большой.",
+    file_type: "Этот тип файла не принимается.",
+    telegram_not_configured: "Telegram ещё не настроен.",
     account_taken: "Этот аккаунт привязан к другому пользователю.",
     provider_already_linked: "К вашему профилю уже привязан другой аккаунт этого типа.",
     google_failed: "Не удалось войти через Google. Попробуйте ещё раз.",
