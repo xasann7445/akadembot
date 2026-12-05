@@ -28,6 +28,14 @@ export function trimToWords(text: string, max: number, count: (text: string) => 
   return blocks.join("\n\n");
 }
 
+/** Yangi abzaslar yakuniy abzasdan oldin qoʻyiladi. */
+function insert(text: string, addition: string): string {
+  const blocks = text.split(/\n+/).filter((b) => b.trim());
+  const extra = addition.split(/\n+/).filter((b) => b.trim());
+  blocks.splice(blocks.length >= 3 ? blocks.length - 1 : blocks.length, 0, ...extra);
+  return blocks.join("\n\n");
+}
+
 interface LengthRequest {
   ai: TrackedAi;
   /** "essay" → "essay.expand" / "essay.shorten" */
@@ -40,15 +48,16 @@ interface LengthRequest {
   words: number;
   /** Hisobga kiradigan soʻzlar (masalan insho sarlavhasisiz) */
   count: (text: string) => number;
-  /** Mock uchun kengaytirilgan matn */
-  mockLonger: (draft: string) => string;
+  /** Mock uchun qoʻshimcha abzaslar */
+  mockMore: (missing: number) => string;
 }
 
 /**
- * Qisqa yoki uzun chiqqan matnni koʻpi bilan ikki marta qayta yozdiradi.
+ * Qisqa matnni davom ettirishni, uzunini qisqartirishni koʻpi bilan ikki marta soʻraydi.
+ * (Butun matnni uzunroq qayta yozdirish ishlamadi: Groq ~400 soʻzdan oshmadi.)
  * Qoʻshimcha soʻrov xato bersa, bor matn qoladi. Shunda ham uzun boʻlsa, qirqiladi.
  */
-export async function ensureLength({ ai, purpose, system, prompt, draft, words, count, mockLonger }: LengthRequest): Promise<string> {
+export async function ensureLength({ ai, purpose, system, prompt, draft, words, count, mockMore }: LengthRequest): Promise<string> {
   const min = Math.ceil(words * MIN_SHARE);
   const max = Math.floor(words * MAX_SHARE);
   const distance = (value: string) => {
@@ -66,16 +75,19 @@ export async function ensureLength({ ai, purpose, system, prompt, draft, words, 
         system,
         prompt: [
           prompt,
-          `Your draft below has ${long ? "" : "only "}${size} words, but it must have between ${min} and ${max} words.`,
+          `Your draft below has ${long ? "" : "only "}${size} words, but the finished text must have between ${min} and ${max} words.`,
           `<draft>\n${current}\n</draft>`,
           long
             ? "Rewrite the whole text shorter: remove repetition and secondary details, keep the main ideas and the same format. Return the full text only."
-            : "Rewrite the whole text and expand it: develop each idea with explanations and examples, without repetition and without invented facts. Keep the same format. Return the full text only.",
+            : `Write ONLY additional paragraphs, about ${words - size} words in total, that continue the text with aspects or examples it does not cover yet. They will be inserted before its last paragraph. No title, no conclusion, no repetition, no invented facts.`,
         ].join("\n"),
         maxTokens: Math.round(words * 3.5) + 500,
-        mock: () => (long ? trimToWords(current, max, count) : mockLonger(current)),
+        mock: () => (long ? trimToWords(current, max, count) : mockMore(words - size)),
       });
-      if (distance(next) < distance(best)) best = next;
+      const merged = long ? next : insert(current, next);
+      // Ortigʻi bilan chiqsa qirqib solishtiramiz, aks holda yaxshi urinish rad etilardi.
+      const candidate = !long && count(merged) > max ? trimToWords(merged, max, count) : merged;
+      if (distance(candidate) < distance(best)) best = candidate;
     } catch (error) {
       console.warn(`${purpose}: qayta yozib boʻlmadi:`, (error as Error).message);
       break;

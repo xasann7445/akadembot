@@ -67,7 +67,8 @@ function scripted(sizes: (number | Error)[]) {
       prompts.push(r.prompt);
       const next = sizes[Math.min(prompts.length - 1, sizes.length - 1)]!;
       if (next instanceof Error) throw next;
-      return { value: `Sarlavha\n\n${sentence(next)}`, usage: noUsage() };
+      // Sarlavha faqat birinchi javobda; keyingilari qoʻshimcha abzaslar.
+      return { value: `${prompts.length === 1 ? "Sarlavha\n\n" : ""}${sentence(next)}`, usage: noUsage() };
     },
   };
   return { provider, prompts };
@@ -86,7 +87,7 @@ async function essay(sizes: (number | Error)[]) {
 
 describe("hajm nazorati", () => {
   it("90% dan kam boʻlsa kengaytiradi va soʻz sonini Job ga yozadi", async () => {
-    const { job, row, prompts, purposes } = await essay([200, 310]);
+    const { job, row, prompts, purposes } = await essay([200, 110]);
     expect(purposes).toEqual(["essay.write", "essay.expand"]);
     expect(prompts[1]).toContain("only 200 words");
     expect(prompts[1]).toContain("<draft>");
@@ -101,11 +102,12 @@ describe("hajm nazorati", () => {
     expect(row.words).toBe(270);
   });
 
-  it("koʻpi bilan 2 marta soʻraydi va eng uzun variant qoladi", async () => {
-    const { job, prompts } = await essay([100, 150, 120, 400]);
+  it("koʻpi bilan 2 marta davom ettiradi, qoʻshimchalar yigʻiladi", async () => {
+    const { job, prompts } = await essay([100, 50, 20, 400]);
     expect(prompts).toHaveLength(3);
     expect(job.status).toBe("done");
-    expect(job.words).toBe(150);
+    expect(job.words).toBe(170);
+    expect(prompts[1]).toContain("about 200 words");
   });
 
   it("kengaytirish xato bersa, bor matn bilan tugaydi", async () => {

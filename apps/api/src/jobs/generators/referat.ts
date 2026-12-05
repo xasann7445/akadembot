@@ -211,7 +211,7 @@ export const referatGenerator: Generator = async (context) => {
       draft,
       words: target,
       count: size,
-      mockLonger: (current) => `${current}\n\n${toScript(paragraphs(topic, target - size(current)).join("\n\n"), language)}`,
+      mockMore: (missing) => toScript(paragraphs(topic, missing).join("\n\n"), language),
     });
     const lines = body(text).map(spell);
     sections.push({ title: part.title, paragraphs: lines });

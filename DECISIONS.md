@@ -111,3 +111,4 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Imlo** → oʻzbekcha lotin natijalarda apostroflar `ʻ`/`ʼ` ga oʻtadi; bir tirnoqqa olingan soʻz `«…»` ga.
 - **Uzun matn** → 115% dan oshsa 2 martagacha qisqartirish soʻraladi, keyin ham uzun boʻlsa abzas oxiridagi gaplar qirqiladi.
 - **Referat beti** → norma 240 soʻz/bet (20 betdan keyin +20 soʻz). Word da mock matn bilan oʻlchangan: 5–40 bet, ±1.
+- **Qisqa matn** → butunlay qayta yozdirilmaydi, faqat davomi soʻralib yakuniy abzasdan oldin qoʻshiladi (Groq qayta yozishda ~400 soʻzdan oshmagan edi).

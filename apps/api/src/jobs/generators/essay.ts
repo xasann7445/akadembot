@@ -87,7 +87,7 @@ export const essayGenerator: Generator = async ({ ai, answers, job, stream, prog
     draft,
     words,
     count: size,
-    mockLonger: (current) => `${current}\n\n${toScript(paragraphs(topic, words - size(current)).join("\n\n"), language)}`,
+    mockMore: (missing) => toScript(paragraphs(topic, missing).join("\n\n"), language),
   });
 
   const spell = orthography(language);
