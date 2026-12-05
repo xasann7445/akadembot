@@ -41,6 +41,8 @@ export interface ReferatDocument {
   /** Kirish, boʻlimlar va xulosa tartib bilan */
   sections: { title: string; paragraphs: string[] }[];
   references: string[];
+  /** Adabiyotlar ostidagi kichik izoh */
+  note?: string;
 }
 
 /** Mundarija taxmini uchun: render qilingan hujjatda oʻlchangan (LibreOffice, 14 pt, 1.5). */
@@ -155,6 +157,7 @@ export function referatDocx(doc: ReferatDocument): Promise<Buffer> {
           ...doc.references.map(
             (entry, i) => new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent: { left: 567, hanging: 567 }, children: [new TextRun(`${i + 1}. ${entry}`)] }),
           ),
+          ...(doc.note ? [new Paragraph({ spacing: { before: 240 }, children: [new TextRun({ text: doc.note, italics: true, size: 22 })] })] : []),
         ],
       },
     ],

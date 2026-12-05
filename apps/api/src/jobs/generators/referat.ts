@@ -1,18 +1,21 @@
 import { z } from "zod";
 import type { FileRef, ReferatResult } from "@akadembot/shared";
 import { cleanItem, cleanItems } from "../../ai/clean.js";
+import { orthography } from "../../ai/orthography.js";
 import { toScript } from "../../ai/script.js";
-import { paragraphs, shortTopic } from "../../ai/mock-content/text.js";
+import { paragraphs } from "../../ai/mock-content/text.js";
 import { systemPrompt } from "../../ai/prompts.js";
 import { toParagraphs } from "../../documents/common.js";
 import { referatDocx, type ReferatLabels } from "../../documents/referat.js";
+import { accessDate, candidateSources, gostEntry, MAX_SOURCES, MIN_SOURCES, pickSources, sourcesNote } from "../../documents/sources.js";
 import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
 import type { GenerationContext, Generator } from "../types.js";
-import { ensureLength } from "./length.js";
+import { ensureLength, lengthRule } from "./length.js";
 import { FIXED_LABELS } from "./referat-labels.js";
 
-const WORDS_PER_PAGE = 270;
+/** Word da oʻlchangan: A4, 14 pt, 1.5 interval, oʻzbekcha matn. */
+const WORDS_PER_PAGE = 240;
 /** Groq bepul tarifida bir soʻrov hajmi ancha kichik. */
 const CONTEXT_CHARS: Record<string, number> = { anthropic: 40_000, mock: 40_000, groq: 8_000 };
 
@@ -29,9 +32,11 @@ const outlineSchema = z.object({
     introduction: short,
     conclusion: short,
     references: short,
+    sourcesNote: z.string().max(300),
   }),
   sections: z.array(z.object({ title: short, points: z.array(z.string().max(300)).max(8) })).min(1).max(12),
-  references: z.array(z.string().max(400)).max(15),
+  /** Berilgan roʻyxatdagi manbalarning identifikatorlari */
+  sourceIds: z.array(z.string().max(40)).max(20),
 });
 
 const MOCK_SECTIONS = [
@@ -74,16 +79,18 @@ export const referatGenerator: Generator = async (context) => {
     .slice(0, 10);
 
   // Titul, mundarija va adabiyotlar sahifalari matn hajmiga kirmaydi.
-  const bodyWords = Math.max(2, pages - 3) * WORDS_PER_PAGE;
+  // Uzun ishda toʻliq betlar koʻproq, shuning uchun 20 betdan keyin norma biroz oshadi.
+  const bodyWords = Math.max(2, pages - 3) * WORDS_PER_PAGE + Math.max(0, pages - 20) * 20;
   const sectionCount = plan.length || Math.min(8, Math.max(2, Math.round((pages - 5) / 4) + 2));
-  const introWords = Math.max(120, Math.min(450, Math.round(bodyWords * 0.12)));
-  const endWords = Math.max(100, Math.min(350, Math.round(bodyWords * 0.1)));
-  const sectionWords = Math.max(150, Math.round((bodyWords - introWords - endWords) / sectionCount));
+  const introWords = Math.max(90, Math.min(450, Math.round(bodyWords * 0.12)));
+  const endWords = Math.max(80, Math.min(350, Math.round(bodyWords * 0.1)));
+  const sectionWords = Math.max(100, Math.round((bodyWords - introWords - endWords) / sectionCount));
 
   await progress(5);
   const source = await sourceContext(context);
   const system = systemPrompt("You are an academic writing assistant for students.", language);
 
+  const candidates = candidateSources(subject, topic);
   const outline = await ai.json("referat.outline", {
     system,
     prompt: [
@@ -92,8 +99,8 @@ export const referatGenerator: Generator = async (context) => {
         ? `Use exactly these main sections given by the user, in this order:\n<source>${plan.join("\n")}</source>`
         : `Give exactly ${sectionCount} main sections (without introduction and conclusion), each with 2-4 points to cover.`,
       source.text ? `Base the plan on this material:\n${source.text}` : "",
-      `"references": 5-8 entries. List only real, well-known sources you are confident exist (textbooks, laws, official organisations). If unsure, describe the type of source to consult instead of inventing a title or author.`,
-      `"labels": these words in the document language: work = "${job.service === "independent" ? "Independent study" : "Report"}", subjectLine = a phrase meaning "on the subject ${subject}", topic = "Topic", preparedBy = "Prepared by", acceptedBy = "Reviewed by", contents, introduction, conclusion, references.`,
+      `"sourceIds": choose the ${MIN_SOURCES}-${MAX_SOURCES} ids from this list that best fit the topic. Use only these ids:\n${candidates.map((s) => `${s.id}: ${s.en}`).join("\n")}`,
+      `"labels": these words in the document language: work = "${job.service === "independent" ? "Independent study" : "Report"}", subjectLine = a phrase meaning "on the subject ${subject}", topic = "Topic", preparedBy = "Prepared by", acceptedBy = "Reviewed by", contents, introduction, conclusion, references, sourcesNote = the sentence "Add further sources as recommended by your teacher."`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -114,20 +121,16 @@ export const referatGenerator: Generator = async (context) => {
           introduction: l.introduction,
           conclusion: l.conclusion,
           references: l.references,
+          sourcesNote: "",
         },
         sections: (plan.length ? plan : MOCK_SECTIONS.slice(0, sectionCount)).map((title) => ({ title: t(title), points: [] })),
-        references: [
-          `«${subject}» fani boʻyicha darslik (oʻzingiz foydalangan nashrni yozing)`,
-          `«${shortTopic(topic)}» mavzusidagi oʻquv qoʻllanma (muallif va yilini aniqlang)`,
-          "Oʻzbekiston Respublikasi Qonunchilik maʼlumotlari milliy bazasi — lex.uz",
-          "Oʻzbekiston Milliy ensiklopediyasi",
-          "Alisher Navoiy nomidagi Oʻzbekiston Milliy kutubxonasi — natlib.uz",
-        ].map(t),
+        sourceIds: candidates.slice(0, 5).map((c) => c.id),
       };
     },
   });
 
-  const labels: ReferatLabels = fixed
+  const spell = orthography(language);
+  const chosenLabels: ReferatLabels = fixed
     ? {
         work: job.service === "independent" ? fixed.independent : fixed.referat,
         subjectLine: fixed.subjectLine(subject),
@@ -140,14 +143,15 @@ export const referatGenerator: Generator = async (context) => {
         references: fixed.references,
       }
     : outline.labels;
+  const labels = Object.fromEntries(Object.entries(chosenLabels).map(([key, value]) => [key, spell(String(value))])) as unknown as ReferatLabels;
 
   const chosen = plan.length
     ? plan.map((title) => ({ title, points: [] as string[] }))
     : outline.sections.slice(0, sectionCount).map((s) => ({ title: cleanItem(s.title), points: cleanItems(s.points) }));
   const parts = [
-    { title: labels.introduction, words: introWords, brief: "Write the introduction: relevance of the topic, goal and tasks of the work." },
+    { title: labels.introduction, words: introWords, brief: "Write the introduction: why the topic matters, then the goal and tasks of the work stated directly (for example \"Ishning maqsadi — ...\" in the document language)." },
     ...chosen.map((s, i) => ({
-      title: `${i + 1}. ${s.title}`,
+      title: `${i + 1}. ${spell(s.title)}`,
       words: sectionWords,
       brief: `Write the section "${s.title}".${s.points.length ? ` Cover: ${s.points.join("; ")}.` : ""}`,
     })),
@@ -158,8 +162,12 @@ export const referatGenerator: Generator = async (context) => {
   const sections: { title: string; paragraphs: string[] }[] = [];
   await progress(12);
 
+  // Boʻlimlar rejadan ogʻsa, farq keyingi boʻlimlarga taqsimlanadi.
+  let drift = 0;
   for (const [index, part] of parts.entries()) {
     stream(`${index ? "\n\n" : ""}${part.title}\n\n`);
+    const share = Math.round(part.words - drift / (parts.length - index));
+    const target = Math.min(Math.round(part.words * 1.3), Math.max(Math.round(part.words * 0.75), share));
     const base = 12 + (index / parts.length) * 80;
     let written = 0;
     let reported = base;
@@ -167,7 +175,7 @@ export const referatGenerator: Generator = async (context) => {
         `This is one part of a ${workName} on "${topic}" (subject: ${subject}).`,
         `All parts: ${overview}.`,
         part.brief,
-        `Length: about ${part.words} words.`,
+        lengthRule(target),
         source.text ? `Use this material where relevant:\n${source.text}` : "",
         "Output only the paragraphs of this part, separated by blank lines. No title, no headings, no lists.",
     ]
@@ -176,12 +184,12 @@ export const referatGenerator: Generator = async (context) => {
     const draft = await ai.text("referat.section", {
       system,
       prompt,
-      maxTokens: Math.round(part.words * 3.5) + 500,
-      mock: () => toScript(paragraphs(topic, part.words, undefined, `${topic}:${index}`).join("\n\n"), language),
+      maxTokens: Math.round(target * 3.5) + 500,
+      mock: () => toScript(paragraphs(topic, target, undefined, `${topic}:${index}`).join("\n\n"), language),
       onDelta(delta) {
         stream(delta);
         written += countWords(delta);
-        const percent = base + Math.min(1, written / part.words) * (80 / parts.length);
+        const percent = base + Math.min(1, written / target) * (80 / parts.length);
         if (percent - reported >= 5) {
           reported = percent;
           void progress(percent).catch(() => {});
@@ -197,43 +205,49 @@ export const referatGenerator: Generator = async (context) => {
     const size = (value: string) => countWords(body(value).join(" "), language);
     const text = await ensureLength({
       ai,
-      purpose: "referat.expand",
+      purpose: "referat",
       system,
       prompt,
       draft,
-      words: part.words,
+      words: target,
       count: size,
-      mock: (current) => `${current}\n\n${toScript(paragraphs(topic, part.words - size(current)).join("\n\n"), language)}`,
+      mockLonger: (current) => `${current}\n\n${toScript(paragraphs(topic, target - size(current)).join("\n\n"), language)}`,
     });
-    const lines = body(text);
+    const lines = body(text).map(spell);
     sections.push({ title: part.title, paragraphs: lines });
+    drift += countWords(lines.join(" "), language) - part.words;
     await progress(12 + ((index + 1) / parts.length) * 80);
   }
 
-  const references = [...source.names, ...cleanItems(outline.references)];
+  // Muallif va kitob nomlari AI dan olinmaydi: faqat yuklangan fayllar va rasmiy saytlar.
+  const date = accessDate();
+  const references = [...source.names, ...pickSources(candidates, outline.sourceIds).map((s) => gostEntry(s, language, date))];
+  const note = sourcesNote(language) ?? (spell(outline.labels.sourcesNote.trim()) || undefined);
   const total = countWords(sections.flatMap((s) => s.paragraphs).join(" "), language);
   const data = await referatDocx({
     theme: String(answers.template),
     labels,
-    ministry: answers.ministry ? String(answers.ministry) : undefined,
-    institution: String(answers.institution),
-    title: topic,
+    ministry: answers.ministry ? spell(String(answers.ministry)) : undefined,
+    institution: spell(String(answers.institution)),
+    title: spell(topic),
     // "student": eski navbatdagi ishlar uchun.
-    student: String(answers.author ?? answers.student ?? "") || undefined,
-    teacher: answers.teacher ? String(answers.teacher) : undefined,
-    city: String(answers.city || "Toshkent"),
+    student: spell(String(answers.author ?? answers.student ?? "")) || undefined,
+    teacher: answers.teacher ? spell(String(answers.teacher)) : undefined,
+    city: spell(String(answers.city || "Toshkent")),
     year: new Date().getFullYear(),
     sections,
     references,
+    note,
   });
 
   const result: ReferatResult = {
-    title: topic,
+    title: spell(topic),
     theme: String(answers.template),
     contentsLabel: labels.contents,
     referencesLabel: labels.references,
     sections,
     references,
+    referencesNote: note,
     words: total,
   };
 

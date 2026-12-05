@@ -45,6 +45,7 @@ export function ReferatView({ result }: { result: ReferatResult }) {
             </li>
           ))}
         </ol>
+        {result.referencesNote && <p className="mt-3 text-xs italic text-muted">{result.referencesNote}</p>}
       </section>
     </article>
   );

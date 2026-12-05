@@ -107,3 +107,7 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Referat yozuvi** → oʻzbekchada «Bajardi» oʻrniga «Tayyorladi». → Hamma hujjatda bir xil.
 - **Hajm nazorati** → 90% dan kam boʻlim koʻpi bilan 2 marta toʻliq qayta yoziladi; qoʻshimcha soʻrov xato bersa, bor matn qoladi.
 - **Doimiy slayd sarlavhalari** → `documents/labels.ts` dagi tillar uchun koddan; boshqa tillarda sarlavhani AI beradi, «Tayyorladi» kabi yozuvsiz faqat ism qoʻyiladi.
+- **Adabiyotlar** → AI faqat `documents/sources.ts` dagi manbalar identifikatorini tanlaydi; muallif va kitob nomi yozilmaydi. Yangi sayt qoʻshishdan oldin ochilishini tekshiring.
+- **Imlo** → oʻzbekcha lotin natijalarda apostroflar `ʻ`/`ʼ` ga oʻtadi; bir tirnoqqa olingan soʻz `«…»` ga.
+- **Uzun matn** → 115% dan oshsa 2 martagacha qisqartirish soʻraladi, keyin ham uzun boʻlsa abzas oxiridagi gaplar qirqiladi.
+- **Referat beti** → norma 240 soʻz/bet (20 betdan keyin +20 soʻz). Word da mock matn bilan oʻlchangan: 5–40 bet, ±1.

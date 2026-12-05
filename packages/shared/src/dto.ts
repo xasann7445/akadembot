@@ -87,6 +87,7 @@ export interface ReferatResult {
   referencesLabel: string;
   sections: { title: string; paragraphs: string[] }[];
   references: string[];
+  referencesNote?: string;
   words: number;
 }
 

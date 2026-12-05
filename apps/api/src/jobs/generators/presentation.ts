@@ -2,6 +2,7 @@ import path from "node:path";
 import { z } from "zod";
 import { findDeckTheme, type DeckData, type SlideData } from "@akadembot/shared";
 import { cleanItem, cleanItems, normalizeText } from "../../ai/clean.js";
+import { orthography } from "../../ai/orthography.js";
 import { mockDeck } from "../../ai/mock-content/deck.js";
 import { systemPrompt } from "../../ai/prompts.js";
 import { DECK_LABELS } from "../../documents/labels.js";
@@ -136,7 +137,16 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
     await progress(55 + ((n + 1) / withImages.length) * 30);
   }
 
-  const data: DeckData = { title, theme: theme.id, slides: all };
+  // Titul va barcha slaydlardagi matn bir xil imloda.
+  const spell = orthography(language);
+  for (const slide of all) {
+    slide.title = spell(slide.title);
+    if (slide.subtitle) slide.subtitle = spell(slide.subtitle);
+    slide.bullets = slide.bullets.map(spell);
+    if (slide.stats) slide.stats = slide.stats.map((s) => ({ value: spell(s.value), label: spell(s.label) }));
+    if (slide.notes) slide.notes = spell(slide.notes);
+  }
+  const data: DeckData = { title: spell(title), theme: theme.id, slides: all };
   const pptx = await buildPptx(data, images);
 
   return {

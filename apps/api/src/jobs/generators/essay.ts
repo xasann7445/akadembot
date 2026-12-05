@@ -1,4 +1,5 @@
 import { cleanItem } from "../../ai/clean.js";
+import { orthography } from "../../ai/orthography.js";
 import { toScript } from "../../ai/script.js";
 import { CLOSING, fillTopic, OPENING, paragraphs } from "../../ai/mock-content/text.js";
 import { systemPrompt } from "../../ai/prompts.js";
@@ -8,7 +9,7 @@ import { DECK_LABELS } from "../../documents/labels.js";
 import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
 import type { Generator } from "../types.js";
-import { ensureLength } from "./length.js";
+import { ensureLength, lengthRule } from "./length.js";
 
 const TYPES: Record<string, string> = {
   school: "a school or university essay with a clear introduction, body and conclusion",
@@ -48,7 +49,7 @@ export const essayGenerator: Generator = async ({ ai, answers, job, stream, prog
   const prompt = [
       `Write ${TYPES[String(answers.type)] ?? TYPES.free}.`,
       `Topic: "${topic}"`,
-      `Length: about ${words} words.`,
+      lengthRule(words),
       `Language level: ${LEVELS[String(answers.level)] ?? LEVELS.medium}.`,
       experience ? `Weave in this personal experience of the author, in first person:\n<source>${experience}</source>` : "",
       "Format: the first line is the essay title only. Then paragraphs separated by blank lines. No headings, lists or notes to the reader.",
@@ -80,20 +81,22 @@ export const essayGenerator: Generator = async ({ ai, answers, job, stream, prog
   const size = (value: string) => countWords(split(value).lines.join(" "), language);
   const text = await ensureLength({
     ai,
-    purpose: "essay.expand",
+    purpose: "essay",
     system,
     prompt,
     draft,
     words,
     count: size,
-    mock: (current) => `${current}\n\n${toScript(paragraphs(topic, words - size(current)).join("\n\n"), language)}`,
+    mockLonger: (current) => `${current}\n\n${toScript(paragraphs(topic, words - size(current)).join("\n\n"), language)}`,
   });
 
-  const { heading, lines } = split(text);
-  const title = cleanItem(heading.replace(/^["«]|["»]$/g, "")).slice(0, 200) || topic;
+  const spell = orthography(language);
+  const parts = split(text);
+  const lines = parts.lines.map(spell);
+  const title = spell(cleanItem(parts.heading.replace(/^["«]|["»]$/g, "")).slice(0, 200) || topic);
   const total = countWords(lines.join(" "), language);
   const preparedBy = DECK_LABELS[language]?.preparedBy;
-  const data = await essayDocx({ title, author: author && preparedBy ? `${preparedBy}: ${author}` : author, paragraphs: lines });
+  const data = await essayDocx({ title, author: author && spell(preparedBy ? `${preparedBy}: ${author}` : author), paragraphs: lines });
 
   return {
     result: { title, paragraphs: lines, words: total },

@@ -56,6 +56,15 @@ async function referatSteps(page: Page) {
   await stepIs(page, "summary");
 }
 
+// Barcha testlar bitta IP dan keladi: oldingilari sarflagan daqiqalik soʻrov limiti tiklanishini kutamiz.
+test.beforeAll(async ({ playwright }) => {
+  const api = await playwright.request.newContext({ baseURL: WEB });
+  const headers = (await api.get("/api/auth/config")).headers();
+  const waits = [...(headers.ratelimit ?? "").matchAll(/t=(\d+)/g)].map((m) => Number(m[1]));
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, ...waits) * 1000));
+  await api.dispose();
+});
+
 test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page: admin, browser }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
