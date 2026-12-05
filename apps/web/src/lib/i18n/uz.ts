@@ -38,6 +38,8 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    pdf_unavailable: "PDF xizmati bu serverda yoʻq.",
+    pdf_failed: "PDF tayyorlab boʻlmadi. Keyinroq urinib koʻring.",
     insufficient_funds: "Balansingiz yetarli emas.",
     active_job_exists: "Avvalgi ishingiz hali tayyorlanmoqda. Tugashini kuting.",
     price_changed: "Narx oʻzgardi. Yangi narxni koʻrib, qayta tasdiqlang.",

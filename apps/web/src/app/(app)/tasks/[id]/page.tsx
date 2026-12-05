@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-import { formatSom, type EssayResult, type JobDetailDto } from "@akadembot/shared";
+import { formatSom, type DeckData, type EssayResult, type JobDetailDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { usePreferences } from "@/components/preferences";
+import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
+import { PdfButton } from "@/components/results/pdf-button";
 import { EmptyState, LoadError, SkeletonList } from "@/components/ui";
 import { fill } from "@/lib/i18n";
 import { useJob } from "@/lib/use-job";
@@ -16,6 +18,8 @@ import { useJob } from "@/lib/use-job";
 function Result({ job }: { job: JobDetailDto }) {
   if (!job.result) return null;
   switch (job.service) {
+    case "presentation":
+      return <DeckView jobId={job.id} deck={job.result as DeckData} />;
     case "essay":
       return <EssayView result={job.result as EssayResult} />;
     default:
@@ -86,6 +90,7 @@ export default function JobPage() {
         <>
           <div className="flex flex-wrap gap-2">
             <DownloadButtons files={job.files} />
+            <PdfButton job={job} onDone={() => void reload()} />
           </div>
           <Result job={job} />
         </>

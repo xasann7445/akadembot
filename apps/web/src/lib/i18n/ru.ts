@@ -39,6 +39,8 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    pdf_unavailable: "PDF на этом сервере недоступен.",
+    pdf_failed: "Не удалось сделать PDF. Попробуйте позже.",
     insufficient_funds: "Недостаточно средств на балансе.",
     active_job_exists: "Предыдущее задание ещё готовится. Дождитесь его.",
     price_changed: "Цена изменилась. Проверьте новую и подтвердите ещё раз.",

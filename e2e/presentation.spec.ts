@@ -1,0 +1,49 @@
+import { expect, test } from "@playwright/test";
+import { choose, done, finishJob, login, next, shot, skip, stepIs, type } from "./helpers";
+
+test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await login(page, "taqdimot");
+  await page.goto("/create/presentation");
+  await choose(page, "language", "Oʻzbekcha (lotin)");
+  await type(page, "topic", "Suv resurslarini tejash");
+  await stepIs(page, "refine");
+  await next(page);
+  await page.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
+  await type(page, "subject", "Ekologiya");
+  await stepIs(page, "teacher");
+  await skip(page);
+  await choose(page, "planMode", /AI tuzsin/);
+  await stepIs(page, "tier");
+  await expect(page.getByRole("radio", { name: /Premium/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /PRO/ })).toBeDisabled();
+  await next(page);
+  await stepIs(page, "chapters");
+  await next(page);
+  await choose(page, "density", /^Qisqa/);
+  await stepIs(page, "template");
+  await shot(page, "05-shablonlar", true);
+  await choose(page, "template", "Samarqand qumi");
+  await stepIs(page, "slides");
+  await next(page);
+  await stepIs(page, "summary");
+  await expect(page.getByTestId("price")).toHaveText("3 000 soʻm");
+  await finishJob(page);
+  await done(page);
+
+  await expect(page.getByTestId("slide")).toHaveCount(12);
+  await shot(page, "06-taqdimot-preview", true);
+  await page.getByTestId("slide").nth(2).click();
+  await expect(page.getByRole("dialog")).toContainText("3 / 12");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog")).toContainText("4 / 12");
+  await shot(page, "07-slayd");
+  await page.keyboard.press("Escape");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Yuklab olish .pptx" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pptx$/);
+  expect(errors).toEqual([]);
+});

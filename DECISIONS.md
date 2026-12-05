@@ -24,6 +24,19 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Groq modeli** → `openai/gpt-oss-120b` (`GROQ_MODEL` bilan almashtiriladi). → 2026-yil manbalari Llama modellari bepul tarifdan chiqqanini, gpt-oss-120b qolganini aytadi: [localaimaster](https://localaimaster.com/blog/groq-api-free-guide), [plugsky](https://plugsky.com/articles/free-groq-api-limits). Bepul limit (≈8000 token/daqiqa) uchun 429 da kutib qayta uriniladi. Haqiqiy kalit bilan sinalmagan.
 - **Kalit yoʻq boʻlsa** → `AI_PROVIDER` dan qatʼi nazar mock ishlaydi, logda ogohlantirish.
 
+## 3-bosqich
+
+- **E2E qayerda ishlaydi?** → alohida portlar (web 3200, api 4200) va `akadembot_e2e` bazasi → eski loyiha serverlari 3000/4000 ni band qilgan, dev bazaga tegmaslik kerak.
+- **Mock matn qanday boʻlsin?** → gaplar hovuzi, mavzu faqat qisqa shaklda takrorlanadi → natija oʻqiladigan va soʻz soni tanlovga mos.
+
+## 4-bosqich
+
+- **"Sahifa soni" nimani bildiradi?** → titul, reja va rahmat slaydlari bilan birga jami → foydalanuvchi faylda aynan shuncha slayd koʻradi.
+- **Preview va .pptx bir xil boʻlishi uchun?** → bitta `layoutSlide` (packages/shared) ikkalasini ham chizadi.
+- **Mock statistikalar** → faqat tuzilma sonlari (boʻlimlar soni va h.k.) → uydirma fakt chiqmasin. Haqiqiy AI ga ham faqat ishonchli raqam bersin deb yozilgan.
+- **PDF qachon yasaladi?** → tugma bosilganda (`POST /api/jobs/:id/pdf`), natija saqlanadi → har ishda LibreOffice ni ishga tushirish shart emas. LibreOffice topilmasa (SOFFICE_PATH yoki PATH) tugma koʻrinmaydi.
+- **Railway da LibreOffice** → API servisi Dockerfile orqali yigʻiladi va unga `libreoffice-impress` hamda shriftlar (`fonts-dejavu`, `fonts-liberation`, `fonts-crosextra-carlito`, `fonts-crosextra-caladea`) oʻrnatiladi.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

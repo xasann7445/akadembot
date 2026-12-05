@@ -18,8 +18,9 @@ export function toJobDto(job: Job & { files?: GeneratedFile[] }): JobDto {
   };
 }
 
-export const toJobDetail = (job: Job & { files?: GeneratedFile[] }): JobDetailDto => ({
+export const toJobDetail = (job: Job & { files?: GeneratedFile[] }, pdf: boolean): JobDetailDto => ({
   ...toJobDto(job),
+  pdfAvailable: pdf && job.service === "presentation",
   input: job.input as unknown as Answers,
   result: job.status === "DONE" ? job.result : null,
 });

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { requireAuth } from "../auth/session.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
-import { createStorage } from "../files/storage.js";
+import { findSoffice, toPdf } from "../documents/pdf.js";
+import { createStorage, safeName } from "../files/storage.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
@@ -24,6 +25,7 @@ const PAGE = 20;
 export function jobRoutes(db: Db, env: Env, onJobCreated: () => void) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
+  const soffice = findSoffice(env.SOFFICE_PATH);
 
   const own = async (id: string, userId: string) => {
     const job = await db.job.findFirst({ where: { id, userId, deletedAt: null }, include: { files: true } });
@@ -58,7 +60,7 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void) {
   });
 
   router.get("/jobs/:id", requireAuth, async (req, res) => {
-    res.json(toJobDetail(await own(String(req.params.id), req.user!.id)));
+    res.json(toJobDetail(await own(String(req.params.id), req.user!.id), soffice !== null));
   });
 
   /** Server-Sent Events: holat, foiz va yozilayotgan matn. */
@@ -132,6 +134,35 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void) {
     await db.generatedFile.deleteMany({ where: { jobId: job.id } });
     await storage.remove(jobFolder(job));
     res.json({ ok: true });
+  });
+
+  router.post("/jobs/:id/pdf", requireAuth, async (req, res) => {
+    const job = await own(String(req.params.id), req.user!.id);
+    const source = job.files.find((f) => f.kind === "PPTX");
+    if (!soffice) throw new HttpError(503, "pdf_unavailable");
+    if (job.status !== "DONE" || !source) throw new HttpError(409, "job_active");
+    if (!job.files.some((f) => f.kind === "PDF")) {
+      const data = await toPdf(soffice, storage.resolve(source.storagePath)).catch((error: Error) => {
+        console.error("pdf:", error.message);
+        throw new HttpError(502, "pdf_failed");
+      });
+      const storagePath = await storage.save(jobFolder(job), "pdf", data);
+      await db.generatedFile.create({
+        data: { jobId: job.id, userId: job.userId, kind: "PDF", name: safeName(job.title, "pdf"), storagePath, size: data.length },
+      });
+    }
+    res.json(toJobDetail(await own(job.id, job.userId), true));
+  });
+
+  router.get("/jobs/:id/images/:name", requireAuth, async (req, res) => {
+    const job = await own(String(req.params.id), req.user!.id);
+    const name = String(req.params.name);
+    // Nomni oʻzimiz yaratganmiz: boshqa shakldagi hamma narsa rad etiladi.
+    if (!/^[a-f0-9]{24}\.(png|jpg)$/.test(name)) throw new HttpError(404, "not_found");
+    const data = await storage.read(`${jobFolder(job)}/images/${name}`).catch(() => null);
+    if (!data) throw new HttpError(404, "not_found");
+    res.set("cache-control", "private, max-age=86400");
+    res.type(name.endsWith(".png") ? "png" : "jpeg").send(data);
   });
 
   router.get("/files/:id", requireAuth, async (req, res) => {

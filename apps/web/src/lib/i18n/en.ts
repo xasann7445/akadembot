@@ -39,6 +39,8 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    pdf_unavailable: "PDF is not available on this server.",
+    pdf_failed: "Could not make the PDF. Try again later.",
     insufficient_funds: "Not enough balance.",
     active_job_exists: "Your previous task is still being prepared. Please wait.",
     price_changed: "The price changed. Check the new one and confirm again.",

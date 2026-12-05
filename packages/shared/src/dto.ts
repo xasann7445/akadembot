@@ -64,6 +64,8 @@ export interface JobDetailDto extends JobDto {
   input: Answers;
   /** Xizmatga qarab: insho matni, slaydlar yoki referat boʻlimlari */
   result: unknown;
+  /** Serverda LibreOffice bor va PDF tayyorlash mumkin */
+  pdfAvailable: boolean;
 }
 
 export interface EssayResult {

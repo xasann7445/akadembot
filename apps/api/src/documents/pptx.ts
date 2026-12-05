@@ -1,0 +1,75 @@
+import pptxModule from "pptxgenjs";
+import { findDeckTheme, layoutSlide, type DeckData, type DeckElement } from "@akadembot/shared";
+
+// Kutubxona tiplari CommonJS shaklida yozilgan, ish vaqtida esa ESM yuklanadi.
+type PptxClass = typeof pptxModule.default;
+type Pptx = InstanceType<PptxClass>;
+type Slide = ReturnType<Pptx["addSlide"]>;
+const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
+
+export interface SlideImage {
+  data: Buffer;
+  type: "png" | "jpeg";
+}
+
+function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
+  const box = { x: el.x, y: el.y, w: el.w, h: el.h };
+  switch (el.kind) {
+    case "rect":
+    case "ellipse": {
+      const shape = el.kind === "ellipse" ? pptx.ShapeType.ellipse : el.radius ? pptx.ShapeType.roundRect : pptx.ShapeType.rect;
+      slide.addShape(shape, {
+        ...box,
+        fill: { color: el.fill, transparency: el.transparency ?? 0 },
+        line: { type: "none" },
+        ...(el.radius && el.kind === "rect" ? { rectRadius: el.radius } : {}),
+      });
+      break;
+    }
+    case "image":
+      if (image) slide.addImage({ ...box, data: `image/${image.type};base64,${image.data.toString("base64")}` });
+      break;
+    case "text":
+      slide.addText(
+        el.lines.map((line, i) => ({
+          text: line,
+          options: {
+            ...(el.bullet ? { bullet: { indent: Math.round(el.size * 1.1) } } : {}),
+            breakLine: i < el.lines.length - 1,
+            paraSpaceAfter: i < el.lines.length - 1 ? Math.round(el.size * 0.4) : 0,
+          },
+        })),
+        {
+          ...box,
+          fontSize: el.size,
+          fontFace: el.font,
+          color: el.color,
+          bold: el.bold ?? false,
+          align: el.align ?? "left",
+          valign: el.valign ?? "top",
+          margin: 2,
+          fit: "shrink",
+        },
+      );
+      break;
+  }
+}
+
+/** Brauzer preview bilan bir xil maketdan .pptx yasaydi. */
+export async function buildPptx(deck: DeckData, images: Map<number, SlideImage>): Promise<Buffer> {
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  pptx.title = deck.title;
+  pptx.company = "AkademBot";
+  const theme = findDeckTheme(deck.theme);
+
+  deck.slides.forEach((data, index) => {
+    const slide = pptx.addSlide();
+    const layout = layoutSlide(data, theme, index);
+    slide.background = { color: layout.background };
+    for (const element of layout.elements) draw(pptx, slide, element, images.get(index));
+    if (data.notes) slide.addNotes(data.notes);
+  });
+
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+}

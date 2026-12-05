@@ -1,0 +1,69 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { findDeckTheme, type DeckData } from "@akadembot/shared";
+import { Modal } from "../modal";
+import { usePreferences } from "../preferences";
+import { SlideView } from "../slide-view";
+
+export function DeckView({ jobId, deck }: { jobId: string; deck: DeckData }) {
+  const { t } = usePreferences();
+  const [open, setOpen] = useState<number | null>(null);
+  const theme = findDeckTheme(deck.theme);
+  const imageUrl = (image?: string | null) => (image ? `/api/jobs/${jobId}/images/${image}` : null);
+  const move = (by: number) => setOpen((i) => (i === null ? i : Math.min(deck.slides.length - 1, Math.max(0, i + by))));
+
+  useEffect(() => {
+    if (open === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (by) setOpen((i) => (i === null ? i : Math.min(deck.slides.length - 1, Math.max(0, i + by))));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, deck.slides.length]);
+
+  const current = open === null ? null : deck.slides[open]!;
+
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-bold">{t.tasks.preview}</h2>
+      <ol className="grid gap-3 sm:grid-cols-2">
+        {deck.slides.map((slide, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => setOpen(i)} aria-label={`${i + 1}. ${slide.title}`} data-testid="slide" className="block w-full overflow-hidden rounded-xl border border-line transition-colors hover:border-brand">
+              <SlideView slide={slide} theme={theme} index={i} imageUrl={imageUrl(slide.image)} />
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <Modal open={open !== null} wide title={open === null ? "" : `${open + 1} / ${deck.slides.length}`} onClose={() => setOpen(null)}>
+        {current && (
+          <>
+            <div className="overflow-hidden rounded-lg border border-line">
+              <SlideView slide={current} theme={theme} index={open!} imageUrl={imageUrl(current.image)} />
+            </div>
+            <div className="mt-3 flex items-start gap-3">
+              <button type="button" onClick={() => move(-1)} disabled={open === 0} className="btn border border-line px-3" aria-label={t.wizard.back}>
+                <ChevronLeft className="size-4" />
+              </button>
+              <p className="min-w-0 flex-1 text-sm text-muted">
+                {current.notes && (
+                  <>
+                    <span className="font-semibold">{t.tasks.notes}: </span>
+                    {current.notes}
+                  </>
+                )}
+              </p>
+              <button type="button" onClick={() => move(1)} disabled={open === deck.slides.length - 1} className="btn border border-line px-3" aria-label={t.wizard.next}>
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+    </section>
+  );
+}
