@@ -70,6 +70,15 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Bot long polling** → webhook sozlash shart emas; API servisi bitta nusxada ishlashi kerak (`TELEGRAM_BOT_POLLING`).
 - **Eʼlonlar** → har foydalanuvchiga alohida bildirishnoma yoziladi → oʻqilgan holati uchun qoʻshimcha jadval shart emas.
 
+## 9-bosqich
+
+- **Admin panel tili** → faqat oʻzbekcha → uni faqat loyiha egasi ishlatadi; foydalanuvchi interfeysi uz/ru/en.
+- **Daromad nima?** → tasdiqlangan toʻlovlar (kassa tushumi); sof foyda = daromad − AI xarajati (`fx.usdUzs` kursi). Alohida "Xizmat savdosi" — yakunlangan ishlar narxi (bonus bilan). Server va boshqa xarajatlar hisobga olinmaydi.
+- **"Hafta" va "oy"** → oxirgi 7 va 30 kun, Toshkent vaqti.
+- **Xato ishni qayta ishga tushirish** → bepul (pul allaqachon qaytgan).
+- **Bloklash** → sessiyalar oʻchiriladi, qayta kirish 403; adminni bloklab boʻlmaydi.
+- **Audit** → barcha oʻzgartiruvchi amallar; koʻrish (GET) yozilmaydi.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

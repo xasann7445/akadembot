@@ -23,6 +23,8 @@ export function cookieOptions(env: Env): CookieOptions {
 }
 
 export async function startSession(db: Db, env: Env, req: Request, res: Response, userId: string) {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { blockedAt: true } });
+  if (user.blockedAt) throw new HttpError(403, "account_blocked");
   const token = randomBytes(32).toString("base64url");
   await db.session.create({
     data: {
@@ -50,7 +52,7 @@ export function loadSession(db: Db) {
         where: { tokenHash: hash(token) },
         include: { user: { include: { accounts: true } } },
       });
-      if (session && session.expiresAt > new Date()) req.user = session.user;
+      if (session && session.expiresAt > new Date() && !session.user.blockedAt) req.user = session.user;
     }
     next();
   };

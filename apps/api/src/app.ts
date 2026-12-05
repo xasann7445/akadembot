@@ -16,6 +16,8 @@ import { uploadRoutes } from "./routes/uploads.js";
 import { billingRoutes } from "./routes/billing.js";
 import { chatRoutes } from "./routes/chat.js";
 import { socialRoutes } from "./routes/social.js";
+import { adminRoutes } from "./routes/admin.js";
+import { requireAdmin } from "./auth/admin.js";
 import { createBot, type Bot } from "./telegram/bot.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
 import { HttpError } from "./lib/errors.js";
@@ -75,6 +77,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", billingRoutes(db, env));
   app.use("/api", chatRoutes(db, ai, onJobCreated));
   app.use("/api", socialRoutes(db, env));
+  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

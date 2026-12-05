@@ -5,6 +5,9 @@ import { HttpError } from "../lib/errors.js";
 import { notify } from "../notify/index.js";
 import { lockUser } from "./ledger.js";
 
+/** Shu tranzaksiyada bajariladigan qoʻshimcha yozuv (audit). */
+type Within = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<unknown>;
+
 /** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
 async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string }) {
   const { count } = await tx.topUpRequest.updateMany({
@@ -33,7 +36,7 @@ async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpReque
   await notify(tx, topUp.userId, "promoApplied", { amount: bonus }, "/balance");
 }
 
-export function approveTopUp(db: Db, id: string) {
+export function approveTopUp(db: Db, id: string, within?: Within) {
   return db.$transaction(async (tx) => {
     const topUp = await review(tx, id, { status: "APPROVED" });
     await lockUser(tx, topUp.userId);
@@ -44,14 +47,16 @@ export function approveTopUp(db: Db, id: string) {
     await notify(tx, topUp.userId, "topUpApproved", { amount: topUp.amount }, "/balance");
     await applyPercentPromo(tx, topUp);
     await rewardTopUp(tx, topUp);
+    await within?.(tx, topUp);
     return topUp;
   });
 }
 
-export function rejectTopUp(db: Db, id: string, reason: string) {
+export function rejectTopUp(db: Db, id: string, reason: string, within?: Within) {
   return db.$transaction(async (tx) => {
     const topUp = await review(tx, id, { status: "REJECTED", adminNote: reason });
     await notify(tx, topUp.userId, "topUpRejected", { amount: topUp.amount, reason }, "/balance");
+    await within?.(tx, topUp);
     return topUp;
   });
 }

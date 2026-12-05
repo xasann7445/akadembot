@@ -10,6 +10,8 @@
   --line: #e0e5dd;
   --text: #14201c;
   --muted: #5a6a63;
+  --chart-pos: #008568;
+  --chart-neg: #b04f00;
   --brand: #0e6e5c;
   --brand-strong: #0a5446;
   --brand-soft: #dcefe8;
@@ -25,6 +27,8 @@
   --line: #28352f;
   --text: #e8eeeb;
   --muted: #93a49c;
+  --chart-pos: #16a884;
+  --chart-neg: #c4851c;
   --brand: #3cc3a3;
   --brand-strong: #65d4b8;
   --brand-soft: #163a31;

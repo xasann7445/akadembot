@@ -8,3 +8,4 @@ export * from "./wizard.js";
 export * from "./wizards.js";
 export * from "./dto.js";
 export * from "./deck.js";
+export * from "./admin.js";

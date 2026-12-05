@@ -45,6 +45,12 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    account_blocked: "Your account is blocked. Please contact support.",
+    balance_negative: "The balance would become negative.",
+    cannot_block_admin: "An administrator cannot be blocked.",
+    job_not_retryable: "This work cannot be restarted.",
+    already_refunded: "The money was already refunded.",
+    promo_exists: "This code already exists.",
     telegram_not_linked: "Link your Telegram account first.",
     telegram_not_started: "Press /start in the bot first.",
     telegram_failed: "Could not send to Telegram.",

@@ -45,6 +45,12 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    account_blocked: "Ваш аккаунт заблокирован. Обратитесь в поддержку.",
+    balance_negative: "Баланс станет отрицательным.",
+    cannot_block_admin: "Администратора заблокировать нельзя.",
+    job_not_retryable: "Эту работу нельзя перезапустить.",
+    already_refunded: "Деньги уже возвращены.",
+    promo_exists: "Такой код уже есть.",
     telegram_not_linked: "Сначала привяжите Telegram.",
     telegram_not_started: "Сначала нажмите /start в боте.",
     telegram_failed: "Не удалось отправить в Telegram.",

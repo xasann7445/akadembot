@@ -14,11 +14,11 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [x] 6 To'ldirish
 - [x] 7 AI yordamchi
 - [x] 8 Referal, bildirishnomalar, yordam, Telegram bot
-- [ ] 9 Admin panel
+- [x] 9 Admin panel
 - [ ] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
 
 ## Hozirgi ish
-9-bosqich.
+10-bosqich.
 
 ## Eslatmalar
 - Tekshiruv: `npm run check` (typecheck, lint, test, build). Baza: `docker compose up -d --wait`.

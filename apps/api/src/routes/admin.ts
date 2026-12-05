@@ -1,0 +1,411 @@
+import path from "node:path";
+import { Prisma } from "@prisma/client";
+import { Router } from "express";
+import { z } from "zod";
+import {
+  SETTING_KEYS,
+  type AdminAnnouncementDto,
+  type AdminAuditDto,
+  type AdminJobDto,
+  type AdminPromoDto,
+  type AdminSupportThreadDto,
+  type AdminTopUpDto,
+  type AdminUsageRowDto,
+  type AdminUserDto,
+  type JobStatusDto,
+  type Paged,
+  type SettingKey,
+} from "@akadembot/shared";
+import { audit } from "../admin/audit.js";
+import { adminStats } from "../admin/stats.js";
+import { adminIds, isAdmin } from "../auth/admin.js";
+import { lockUser, refundCharge } from "../billing/ledger.js";
+import { normalizeCode } from "../billing/promo.js";
+import { approveTopUp, rejectTopUp } from "../billing/topup.js";
+import type { Db } from "../db.js";
+import type { Env } from "../env.js";
+import { createStorage } from "../files/storage.js";
+import { HttpError } from "../lib/errors.js";
+import { getSettings } from "../lib/settings.js";
+import { parse } from "../lib/validate.js";
+import { notify } from "../notify/index.js";
+import { toTopUpDto } from "./billing.js";
+
+const PAGE = 20;
+const page = z.coerce.number().int().min(0).max(10_000).default(0);
+const id = z.string().min(1).max(60);
+const reason = z.string().trim().min(3).max(300);
+
+const balanceBody = z.object({
+  balance: z.enum(["real", "bonus"]),
+  delta: z.number().int().min(-10_000_000).max(10_000_000).refine((n) => n !== 0),
+  reason,
+  requestKey: z.string().min(8).max(100),
+});
+const blockBody = z.object({ blocked: z.boolean(), reason });
+const settingsBody = z.object({ values: z.record(z.string(), z.number().int().min(0).max(100_000_000)) });
+const promoBody = z
+  .object({
+    code: z.string().trim().min(3).max(40).regex(/^[\p{L}\p{N}_-]+$/u),
+    kind: z.enum(["AMOUNT", "PERCENT"]),
+    amount: z.number().int().min(1).max(1_000_000),
+    maxUses: z.number().int().min(1).max(1_000_000).nullable(),
+    expiresAt: z.coerce.date().nullable(),
+  })
+  .refine((p) => p.kind === "AMOUNT" || p.amount <= 100);
+const textBody = z.object({ text: z.string().trim().min(2).max(2000) });
+const announcementBody = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(1000) });
+
+/** Notoʻgʻri qiymat narx formulasini buzmasligi uchun chegaralar. */
+const LIMITS: Partial<Record<SettingKey, [number, number]>> = {
+  "price.essay.stepWords": [1, 10_000],
+  "referral.percent": [0, 100],
+  "referral.months": [0, 120],
+  "fx.usdUzs": [1, 1_000_000],
+};
+
+const STATUS: Record<string, JobStatusDto> = { QUEUED: "queued", PROCESSING: "processing", DONE: "done", FAILED: "failed" };
+
+const userInclude = { accounts: true, _count: { select: { jobs: true, invitees: true } } } satisfies Prisma.UserInclude;
+
+const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): AdminUserDto => ({
+  id: u.id,
+  name: u.name,
+  accounts: u.accounts.map((a) => `${a.provider === "TELEGRAM" ? "Telegram" : "Google"}: ${a.username ? `@${a.username}` : (a.email ?? a.providerUserId)}`),
+  realBalance: u.realBalance,
+  bonusBalance: u.bonusBalance,
+  jobs: u._count.jobs,
+  invited: u._count.invitees,
+  blocked: u.blockedAt !== null,
+  createdAt: u.createdAt.toISOString(),
+});
+
+const paged = <T, R>(rows: T[], map: (row: T) => R): Paged<R> => ({ items: rows.slice(0, PAGE).map(map), more: rows.length > PAGE });
+
+/** requireAdmin app.ts da ulanadi: bu yerga faqat admin yetib keladi. */
+export function adminRoutes(db: Db, env: Env, onJobCreated: () => void) {
+  const router = Router();
+  const storage = createStorage(env.FILES_DIR);
+
+  router.get("/stats", async (_req, res) => {
+    res.json(await adminStats(db));
+  });
+
+  // ---------- Foydalanuvchilar ----------
+  router.get("/users", async (req, res) => {
+    const q = String(req.query.q ?? "").trim().slice(0, 100);
+    const n = parse(page, req.query.page);
+    const contains = { contains: q, mode: "insensitive" as const };
+    const rows = await db.user.findMany({
+      where: q
+        ? { OR: [{ name: contains }, { id: q }, { accounts: { some: { OR: [{ username: contains }, { email: contains }, { providerUserId: q }] } } }] }
+        : {},
+      include: userInclude,
+      orderBy: { createdAt: "desc" },
+      skip: n * PAGE,
+      take: PAGE + 1,
+    });
+    res.json(paged(rows, toUser));
+  });
+
+  router.get("/users/:id", async (req, res) => {
+    const user = await db.user.findUnique({ where: { id: String(req.params.id) }, include: userInclude });
+    if (!user) throw new HttpError(404, "not_found");
+    const ledger = await db.ledgerEntry.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30, include: { job: { select: { title: true } } } });
+    res.json({
+      ...toUser(user),
+      ledger: ledger.map((e) => ({ id: e.id, type: e.type, amount: e.realDelta + e.bonusDelta, title: e.note ?? e.job?.title ?? null, createdAt: e.createdAt.toISOString() })),
+    });
+  });
+
+  router.post("/users/:id/balance", async (req, res) => {
+    const input = parse(balanceBody, req.body);
+    const userId = String(req.params.id);
+    const key = `admin:${input.requestKey}`;
+    await db.$transaction(async (tx) => {
+      const balance = await lockUser(tx, userId);
+      // Takroriy bosishda pul ikki marta oʻzgarmaydi.
+      if (await tx.ledgerEntry.findUnique({ where: { idempotencyKey: key } })) return;
+      const field = input.balance === "real" ? "realBalance" : "bonusBalance";
+      if (balance[field] + input.delta < 0) throw new HttpError(409, "balance_negative");
+      await tx.user.update({ where: { id: userId }, data: { [field]: { increment: input.delta } } });
+      await tx.ledgerEntry.create({
+        data: { userId, type: "ADMIN", idempotencyKey: key, note: input.reason, [input.balance === "real" ? "realDelta" : "bonusDelta"]: input.delta },
+      });
+      await notify(tx, userId, "balanceAdjusted", { amount: input.delta, reason: input.reason }, "/balance");
+      await audit(tx, req.user!.id, "user.balance", userId, { balance: input.balance, delta: input.delta, reason: input.reason });
+    });
+    res.json({ ok: true });
+  });
+
+  router.post("/users/:id/block", async (req, res) => {
+    const input = parse(blockBody, req.body);
+    const user = await db.user.findUnique({ where: { id: String(req.params.id) }, include: { accounts: true } });
+    if (!user) throw new HttpError(404, "not_found");
+    if (isAdmin(user, env) || user.accounts.some((a) => adminIds(env).includes(a.providerUserId))) {
+      throw new HttpError(409, "cannot_block_admin");
+    }
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { blockedAt: input.blocked ? new Date() : null } });
+      if (input.blocked) await tx.session.deleteMany({ where: { userId: user.id } });
+      await audit(tx, req.user!.id, input.blocked ? "user.block" : "user.unblock", user.id, { reason: input.reason });
+    });
+    res.json({ ok: true });
+  });
+
+  // ---------- Toʻlov soʻrovlari ----------
+  router.get("/topups", async (req, res) => {
+    const status = parse(z.enum(["PENDING", "APPROVED", "REJECTED"]).default("PENDING"), req.query.status);
+    const n = parse(page, req.query.page);
+    const rows = await db.topUpRequest.findMany({
+      where: { status },
+      include: { user: { select: { name: true } } },
+      orderBy: { createdAt: status === "PENDING" ? "asc" : "desc" },
+      skip: n * PAGE,
+      take: PAGE + 1,
+    });
+    const hashes = rows.map((r) => r.receiptHash).filter((h): h is string => h !== null);
+    const repeated = await db.topUpRequest.groupBy({ by: ["receiptHash"], where: { receiptHash: { in: hashes } }, _count: true });
+    const duplicates = new Set(repeated.filter((r) => r._count > 1).map((r) => r.receiptHash));
+    res.json(
+      paged(rows, (r): AdminTopUpDto => ({
+        ...toTopUpDto(r),
+        userId: r.userId,
+        userName: r.user.name,
+        receipt: r.receiptPath ? (r.receiptPath.endsWith(".pdf") ? "pdf" : "image") : null,
+        duplicate: r.receiptHash !== null && duplicates.has(r.receiptHash),
+      })),
+    );
+  });
+
+  router.get("/topups/:id/receipt", async (req, res) => {
+    const topUp = await db.topUpRequest.findUnique({ where: { id: String(req.params.id) } });
+    const data = topUp?.receiptPath ? await storage.read(topUp.receiptPath).catch(() => null) : null;
+    if (!data) throw new HttpError(404, "not_found");
+    res.set("cache-control", "private, no-store");
+    // Yuklangan fayl skript sifatida ishlamasin.
+    res.set("content-security-policy", "default-src 'none'; sandbox");
+    res.type(path.extname(topUp!.receiptPath!)).send(data);
+  });
+
+  router.post("/topups/:id/approve", async (req, res) => {
+    const topUpId = parse(id, req.params.id);
+    await approveTopUp(db, topUpId, (tx, t) => audit(tx, req.user!.id, "topup.approve", t.id, { amount: t.amount, userId: t.userId }));
+    res.json({ ok: true });
+  });
+
+  router.post("/topups/:id/reject", async (req, res) => {
+    const topUpId = parse(id, req.params.id);
+    const input = parse(z.object({ reason }), req.body);
+    await rejectTopUp(db, topUpId, input.reason, (tx, t) => audit(tx, req.user!.id, "topup.reject", t.id, { amount: t.amount, userId: t.userId, reason: input.reason }));
+    res.json({ ok: true });
+  });
+
+  // ---------- Ishlar ----------
+  router.get("/jobs", async (req, res) => {
+    const status = parse(z.enum(["QUEUED", "PROCESSING", "DONE", "FAILED"]).optional(), req.query.status || undefined);
+    const n = parse(page, req.query.page);
+    const rows = await db.job.findMany({ where: status ? { status } : {}, include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, skip: n * PAGE, take: PAGE + 1 });
+    res.json(
+      paged(rows, (j): AdminJobDto => ({
+        id: j.id,
+        userId: j.userId,
+        userName: j.user.name,
+        service: j.service,
+        title: j.title,
+        status: STATUS[j.status]!,
+        price: j.price,
+        refunded: j.chargeState === "REFUNDED",
+        error: j.error,
+        createdAt: j.createdAt.toISOString(),
+      })),
+    );
+  });
+
+  /** Xato bergan ishni qayta ishga tushirish. Pul allaqachon qaytgan, shuning uchun bepul. */
+  router.post("/jobs/:id/retry", async (req, res) => {
+    const jobId = parse(id, req.params.id);
+    try {
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.job.updateMany({
+          where: { id: jobId, status: "FAILED", chargeState: "REFUNDED", deletedAt: null },
+          data: { status: "QUEUED", attempts: 0, progress: 0, error: null, finishedAt: null, lockedAt: null },
+        });
+        if (count !== 1) throw new HttpError(409, "job_not_retryable");
+        await audit(tx, req.user!.id, "job.retry", jobId);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new HttpError(409, "active_job_exists");
+      throw error;
+    }
+    onJobCreated();
+    res.json({ ok: true });
+  });
+
+  router.post("/jobs/:id/refund", async (req, res) => {
+    const jobId = parse(id, req.params.id);
+    const input = parse(z.object({ reason }), req.body);
+    await db.$transaction(async (tx) => {
+      const job = await tx.job.findUnique({ where: { id: jobId } });
+      if (!job) throw new HttpError(404, "not_found");
+      if (job.status !== "DONE" && job.status !== "FAILED") throw new HttpError(409, "job_active");
+      if (!(await refundCharge(tx, jobId, { includeCaptured: true, note: input.reason }))) throw new HttpError(409, "already_refunded");
+      await notify(tx, job.userId, "jobRefunded", { title: job.title, amount: job.price }, "/balance");
+      await audit(tx, req.user!.id, "job.refund", jobId, { amount: job.price, reason: input.reason });
+    });
+    res.json({ ok: true });
+  });
+
+  // ---------- Narxlar va referal sozlamalari ----------
+  router.get("/settings", async (_req, res) => {
+    res.json(await getSettings(db));
+  });
+
+  router.put("/settings", async (req, res) => {
+    const { values } = parse(settingsBody, req.body);
+    const entries = Object.entries(values) as [SettingKey, number][];
+    for (const [key, value] of entries) {
+      const [min, max] = LIMITS[key] ?? [0, 100_000_000];
+      if (!SETTING_KEYS.includes(key) || value < min || value > max) throw new HttpError(400, "invalid_input");
+    }
+    const before = await getSettings(db);
+    const changed = Object.fromEntries(entries.filter(([k, v]) => before[k] !== v).map(([k, v]) => [k, { from: before[k], to: v }]));
+    await db.$transaction(async (tx) => {
+      for (const [key, value] of entries) await tx.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      if (Object.keys(changed).length) await audit(tx, req.user!.id, "settings.update", null, changed);
+    });
+    res.json(await getSettings(db));
+  });
+
+  // ---------- Promokodlar ----------
+  router.get("/promos", async (_req, res) => {
+    const rows = await db.promoCode.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+    const body: AdminPromoDto[] = rows.map((p) => ({
+      id: p.id,
+      code: p.code,
+      kind: p.kind,
+      amount: p.amount,
+      maxUses: p.maxUses,
+      usedCount: p.usedCount,
+      expiresAt: p.expiresAt?.toISOString() ?? null,
+      active: p.active,
+    }));
+    res.json(body);
+  });
+
+  router.post("/promos", async (req, res) => {
+    const input = parse(promoBody, req.body);
+    const code = normalizeCode(input.code);
+    try {
+      await db.$transaction(async (tx) => {
+        const promo = await tx.promoCode.create({ data: { ...input, code } });
+        await audit(tx, req.user!.id, "promo.create", promo.id, { code, kind: input.kind, amount: input.amount });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new HttpError(409, "promo_exists");
+      throw error;
+    }
+    res.status(201).json({ ok: true });
+  });
+
+  router.patch("/promos/:id", async (req, res) => {
+    const input = parse(z.object({ active: z.boolean() }), req.body);
+    const promoId = parse(id, req.params.id);
+    const { count } = await db.promoCode.updateMany({ where: { id: promoId }, data: input });
+    if (!count) throw new HttpError(404, "not_found");
+    await audit(db, req.user!.id, input.active ? "promo.enable" : "promo.disable", promoId);
+    res.json({ ok: true });
+  });
+
+  // ---------- Eʼlonlar ----------
+  router.get("/announcements", async (_req, res) => {
+    const rows = await db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 30 });
+    const body: AdminAnnouncementDto[] = rows.map((a) => ({ id: a.id, title: a.title, body: a.body, createdAt: a.createdAt.toISOString() }));
+    res.json(body);
+  });
+
+  router.post("/announcements", async (req, res) => {
+    const input = parse(announcementBody, req.body);
+    await db.$transaction(async (tx) => {
+      const announcement = await tx.announcement.create({ data: input });
+      const users = await tx.user.findMany({ where: { blockedAt: null }, select: { id: true } });
+      for (let i = 0; i < users.length; i += 1000) {
+        await tx.notification.createMany({ data: users.slice(i, i + 1000).map((u) => ({ userId: u.id, ...input })) });
+      }
+      await audit(tx, req.user!.id, "announcement.create", announcement.id, { title: input.title, recipients: users.length });
+    });
+    res.status(201).json({ ok: true });
+  });
+
+  // ---------- Yordam xabarlari ----------
+  router.get("/support", async (_req, res) => {
+    const latest = await db.supportMessage.findMany({ distinct: ["userId"], orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } });
+    const unread = await db.supportMessage.groupBy({ by: ["userId"], where: { fromAdmin: false, readAt: null }, _count: true });
+    const counts = new Map(unread.map((u) => [u.userId, u._count]));
+    const body: AdminSupportThreadDto[] = latest
+      .map((m) => ({ userId: m.userId, userName: m.user.name, last: m.body, unread: counts.get(m.userId) ?? 0, updatedAt: m.createdAt.toISOString() }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    res.json(body);
+  });
+
+  router.get("/support/:userId", async (req, res) => {
+    const userId = parse(id, req.params.userId);
+    const user = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+    if (!user) throw new HttpError(404, "not_found");
+    const messages = await db.supportMessage.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, take: 200 });
+    await db.supportMessage.updateMany({ where: { userId, fromAdmin: false, readAt: null }, data: { readAt: new Date() } });
+    res.json({ userName: user.name, messages: messages.map((m) => ({ id: m.id, fromAdmin: m.fromAdmin, body: m.body, createdAt: m.createdAt.toISOString() })) });
+  });
+
+  router.post("/support/:userId", async (req, res) => {
+    const userId = parse(id, req.params.userId);
+    const { text } = parse(textBody, req.body);
+    if (!(await db.user.findUnique({ where: { id: userId } }))) throw new HttpError(404, "not_found");
+    await db.$transaction(async (tx) => {
+      await tx.supportMessage.create({ data: { userId, body: text, fromAdmin: true } });
+      await notify(tx, userId, "supportReply", { body: text.slice(0, 300) }, "/help");
+      await audit(tx, req.user!.id, "support.reply", userId);
+    });
+    res.status(201).json({ ok: true });
+  });
+
+  // ---------- API sarfi va audit ----------
+  router.get("/usage", async (req, res) => {
+    const days = parse(z.coerce.number().int().min(1).max(365).default(30), req.query.days);
+    const rows = await db.apiUsage.groupBy({
+      by: ["provider", "model", "service"],
+      where: { createdAt: { gte: new Date(Date.now() - days * 86_400_000) } },
+      _count: true,
+      _sum: { inputTokens: true, outputTokens: true, costUsd: true },
+    });
+    const body: AdminUsageRowDto[] = rows
+      .map((r) => ({
+        provider: r.provider,
+        model: r.model,
+        service: r.service ?? "—",
+        calls: r._count,
+        inputTokens: r._sum.inputTokens ?? 0,
+        outputTokens: r._sum.outputTokens ?? 0,
+        costUsd: Number(r._sum.costUsd ?? 0),
+      }))
+      .sort((a, b) => b.costUsd - a.costUsd || b.calls - a.calls);
+    res.json(body);
+  });
+
+  router.get("/audit", async (req, res) => {
+    const n = parse(page, req.query.page);
+    const rows = await db.auditLog.findMany({ orderBy: { createdAt: "desc" }, include: { admin: { select: { name: true } } }, skip: n * PAGE, take: PAGE + 1 });
+    res.json(
+      paged(rows, (r): AdminAuditDto => ({
+        id: r.id,
+        admin: r.admin.name,
+        action: r.action,
+        target: r.target,
+        details: JSON.stringify(r.details),
+        createdAt: r.createdAt.toISOString(),
+      })),
+    );
+  });
+
+  return router;
+}

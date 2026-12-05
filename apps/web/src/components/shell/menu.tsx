@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Wallet } from "lucide-react";
+import { LogOut, ShieldCheck, Wallet } from "lucide-react";
 import { formatSom } from "@akadembot/shared";
 import { useAuth } from "../auth";
 import { HelpPanel } from "../help";
@@ -57,7 +57,17 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-1 flex-col gap-3">
       <ul className="space-y-1">{MAIN_NAV.map(link)}</ul>
       <ul className="space-y-1 border-t border-line pt-3">{CATEGORY_NAV.map(link)}</ul>
-      <ul className="space-y-1 border-t border-line pt-3">{PROFILE_NAV.map(link)}</ul>
+      <ul className="space-y-1 border-t border-line pt-3">
+        {PROFILE_NAV.map(link)}
+        {me.isAdmin && (
+          <li>
+            <Link href="/admin" onClick={onNavigate} className="flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text">
+              <ShieldCheck className="size-[18px]" aria-hidden="true" />
+              Admin
+            </Link>
+          </li>
+        )}
+      </ul>
       <div className="mt-auto space-y-1 border-t border-line pt-3">
         <Link href="/balance" onClick={onNavigate} className="mb-2 flex items-center gap-3 rounded-xl bg-surface-2 p-3">
           <Wallet className="size-5 text-brand" aria-hidden="true" />

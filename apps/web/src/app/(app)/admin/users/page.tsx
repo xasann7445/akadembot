@@ -1,0 +1,143 @@
+"use client";
+
+import { useState } from "react";
+import type { AdminUserDetailDto, AdminUserDto } from "@akadembot/shared";
+import { ActionError, List, Pager, ReasonModal, som, useAction, usePaged, when } from "@/components/admin/common";
+import { Modal } from "@/components/modal";
+import { usePreferences } from "@/components/preferences";
+import { PageTitle, SkeletonList } from "@/components/ui";
+import { api, requestKey } from "@/lib/api";
+import { useLoad } from "@/lib/use-load";
+
+type Pending = { user: AdminUserDto; kind: "balance" | "block" };
+
+function History({ id }: { id: string }) {
+  const { t } = usePreferences();
+  const { data } = useLoad<AdminUserDetailDto>(`/admin/users/${id}`);
+  if (!data) return <SkeletonList rows={3} />;
+  return (
+    <ul className="max-h-96 divide-y divide-line overflow-y-auto text-sm">
+      {data.ledger.map((e) => (
+        <li key={e.id} className="flex justify-between gap-3 py-2">
+          <span className="min-w-0">
+            <span className="block font-medium">{t.topup.types[e.type]}</span>
+            <span className="block break-words text-muted">
+              {when(e.createdAt)} {e.title && `· ${e.title}`}
+            </span>
+          </span>
+          <span className="shrink-0 tabular-nums">{som(e.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function Users() {
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const users = usePaged<AdminUserDto>(`/admin/users?q=${encodeURIComponent(query)}`);
+  const { busy, error, run } = useAction(users.reload);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [history, setHistory] = useState<AdminUserDto | null>(null);
+  const [balance, setBalance] = useState<"real" | "bonus">("real");
+  const [delta, setDelta] = useState("");
+  const [key, setKey] = useState("");
+
+  const submit = (reason: string) => {
+    const { user, kind } = pending!;
+    setPending(null);
+    void run(() =>
+      kind === "block"
+        ? api(`/admin/users/${user.id}/block`, { method: "POST", body: { blocked: !user.blocked, reason } })
+        : api(`/admin/users/${user.id}/balance`, { method: "POST", body: { balance, delta: Number(delta), reason, requestKey: key } }),
+    );
+  };
+
+  return (
+    <>
+      <PageTitle>Foydalanuvchilar</PageTitle>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          users.setPage(0);
+          setQuery(q.trim());
+        }}
+        className="mb-4 flex gap-2"
+      >
+        <input type="search" className="field min-w-0 flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, username, email yoki ID" aria-label="Qidiruv" />
+        <button type="submit" className="btn border border-line">
+          Qidirish
+        </button>
+      </form>
+      <ActionError code={error} />
+      <List items={users.data?.items} failed={users.failed} reload={users.reload} empty="Foydalanuvchi topilmadi.">
+        {(user) => (
+          <li key={user.id} className="card p-4" data-testid="user-row">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="break-words font-semibold">
+                  {user.name} {user.blocked && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent">Bloklangan</span>}
+                </p>
+                <p className="break-all text-sm text-muted">{user.accounts.join(" · ")}</p>
+                <p className="text-sm text-muted">
+                  {when(user.createdAt)} · {user.jobs} ta ish · {user.invited} ta taklif
+                </p>
+              </div>
+              <p className="text-sm tabular-nums">
+                Asosiy: <strong>{som(user.realBalance)}</strong>
+                <br />
+                Bonus: <strong>{som(user.bonusBalance)}</strong>
+              </p>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDelta("");
+                  setKey(requestKey());
+                  setPending({ user, kind: "balance" });
+                }}
+                className="btn border border-line"
+              >
+                Balansni oʻzgartirish
+              </button>
+              <button type="button" onClick={() => setHistory(user)} className="btn border border-line">
+                Tarix
+              </button>
+              <button type="button" disabled={busy} onClick={() => setPending({ user, kind: "block" })} className="btn border border-line text-accent">
+                {user.blocked ? "Blokdan chiqarish" : "Bloklash"}
+              </button>
+            </div>
+          </li>
+        )}
+      </List>
+      <Pager page={users.page} more={users.data?.more ?? false} setPage={users.setPage} />
+
+      <ReasonModal
+        title={pending && `${pending.user.name}: ${pending.kind === "balance" ? "balans" : pending.user.blocked ? "blokdan chiqarish" : "bloklash"}`}
+        onClose={() => setPending(null)}
+        onSubmit={(reason) => (pending?.kind === "balance" && !Number.isInteger(Number(delta || "x")) ? setPending(null) : submit(reason))}
+      >
+        {pending?.kind === "balance" && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-sm font-medium">
+              Qaysi balans
+              <select className="field mt-1" value={balance} onChange={(e) => setBalance(e.target.value as "real" | "bonus")}>
+                <option value="real">Asosiy</option>
+                <option value="bonus">Bonus</option>
+              </select>
+            </label>
+            <label className="text-sm font-medium">
+              Oʻzgarish (±soʻm)
+              <input type="number" className="field mt-1" value={delta} onChange={(e) => setDelta(e.target.value)} />
+            </label>
+          </div>
+        )}
+      </ReasonModal>
+      <Modal open={history !== null} title={history?.name ?? ""} onClose={() => setHistory(null)}>
+        {history && <History id={history.id} />}
+      </Modal>
+    </>
+  );
+}

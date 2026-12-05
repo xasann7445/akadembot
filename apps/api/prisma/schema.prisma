@@ -82,6 +82,7 @@ model User {
   /// Bonus pul, butun soʻmda
   bonusBalance Int      @default(0)
   referrerId   String?
+  blockedAt    DateTime?
   referrer     User?    @relation("Referrals", fields: [referrerId], references: [id], onDelete: SetNull)
   invitees     User[]   @relation("Referrals")
   createdAt    DateTime @default(now())
@@ -100,6 +101,7 @@ model User {
   usage         ApiUsage[]
   chats         ChatThread[]
   uploads       Upload[]
+  audits        AuditLog[]
 
   @@index([referrerId])
 }
@@ -321,6 +323,18 @@ model BotUser {
   telegramId String   @id
   referrerId String?
   createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  admin     User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  action    String
+  target    String?
+  details   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model SupportMessage {

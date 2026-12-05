@@ -44,6 +44,12 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    account_blocked: "Hisobingiz bloklangan. Yordam xizmatiga murojaat qiling.",
+    balance_negative: "Balans manfiy boʻlib qoladi.",
+    cannot_block_admin: "Administratorni bloklab boʻlmaydi.",
+    job_not_retryable: "Bu ishni qayta ishga tushirib boʻlmaydi.",
+    already_refunded: "Pul allaqachon qaytarilgan.",
+    promo_exists: "Bunday kod allaqachon bor.",
     telegram_not_linked: "Avval Telegram hisobingizni bogʻlang.",
     telegram_not_started: "Avval botga /start bosing.",
     telegram_failed: "Telegramga yuborib boʻlmadi.",
