@@ -1,7 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 
-export const shot = (page: Page, name: string, fullPage = false) =>
-  page.screenshot({ path: `docs/screenshots/${name}.png`, fullPage, animations: "disabled" });
+export async function shot(page: Page, name: string, fullPage = false) {
+  // Toʻliq sahifa rasmida yopishqoq panellar oʻrtada qolmasligi uchun tepaga qaytamiz.
+  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `docs/screenshots/${name}.png`, fullPage, animations: "disabled" });
+}
 
 /** Test kirish. "as" berilsa alohida (admin boʻlmagan) foydalanuvchi. */
 export async function login(page: Page, as?: string) {

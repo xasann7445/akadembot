@@ -71,6 +71,18 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {t.assistant.samples.map((sample) => (
+            <li key={sample}>
+              <Link
+                href={`/assistant?q=${encodeURIComponent(sample)}`}
+                className="inline-flex min-h-9 items-center rounded-full border border-dashed border-line px-3.5 text-sm text-muted hover:border-brand hover:text-brand"
+              >
+                {sample}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {me.isNew && me.bonusBalance > 0 && (

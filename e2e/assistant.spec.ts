@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+import { done, login, shot } from "./helpers";
+
+test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await login(page, "chat");
+  await page.getByRole("link", { name: "Fizikadan 10 sahifalik taqdimot" }).click();
+  await page.waitForURL(/\/assistant\?t=/);
+  const chat = page.getByTestId("chat");
+  await expect(chat).toContainText("Qaysi tilda yozilsin?");
+
+  const step = (id: string) => page.locator(`[data-step="${id}"]`);
+  await step("language").getByRole("radio", { name: "Oʻzbekcha (lotin)" }).click();
+  await expect(chat).toContainText("Mavzu nima?");
+  await page.getByRole("textbox", { name: "Xabar yozing…" }).fill("Nyuton qonunlari");
+  await page.keyboard.press("Enter");
+  await step("teacher").getByRole("button", { name: "Oʻtkazib yuborish" }).click();
+  for (const id of ["planMode", "tier"]) await step(id).getByRole("button", { name: /Standartini qoldirish/ }).click();
+  await step("chapters").getByRole("button", { name: "Tanlash" }).click();
+  await step("density").getByRole("button", { name: /Standartini qoldirish/ }).click();
+  await step("template").getByRole("button", { name: "Tanlash" }).click();
+
+  const confirm = page.getByTestId("chat-confirm");
+  await expect(confirm).toContainText("Nyuton qonunlari");
+  await expect(confirm.getByTestId("price")).toHaveText("3 000 soʻm");
+  await shot(page, "12-ai-yordamchi", true);
+
+  // Sahifa yangilansa suhbat saqlanib qoladi
+  await page.reload();
+  await expect(page.getByTestId("chat-confirm")).toBeVisible();
+  await page.getByRole("button", { name: "Tasdiqlash" }).click();
+  await page.getByRole("link", { name: "Ishni ochish" }).click();
+  await done(page);
+  await expect(page.getByTestId("slide")).toHaveCount(10);
+  expect(errors).toEqual([]);
+});

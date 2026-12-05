@@ -53,6 +53,14 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **Foizli promokod qachon ishlaydi?** → keyingi tasdiqlangan toʻlovga, bir marta, bonus balansga → toʻlovsiz foiz hisoblab boʻlmaydi.
 - **Bir chekni qayta yuborish** → faylning SHA-256 izi saqlanadi, admin panelda ogohlantirish chiqadi; avtomatik rad etilmaydi (qarorni admin beradi).
 
+## 7-bosqich
+
+- **Chat qanday boshqariladi?** → niyatni AI aniqlaydi, savollar esa wizard config dan qatʼiy tartibda beriladi → narx va tekshiruv wizard bilan bir xil, AI buyurtmani oʻzgartira olmaydi.
+- **Xabardan olinadigan maʼlumot** → xizmat, mavzu, fan, til, hajm; chegaradan tashqari qiymat tashlab yuboriladi va savol sifatida soʻraladi.
+- **Taqdimotdagi "AI aniqlashtirsinmi?"** → chatda soʻralmaydi → suhbat qisqa boʻlsin.
+- **Takroriy tasdiqlash** → `chat:<suhbat>:<buyurtma>` kaliti → ikki marta bosilsa ham bitta ish.
+- **Boʻsh suhbatlar** → sahifaga kirishda yozuv yaratilmaydi, faqat birinchi xabar yoki tanlovda.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

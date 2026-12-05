@@ -109,3 +109,27 @@ export interface LedgerDto {
   title: string | null;
   createdAt: string;
 }
+
+export interface ChatState {
+  service: ServiceId | null;
+  phase: "idle" | "asking" | "confirm" | "created";
+  stepId: string | null;
+  answers: Answers;
+  /** Javob berilgan yoki oʻtkazilgan qadamlar */
+  answered: string[];
+  jobId: string | null;
+  /** Suhbatdagi buyurtma tartib raqami */
+  round: number;
+}
+
+export interface ChatThreadDto {
+  id: string;
+  state: ChatState;
+  messages: { id: string; role: "user" | "assistant"; content: string }[];
+}
+
+export interface ChatSummaryDto {
+  id: string;
+  title: string;
+  updatedAt: string;
+}

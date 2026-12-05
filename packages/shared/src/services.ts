@@ -2,6 +2,8 @@
  * Xizmatlar katalogi. Yangi xizmat shu yerga qoʻshiladi, keyin unga
  * wizard config, narx qoidasi va generator yoziladi.
  */
+import { l } from "./locale.js";
+
 export const SERVICE_IDS = [
   "presentation",
   "essay",
@@ -46,6 +48,14 @@ export const PRESENTATION_TIERS = [
   { id: "premium", available: false },
   { id: "pro", available: false },
 ] as const;
+
+/** Serverda yoziladigan matnlar (chat) uchun nomlar. */
+export const SERVICE_NAMES = {
+  presentation: l("Taqdimot", "Презентация", "Presentation"),
+  essay: l("Insho", "Эссе", "Essay"),
+  referat: l("Referat", "Реферат", "Report"),
+  independent: l("Mustaqil ish", "Самостоятельная работа", "Independent study"),
+} as const;
 
 export function findService(id: string): ServiceInfo | undefined {
   return SERVICES.find((s) => s.id === id);

@@ -2,11 +2,13 @@ import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
 import { topup } from "./topup";
+import { assistant } from "./assistant";
 
 export const en: Dictionary = {
   wizard: wizard.en,
   tasks: tasks.en,
   topup: topup.en,
+  assistant: assistant.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
@@ -41,6 +43,7 @@ export const en: Dictionary = {
     notConfigured: "No sign-in method is configured yet.",
   },
   errors: {
+    stale_step: "The chat changed, please answer again.",
     topup_unavailable: "Card top-up is not available yet.",
     too_many_pending: "You already have several requests under review.",
     promo_invalid: "No such promo code.",

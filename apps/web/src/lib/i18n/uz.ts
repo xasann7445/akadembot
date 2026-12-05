@@ -1,11 +1,13 @@
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
 import { topup } from "./topup";
+import { assistant } from "./assistant";
 
 export const uz = {
   wizard: wizard.uz,
   tasks: tasks.uz,
   topup: topup.uz,
+  assistant: assistant.uz,
   nav: {
     home: "Asosiy",
     assistant: "AI yordamchi",
@@ -40,6 +42,7 @@ export const uz = {
     notConfigured: "Kirish usullari hali sozlanmagan.",
   },
   errors: {
+    stale_step: "Suhbat yangilandi, qaytadan javob bering.",
     topup_unavailable: "Karta orqali toʻldirish hozircha yopiq.",
     too_many_pending: "Tekshirilayotgan soʻrovlaringiz koʻp. Javobni kuting.",
     promo_invalid: "Bunday promokod yoʻq.",

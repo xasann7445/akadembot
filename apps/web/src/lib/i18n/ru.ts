@@ -2,11 +2,13 @@ import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
 import { tasks } from "./tasks";
 import { topup } from "./topup";
+import { assistant } from "./assistant";
 
 export const ru: Dictionary = {
   wizard: wizard.ru,
   tasks: tasks.ru,
   topup: topup.ru,
+  assistant: assistant.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
@@ -41,6 +43,7 @@ export const ru: Dictionary = {
     notConfigured: "Способы входа ещё не настроены.",
   },
   errors: {
+    stale_step: "Чат обновился, ответьте ещё раз.",
     topup_unavailable: "Пополнение картой пока недоступно.",
     too_many_pending: "У вас уже несколько заявок на проверке.",
     promo_invalid: "Такого промокода нет.",

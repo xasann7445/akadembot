@@ -7,7 +7,7 @@ import { createApp, type AppOptions } from "../src/app.js";
 import { loadEnv, type Env } from "../src/env.js";
 import { TEST_URL } from "./db-url.js";
 
-export const db = new PrismaClient({ datasourceUrl: TEST_URL });
+export const db = new PrismaClient({ datasourceUrl: TEST_URL, transactionOptions: { maxWait: 10_000, timeout: 15_000 } });
 
 export const WEB = "http://localhost:3000";
 
