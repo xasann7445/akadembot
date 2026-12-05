@@ -1,0 +1,32 @@
+{
+  "name": "akadembot",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run build -w @akadembot/shared && concurrently -k -n shared,api,web -c gray,green,cyan \"npm run dev -w @akadembot/shared\" \"npm run dev -w @akadembot/api\" \"npm run dev -w @akadembot/web\"",
+    "build": "npm run build -w @akadembot/shared && npm run build -w @akadembot/api && npm run build -w @akadembot/web",
+    "typecheck": "npm run build -w @akadembot/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @akadembot/shared && npm run test --workspaces --if-present",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "npm run db:migrate -w @akadembot/api",
+    "db:seed": "npm run db:seed -w @akadembot/api",
+    "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@next/eslint-plugin-next": "~15.5.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

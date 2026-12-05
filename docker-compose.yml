@@ -1,0 +1,19 @@
+name: akadembot
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: akadem
+      POSTGRES_PASSWORD: akadem_local
+      POSTGRES_DB: akadembot
+    ports:
+      - "127.0.0.1:5439:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U akadem -d akadembot"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:

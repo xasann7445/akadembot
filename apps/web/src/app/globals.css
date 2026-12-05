@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7f4;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --line: #e0e5dd;
+  --text: #14201c;
+  --muted: #5a6a63;
+  --brand: #0e6e5c;
+  --brand-strong: #0a5446;
+  --brand-soft: #dcefe8;
+  --on-brand: #ffffff;
+  --accent: #a34a07;
+  --accent-soft: #fdf0d5;
+}
+.dark {
+  color-scheme: dark;
+  --bg: #0d1311;
+  --surface: #141c19;
+  --surface-2: #1c2723;
+  --line: #28352f;
+  --text: #e8eeeb;
+  --muted: #93a49c;
+  --brand: #3cc3a3;
+  --brand-strong: #65d4b8;
+  --brand-soft: #163a31;
+  --on-brand: #04211a;
+  --accent: #f5b454;
+  --accent-soft: #3a2c12;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: var(--font-app), system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+@utility card {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}

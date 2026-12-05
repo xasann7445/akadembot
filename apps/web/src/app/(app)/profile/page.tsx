@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { LOCALES, THEMES, type Locale, type PublicConfigDto } from "@akadembot/shared";
+import { useAuth } from "@/components/auth";
+import { usePreferences } from "@/components/preferences";
+import { Avatar } from "@/components/shell/avatar";
+import { TelegramButton } from "@/components/telegram-button";
+import { PageTitle } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+
+const LANGUAGE_NAMES: Record<Locale, string> = { uz: "Oʻzbekcha", ru: "Русский", en: "English" };
+
+export default function ProfilePage() {
+  const { me, logout, saveLocale, saveTheme } = useAuth();
+  const { t, locale, theme } = usePreferences();
+  const [config, setConfig] = useState<PublicConfigDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<PublicConfigDto>("/auth/config").then(setConfig, () => {});
+    setError(new URLSearchParams(window.location.search).get("error"));
+  }, []);
+
+  const linkTelegram = async (user: Record<string, unknown>) => {
+    try {
+      await api("/auth/telegram", { method: "POST", body: user });
+      window.location.assign("/profile");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.code : "server_error");
+    }
+  };
+
+  const choice = (active: boolean) =>
+    `btn border ${active ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`;
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <PageTitle>{t.nav.profile}</PageTitle>
+
+      <div className="card flex items-center gap-4 p-5">
+        <Avatar name={me.name} url={me.avatarUrl} className="size-14" />
+        <p className="min-w-0 break-words text-lg font-bold">{me.name}</p>
+      </div>
+
+      <section className="card p-5">
+        <h2 className="mb-3 font-semibold">{t.profile.language}</h2>
+        <div className="flex flex-wrap gap-2">
+          {LOCALES.map((l) => (
+            <button key={l} type="button" aria-pressed={l === locale} onClick={() => saveLocale(l)} className={choice(l === locale)}>
+              {LANGUAGE_NAMES[l]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-3 font-semibold">{t.profile.theme}</h2>
+        <div className="flex flex-wrap gap-2">
+          {THEMES.map((value) => (
+            <button key={value} type="button" aria-pressed={value === theme} onClick={() => saveTheme(value)} className={choice(value === theme)}>
+              {t.profile[value]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card space-y-4 p-5">
+        <h2 className="font-semibold">{t.profile.accounts}</h2>
+        {error && (
+          <p role="alert" className="rounded-xl bg-accent-soft p-3 text-sm">
+            {t.errors[error as keyof typeof t.errors] ?? t.errors.server_error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-medium">Telegram</span>
+          {me.linked.telegram ? (
+            <span className="text-sm text-brand">{t.profile.linked}</span>
+          ) : config?.telegramBotUsername ? (
+            <TelegramButton botUsername={config.telegramBotUsername} onAuth={linkTelegram} />
+          ) : (
+            <span className="text-sm text-muted">{t.profile.notConfigured}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-medium">Google</span>
+          {me.linked.google ? (
+            <span className="text-sm text-brand">{t.profile.linked}</span>
+          ) : config?.googleEnabled ? (
+            <a href="/api/auth/google" className="btn border border-line">{t.profile.link}</a>
+          ) : (
+            <span className="text-sm text-muted">{t.profile.notConfigured}</span>
+          )}
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button type="button" onClick={() => void logout()} className="btn border border-line">
+          {t.profile.logout}
+        </button>
+        <button type="button" onClick={() => void logout(true)} className="btn border border-line text-accent">
+          {t.profile.logoutAll}
+        </button>
+      </div>
+    </div>
+  );
+}

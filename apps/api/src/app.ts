@@ -1,0 +1,67 @@
+import express, { type ErrorRequestHandler, type RequestHandler } from "express";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import type { Env } from "./env.js";
+import type { Db } from "./db.js";
+import { loadSession } from "./auth/session.js";
+import { authRoutes } from "./auth/routes.js";
+import { devAuthRoutes } from "./auth/dev.js";
+import { meRoutes } from "./routes/me.js";
+import { HttpError } from "./lib/errors.js";
+
+/** CSRF himoyasi: oʻzgartiruvchi soʻrovlar faqat oʻz saytimizdan qabul qilinadi. */
+function sameOrigin(env: Env): RequestHandler {
+  return (req, _res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD" && req.get("origin") !== env.WEB_URL) {
+      throw new HttpError(403, "bad_origin");
+    }
+    next();
+  };
+}
+
+export function createApp(db: Db, env: Env) {
+  const app = express();
+  app.set("trust proxy", env.TRUST_PROXY);
+  app.use(helmet());
+  app.use(express.json({ limit: "200kb" }));
+  app.use(cookieParser());
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  const limiter = (limit: number) =>
+    rateLimit({
+      windowMs: 60_000,
+      limit,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message: { error: "rate_limited" },
+    });
+
+  app.use("/api", limiter(240), sameOrigin(env), loadSession(db));
+  app.use("/api/auth", limiter(40), authRoutes(db, env));
+  if (env.NODE_ENV === "development") {
+    app.use("/api/auth", devAuthRoutes(db, env));
+  }
+  app.use("/api", meRoutes(db, env));
+
+  app.use("/api", () => {
+    throw new HttpError(404, "not_found");
+  });
+
+  const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+    if (error instanceof HttpError) {
+      res.status(error.status).json({ error: error.code });
+      return;
+    }
+    // express.json() xatolarida status bor
+    const status = typeof error?.status === "number" && error.status < 500 ? error.status : 500;
+    if (status === 500) console.error(error);
+    res.status(status).json({ error: status === 500 ? "server_error" : "invalid_input" });
+  };
+  app.use(onError);
+
+  return app;
+}

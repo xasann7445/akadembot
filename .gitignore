@@ -1,11 +1,23 @@
+# Paketlar va build natijalari
 node_modules/
-.next/
 dist/
+.next/
 *.tsbuildinfo
 next-env.d.ts
+
+# Maxfiy sozlamalar (faqat namuna fayli kiradi)
 .env
 .env.*
 !.env.example
+
+# Yuklangan va yaratilgan fayllar (cheklar, manba fayllar, natijalar)
 /storage/
 /uploads/
+/apps/api/storage/
+/apps/api/uploads/
+
+# Test natijalari
+/test-results/
+/playwright-report/
+
 *.log
