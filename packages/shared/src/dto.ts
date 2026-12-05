@@ -59,3 +59,15 @@ export interface JobDto {
   finishedAt: string | null;
   files: FileDto[];
 }
+
+export interface JobDetailDto extends JobDto {
+  input: Answers;
+  /** Xizmatga qarab: insho matni, slaydlar yoki referat boʻlimlari */
+  result: unknown;
+}
+
+export interface EssayResult {
+  title: string;
+  paragraphs: string[];
+  words: number;
+}

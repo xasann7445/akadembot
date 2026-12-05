@@ -56,3 +56,16 @@ export const essayAnswers = (extra: Record<string, unknown> = {}) => ({
   level: "medium",
   ...extra,
 });
+
+/** Javobni Buffer sifatida oʻqiydi (fayl yuklab olish testlari). */
+export async function download(test: request.Test): Promise<Buffer> {
+  const res = await test
+    .buffer(true)
+    .parse((response, done) => {
+      const chunks: Buffer[] = [];
+      response.on("data", (c: Buffer) => chunks.push(c));
+      response.on("end", () => done(null, Buffer.concat(chunks)));
+    })
+    .expect(200);
+  return res.body as Buffer;
+}

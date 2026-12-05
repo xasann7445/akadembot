@@ -1,0 +1,95 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, FileQuestion } from "lucide-react";
+import { formatSom, type EssayResult, type JobDetailDto } from "@akadembot/shared";
+import { useAuth } from "@/components/auth";
+import { DownloadButtons, StatusBadge } from "@/components/job-bits";
+import { usePreferences } from "@/components/preferences";
+import { EssayView } from "@/components/results/essay-result";
+import { EmptyState, LoadError, SkeletonList } from "@/components/ui";
+import { fill } from "@/lib/i18n";
+import { useJob } from "@/lib/use-job";
+
+function Result({ job }: { job: JobDetailDto }) {
+  if (!job.result) return null;
+  switch (job.service) {
+    case "essay":
+      return <EssayView result={job.result as EssayResult} />;
+    default:
+      return null;
+  }
+}
+
+export default function JobPage() {
+  const { id } = useParams<{ id: string }>();
+  const { t } = usePreferences();
+  const { refresh } = useAuth();
+  const onFinished = useCallback(() => void refresh(), [refresh]);
+  const { job, text, error, reload } = useJob(id, onFinished);
+  const stream = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    stream.current?.scrollTo({ top: stream.current.scrollHeight });
+  }, [text]);
+
+  if (error === "not_found") return <EmptyState icon={FileQuestion} text={t.errors.not_found} />;
+  if (error) return <LoadError onRetry={() => void reload()} />;
+  if (!job) return <SkeletonList rows={2} className="h-32" />;
+
+  const running = job.status === "queued" || job.status === "processing";
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <Link href="/tasks" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {t.tasks.back}
+      </Link>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight">{job.title}</h1>
+          <p className="text-sm text-muted">
+            {t.services[job.service].name} · {formatSom(job.price)} {t.common.som}
+          </p>
+        </div>
+        <StatusBadge status={job.status} />
+      </header>
+
+      {running && (
+        <section className="card p-5" aria-live="polite">
+          <p className="mb-3 text-sm text-muted">{job.status === "queued" ? t.tasks.queuedText : text ? t.tasks.writing : t.tasks.preparing}</p>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={job.progress} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(4, job.progress)}%` }} />
+          </div>
+          {text && (
+            <div ref={stream} data-testid="stream" className="mt-4 max-h-[55vh] overflow-y-auto whitespace-pre-wrap leading-relaxed">
+              {text}
+              <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand align-middle" />
+            </div>
+          )}
+        </section>
+      )}
+
+      {job.status === "failed" && (
+        <section className="card space-y-3 p-5" role="alert">
+          <p className="font-semibold text-accent">{t.tasks.failedText}</p>
+          {job.refunded && <p className="text-muted">{fill(t.tasks.refunded, { amount: formatSom(job.price) })}</p>}
+          <Link href={`/create/${job.service}`} className="btn border border-line">
+            {t.tasks.again}
+          </Link>
+        </section>
+      )}
+
+      {job.status === "done" && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <DownloadButtons files={job.files} />
+          </div>
+          <Result job={job} />
+        </>
+      )}
+    </div>
+  );
+}

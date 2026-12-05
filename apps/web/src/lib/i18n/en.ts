@@ -1,8 +1,10 @@
 import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
+import { tasks } from "./tasks";
 
 export const en: Dictionary = {
   wizard: wizard.en,
+  tasks: tasks.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
@@ -46,6 +48,8 @@ export const en: Dictionary = {
     file_too_large: "The file is too large.",
     file_type: "This file type is not accepted.",
     telegram_not_configured: "Telegram is not configured yet.",
+    job_active: "This work is still being prepared and cannot be deleted.",
+    generation_failed: "Something went wrong while preparing it.",
     account_taken: "That account is linked to another user.",
     provider_already_linked: "Another account of this type is already linked.",
     google_failed: "Google sign-in failed. Please try again.",

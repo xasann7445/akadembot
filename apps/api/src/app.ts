@@ -62,7 +62,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   }
   app.use("/api", meRoutes(db, env));
   app.use("/api", draftRoutes(db));
-  app.use("/api", jobRoutes(db, onJobCreated));
+  app.use("/api", jobRoutes(db, env, onJobCreated));
   app.use("/api", aiRoutes(db, ai));
 
   app.use("/api", () => {

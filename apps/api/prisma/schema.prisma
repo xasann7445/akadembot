@@ -272,6 +272,8 @@ model Notification {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String
   body      String
+  /// Bosilganda ochiladigan ichki sahifa
+  link      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 

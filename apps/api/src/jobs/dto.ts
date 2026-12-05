@@ -1,5 +1,5 @@
 import type { GeneratedFile, Job } from "@prisma/client";
-import type { JobDto, JobStatusDto, ServiceId } from "@akadembot/shared";
+import type { Answers, JobDetailDto, JobDto, JobStatusDto, ServiceId } from "@akadembot/shared";
 
 export function toJobDto(job: Job & { files?: GeneratedFile[] }): JobDto {
   return {
@@ -10,9 +10,16 @@ export function toJobDto(job: Job & { files?: GeneratedFile[] }): JobDto {
     progress: job.progress,
     price: job.price,
     refunded: job.chargeState === "REFUNDED",
-    error: job.error,
+    // Texnik xato matni foydalanuvchiga chiqmaydi (admin panelda koʻrinadi).
+    error: job.status === "FAILED" ? "generation_failed" : null,
     createdAt: job.createdAt.toISOString(),
     finishedAt: job.finishedAt?.toISOString() ?? null,
     files: (job.files ?? []).map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.size })),
   };
 }
+
+export const toJobDetail = (job: Job & { files?: GeneratedFile[] }): JobDetailDto => ({
+  ...toJobDto(job),
+  input: job.input as unknown as Answers,
+  result: job.status === "DONE" ? job.result : null,
+});

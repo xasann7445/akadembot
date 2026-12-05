@@ -1,7 +1,9 @@
 import { wizard } from "./wizard";
+import { tasks } from "./tasks";
 
 export const uz = {
   wizard: wizard.uz,
+  tasks: tasks.uz,
   nav: {
     home: "Asosiy",
     assistant: "AI yordamchi",
@@ -45,6 +47,8 @@ export const uz = {
     file_too_large: "Fayl hajmi juda katta.",
     file_type: "Bu turdagi fayl qabul qilinmaydi.",
     telegram_not_configured: "Telegram hali sozlanmagan.",
+    job_active: "Ish hali tayyorlanmoqda, uni oʻchirib boʻlmaydi.",
+    generation_failed: "Tayyorlashda xato boʻldi.",
     account_taken: "Bu hisob boshqa foydalanuvchiga bogʻlangan.",
     provider_already_linked: "Hisobingizga shu turdagi boshqa akkaunt allaqachon bogʻlangan.",
     google_failed: "Google orqali kirib boʻlmadi. Qayta urinib koʻring.",

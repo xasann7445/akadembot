@@ -1,8 +1,10 @@
 import type { Dictionary } from "./uz";
 import { wizard } from "./wizard";
+import { tasks } from "./tasks";
 
 export const ru: Dictionary = {
   wizard: wizard.ru,
+  tasks: tasks.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
@@ -46,6 +48,8 @@ export const ru: Dictionary = {
     file_too_large: "Файл слишком большой.",
     file_type: "Этот тип файла не принимается.",
     telegram_not_configured: "Telegram ещё не настроен.",
+    job_active: "Работа ещё готовится, удалить нельзя.",
+    generation_failed: "При подготовке произошла ошибка.",
     account_taken: "Этот аккаунт привязан к другому пользователю.",
     provider_already_linked: "К вашему профилю уже привязан другой аккаунт этого типа.",
     google_failed: "Не удалось войти через Google. Попробуйте ещё раз.",
