@@ -10,5 +10,6 @@
 **/*.tsbuildinfo
 **/*.log
 test-results
+samples
 playwright-report
 docs

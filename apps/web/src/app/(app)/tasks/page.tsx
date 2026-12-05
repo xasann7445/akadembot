@@ -9,6 +9,7 @@ import { Modal } from "@/components/modal";
 import { usePreferences } from "@/components/preferences";
 import { SERVICE_ICONS } from "@/components/services";
 import { EmptyState, ErrorNote, LoadError, PageTitle, SkeletonList } from "@/components/ui";
+import { fill } from "@/lib/i18n";
 import { api, errorCode } from "@/lib/api";
 
 interface Page {
@@ -100,6 +101,7 @@ export default function TasksPage() {
                   <p className="text-sm text-muted">
                     {t.services[job.service].name} · {formatSom(job.price)} {t.common.som} ·{" "}
                     {new Date(job.createdAt).toLocaleDateString(locale === "en" ? "en-GB" : "ru-RU")}
+                    {job.words !== null && ` · ${fill(t.tasks.words, { n: String(job.words) })}`}
                   </p>
                 </div>
                 <StatusBadge status={job.status} />

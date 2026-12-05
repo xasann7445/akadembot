@@ -73,7 +73,7 @@ async function completeJob(db: Db, storage: Storage, job: Job, folder: string, o
   return db.$transaction(async (tx) => {
     const { count } = await tx.job.updateMany({
       where: owned(job),
-      data: { status: "DONE", progress: 100, result: output.result, finishedAt: new Date(), lockedAt: null, error: null },
+      data: { status: "DONE", progress: 100, result: output.result, words: output.words ?? null, finishedAt: new Date(), lockedAt: null, error: null },
     });
     if (count !== 1) return false;
     await tx.generatedFile.deleteMany({ where: { jobId: job.id } });

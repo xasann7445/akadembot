@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type { FileRef, ReferatResult } from "@akadembot/shared";
+import { cleanItem, cleanItems } from "../../ai/clean.js";
 import { toScript } from "../../ai/script.js";
-import { countWords, paragraphs, shortTopic } from "../../ai/mock-content/text.js";
+import { paragraphs, shortTopic } from "../../ai/mock-content/text.js";
 import { systemPrompt } from "../../ai/prompts.js";
 import { toParagraphs } from "../../documents/common.js";
 import { referatDocx, type ReferatLabels } from "../../documents/referat.js";
+import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
 import type { GenerationContext, Generator } from "../types.js";
+import { ensureLength } from "./length.js";
 import { FIXED_LABELS } from "./referat-labels.js";
 
 const WORDS_PER_PAGE = 270;
@@ -66,7 +69,7 @@ export const referatGenerator: Generator = async (context) => {
   const workName = job.service === "independent" ? "independent study paper" : "referat (academic report)";
   const plan = String(answers.planText ?? "")
     .split("\n")
-    .map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim())
+    .map(cleanItem)
     .filter(Boolean)
     .slice(0, 10);
 
@@ -138,11 +141,13 @@ export const referatGenerator: Generator = async (context) => {
       }
     : outline.labels;
 
-  const chosen = plan.length ? plan.map((title) => ({ title, points: [] as string[] })) : outline.sections.slice(0, sectionCount);
+  const chosen = plan.length
+    ? plan.map((title) => ({ title, points: [] as string[] }))
+    : outline.sections.slice(0, sectionCount).map((s) => ({ title: cleanItem(s.title), points: cleanItems(s.points) }));
   const parts = [
     { title: labels.introduction, words: introWords, brief: "Write the introduction: relevance of the topic, goal and tasks of the work." },
     ...chosen.map((s, i) => ({
-      title: `${i + 1}. ${s.title.replace(/^\s*\d+[.)]\s*/, "")}`,
+      title: `${i + 1}. ${s.title}`,
       words: sectionWords,
       brief: `Write the section "${s.title}".${s.points.length ? ` Cover: ${s.points.join("; ")}.` : ""}`,
     })),
@@ -158,18 +163,19 @@ export const referatGenerator: Generator = async (context) => {
     const base = 12 + (index / parts.length) * 80;
     let written = 0;
     let reported = base;
-    const text = await ai.text("referat.section", {
-      system,
-      prompt: [
+    const prompt = [
         `This is one part of a ${workName} on "${topic}" (subject: ${subject}).`,
         `All parts: ${overview}.`,
         part.brief,
         `Length: about ${part.words} words.`,
         source.text ? `Use this material where relevant:\n${source.text}` : "",
         "Output only the paragraphs of this part, separated by blank lines. No title, no headings, no lists.",
-      ]
-        .filter(Boolean)
-        .join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const draft = await ai.text("referat.section", {
+      system,
+      prompt,
       maxTokens: Math.round(part.words * 3.5) + 500,
       mock: () => toScript(paragraphs(topic, part.words, undefined, `${topic}:${index}`).join("\n\n"), language),
       onDelta(delta) {
@@ -182,14 +188,30 @@ export const referatGenerator: Generator = async (context) => {
         }
       },
     });
-    const lines = toParagraphs(text);
     // Model sarlavhani takrorlab yuborsa, olib tashlaymiz.
-    if (lines.length > 1 && lines[0]!.length < 120 && part.title.toLowerCase().includes(lines[0]!.toLowerCase())) lines.shift();
+    const body = (value: string) => {
+      const lines = toParagraphs(value);
+      if (lines.length > 1 && lines[0]!.length < 120 && part.title.toLowerCase().includes(lines[0]!.toLowerCase())) lines.shift();
+      return lines;
+    };
+    const size = (value: string) => countWords(body(value).join(" "), language);
+    const text = await ensureLength({
+      ai,
+      purpose: "referat.expand",
+      system,
+      prompt,
+      draft,
+      words: part.words,
+      count: size,
+      mock: (current) => `${current}\n\n${toScript(paragraphs(topic, part.words - size(current)).join("\n\n"), language)}`,
+    });
+    const lines = body(text);
     sections.push({ title: part.title, paragraphs: lines });
     await progress(12 + ((index + 1) / parts.length) * 80);
   }
 
-  const references = [...source.names, ...outline.references];
+  const references = [...source.names, ...cleanItems(outline.references)];
+  const total = countWords(sections.flatMap((s) => s.paragraphs).join(" "), language);
   const data = await referatDocx({
     theme: String(answers.template),
     labels,
@@ -211,11 +233,12 @@ export const referatGenerator: Generator = async (context) => {
     referencesLabel: labels.references,
     sections,
     references,
-    words: sections.reduce((sum, s) => sum + countWords(s.paragraphs.join(" ")), 0),
+    words: total,
   };
 
   return {
     result: result as unknown as Record<string, never>,
+    words: total,
     files: [{ kind: "DOCX", name: safeName(job.title, "docx"), data }],
   };
 };

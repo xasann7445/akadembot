@@ -1,8 +1,10 @@
 import path from "node:path";
 import { z } from "zod";
 import { findDeckTheme, type DeckData, type SlideData } from "@akadembot/shared";
+import { cleanItem, cleanItems, normalizeText } from "../../ai/clean.js";
 import { mockDeck } from "../../ai/mock-content/deck.js";
 import { systemPrompt } from "../../ai/prompts.js";
+import { DECK_LABELS } from "../../documents/labels.js";
 import { buildPptx, type SlideImage } from "../../documents/pptx.js";
 import { safeName } from "../../files/storage.js";
 import { pexelsImage } from "../../images/pexels.js";
@@ -38,19 +40,20 @@ const DENSITY: Record<string, string> = {
   veryDetailed: "5 bullets per slide, up to 28 words each",
 };
 
-const LABELS: Record<string, [by: string, teacher: string]> = {
-  uz: ["Tayyorladi", "Qabul qildi"],
-  "uz-new": ["Tayyorladi", "Qabul qildi"],
-  "uz-cyrl": ["Тайёрлади", "Қабул қилди"],
-  ru: ["Подготовил(а)", "Принял(а)"],
-  en: ["Prepared by", "Reviewed by"],
-};
-
-/** Statistikasi yoʻq "stats" slaydi oddiy roʻyxatga aylanadi. */
-const normalize = (slide: ContentSlide): SlideData => ({
-  ...slide,
-  layout: slide.layout === "stats" && slide.stats.length === 0 ? "bullets" : slide.layout,
-});
+/** Matnlarni tozalaydi; statistikasi yoʻq "stats" slaydi oddiy roʻyxatga aylanadi. */
+function normalize(slide: ContentSlide): SlideData {
+  const stats = slide.stats
+    .map((s) => ({ value: normalizeText(s.value), label: cleanItem(s.label) }))
+    .filter((s) => s.value && s.label);
+  return {
+    ...slide,
+    layout: slide.layout === "stats" && stats.length === 0 ? "bullets" : slide.layout,
+    title: cleanItem(slide.title),
+    bullets: cleanItems(slide.bullets),
+    stats,
+    notes: normalizeText(slide.notes),
+  };
+}
 
 export const presentationGenerator: Generator = async ({ ai, answers, env, storage, folder, userName, job, progress }) => {
   const topic = String(answers.topic);
@@ -61,7 +64,7 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   const theme = findDeckTheme(String(answers.template));
   const plan = String(answers.planText ?? "")
     .split("\n")
-    .map((s) => s.replace(/^\s*\d+[.)]\s*/, "").trim())
+    .map(cleanItem)
     .filter(Boolean)
     .slice(0, 8);
   // Titul, reja va rahmat slaydlari alohida.
@@ -77,7 +80,8 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
         `Return exactly ${need} items in "slides". The last one has layout "conclusion".`,
         covered.length ? `These slides already exist, do not repeat them: ${covered.join("; ")}.` : "",
         "Vary the layouts: use imageText often, twoColumns for comparisons, bullets for lists.",
-        'Use layout "stats" only for figures you are sure about, with 2-4 items in "stats"; otherwise leave "stats" empty.',
+        'Use layout "stats" only for widely known, reliable figures, with 2-4 items in "stats"; if in doubt, do not use it and leave "stats" empty.',
+        "Bullets are plain phrases: no numbering, dashes or bullet characters at the start.",
         `Text amount: ${DENSITY[density] ?? DENSITY.short}.`,
         'For every slide give "imageQuery": 2-4 English words for a photo search, and "notes": 1-3 sentences for the speaker.',
         '"agendaTitle" is the word for "Outline" and "thanks" is a short thank-you phrase, both in the presentation language.',
@@ -101,13 +105,20 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   if (slides.length > count) slides = [...slides.slice(0, count - 1), slides.at(-1)!];
   await progress(55);
 
-  const [byLabel, teacherLabel] = LABELS[language] ?? LABELS.en!;
-  const meta = [`${byLabel}: ${userName}`, answers.teacher ? `${teacherLabel}: ${String(answers.teacher)}` : ""].filter(Boolean);
+  // Doimiy sarlavhalar koddagi lugʻatdan olinadi, AI javobiga bogʻliq emas.
+  const labels = DECK_LABELS[language];
+  const named = (label: string | undefined, name: string) => (label ? `${label}: ${name}` : name);
+  const meta = [named(labels?.preparedBy, userName), answers.teacher ? named(labels?.acceptedBy, String(answers.teacher)) : ""].filter(Boolean);
+  const title = cleanItem(deck.title);
+  const content = slides.map(normalize).map((slide, i, list): SlideData => {
+    if (i !== list.length - 1) return slide;
+    return { ...slide, layout: "conclusion", title: labels?.conclusion ?? slide.title };
+  });
   const all: SlideData[] = [
-    { layout: "title", title: deck.title, subtitle: answers.subject ? String(answers.subject) : deck.subtitle, bullets: meta },
-    { layout: "agenda", title: deck.agendaTitle, bullets: (plan.length ? plan : deck.agenda).slice(0, 8) },
-    ...slides.map(normalize),
-    { layout: "thanks", title: deck.thanks, subtitle: deck.title, bullets: [] },
+    { layout: "title", title, subtitle: answers.subject ? String(answers.subject) : normalizeText(deck.subtitle), bullets: meta },
+    { layout: "agenda", title: labels?.agenda ?? cleanItem(deck.agendaTitle), bullets: (plan.length ? plan : cleanItems(deck.agenda)).slice(0, 8) },
+    ...content,
+    { layout: "thanks", title: labels?.thanks ?? cleanItem(deck.thanks), subtitle: title, bullets: [] },
   ];
 
   const images = new Map<number, SlideImage>();
@@ -121,7 +132,7 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
     await progress(55 + ((n + 1) / withImages.length) * 30);
   }
 
-  const data: DeckData = { title: deck.title, theme: theme.id, slides: all };
+  const data: DeckData = { title, theme: theme.id, slides: all };
   const pptx = await buildPptx(data, images);
 
   return {

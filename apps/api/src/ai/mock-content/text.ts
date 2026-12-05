@@ -1,3 +1,5 @@
+import { countWords } from "../../documents/words.js";
+
 /**
  * Mock mazmun uchun gap qoliplari. {t} — mavzu. Haqiqiy raqam yoki manba
  * keltirilmaydi, shunchaki koʻrinishi va hajmi real matnga oʻxshaydi.
@@ -56,7 +58,8 @@ export const shortTopic = (topic: string) => topic.split(/[:—–(]/)[0]!.trim(
 
 export const fillTopic = (sentence: string, topic: string) => sentence.replaceAll("{t}", shortTopic(topic));
 
-export const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+export { countWords };
 
 /** Taxminan `words` soʻzli abzaslar. */
 export function paragraphs(topic: string, words: number, pool: string[] = BODY, seed = topic): string[] {

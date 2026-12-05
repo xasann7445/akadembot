@@ -1,4 +1,5 @@
 import { AlignmentType, LineRuleType, Paragraph, TextRun } from "docx";
+import { cleanItem } from "../ai/clean.js";
 
 export const FONT = "Times New Roman";
 export const BODY_SIZE = 28; // yarim punktda: 14 pt
@@ -26,9 +27,5 @@ export const bodyParagraph = (text: string) =>
     children: [new TextRun(text)],
   });
 
-/** Matnni abzaslarga boʻladi, Markdown qoldiqlarini tozalaydi. */
-export const toParagraphs = (text: string): string[] =>
-  text
-    .split(/\n+/)
-    .map((line) => line.replace(/^\s*#{1,6}\s*/, "").replace(/\*\*(.+?)\*\*/g, "$1").trim())
-    .filter(Boolean);
+/** Matnni abzaslarga boʻladi va har birini tozalaydi. */
+export const toParagraphs = (text: string): string[] => text.split(/\n+/).map(cleanItem).filter(Boolean);

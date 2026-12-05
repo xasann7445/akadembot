@@ -180,6 +180,8 @@ model Job {
   progress    Int         @default(0)
   input       Json
   result      Json?
+  /// Yakuniy soʻz soni (insho va referat)
+  words       Int?
   price       Int
   paidReal    Int         @default(0)
   paidBonus   Int         @default(0)

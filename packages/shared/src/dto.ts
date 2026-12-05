@@ -56,6 +56,8 @@ export interface JobDto {
   title: string;
   status: JobStatusDto;
   progress: number;
+  /** Tayyor matnli hujjatdagi soʻz soni */
+  words: number | null;
   price: number;
   refunded: boolean;
   error: string | null;

@@ -23,6 +23,8 @@ export interface GenerationContext {
 
 export interface GeneratedOutput {
   result: Prisma.InputJsonValue;
+  /** Yakuniy soʻz soni (matnli hujjatlarda) */
+  words?: number;
   files: { kind: FileKind; name: string; data: Buffer }[];
 }
 

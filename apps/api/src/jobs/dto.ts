@@ -8,6 +8,7 @@ export function toJobDto(job: Job & { files?: GeneratedFile[] }): JobDto {
     title: job.title,
     status: job.status.toLowerCase() as JobStatusDto,
     progress: job.progress,
+    words: job.words,
     price: job.price,
     refunded: job.chargeState === "REFUNDED",
     // Texnik xato matni foydalanuvchiga chiqmaydi (admin panelda koʻrinadi).

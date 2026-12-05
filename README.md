@@ -42,6 +42,15 @@ npm run e2e                         # brauzer testlari (3200/4200 portlar, akade
 
 Ikkalasiga ham ishlab turgan Postgres kerak. E2E `docs/screenshots` rasmlarini yangilaydi.
 
+## AI sifatini tekshirish
+
+```bash
+npm run ai:samples    # apps/api/.env dagi AI_PROVIDER bilan 4 ta namunaviy ish
+```
+
+Fayllar va `summary.md` (vaqt, token, xarajat, soʻz soni) `samples/<provider>-<sana>/` ga yoziladi.
+Papka git ga kirmaydi. Baza va balansga tegilmaydi; haqiqiy provayderda soʻrovlar hisobingizdan ketadi.
+
 ## Tuzilma
 
 | Papka | Vazifasi |

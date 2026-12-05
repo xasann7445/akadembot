@@ -16,6 +16,9 @@ next-env.d.ts
 /apps/api/storage/
 /apps/api/uploads/
 
+# npm run ai:samples natijalari
+/samples/
+
 # Test natijalari
 /test-results/
 /playwright-report/
