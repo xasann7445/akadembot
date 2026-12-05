@@ -10,7 +10,7 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [x] 2 Wizard va balans yadrosi (AI qatlami ham shu yerda)
 - [x] 3 Insho + navbat
 - [x] 4 Taqdimot
-- [ ] 5 Referat / Mustaqil ish
+- [x] 5 Referat / Mustaqil ish
 - [ ] 6 To'ldirish
 - [ ] 7 AI yordamchi
 - [ ] 8 Referal, bildirishnomalar, yordam, Telegram bot
@@ -18,7 +18,7 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [ ] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
 
 ## Hozirgi ish
-5-bosqich.
+6-bosqich.
 
 ## Eslatmalar
 - Tekshiruv: `npm run check` (typecheck, lint, test, build). Baza: `docker compose up -d --wait`.

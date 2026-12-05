@@ -37,6 +37,15 @@ Format: **savol** → tanlov → sabab. Oxirida ochiq muammolar.
 - **PDF qachon yasaladi?** → tugma bosilganda (`POST /api/jobs/:id/pdf`), natija saqlanadi → har ishda LibreOffice ni ishga tushirish shart emas. LibreOffice topilmasa (SOFFICE_PATH yoki PATH) tugma koʻrinmaydi.
 - **Railway da LibreOffice** → API servisi Dockerfile orqali yigʻiladi va unga `libreoffice-impress` hamda shriftlar (`fonts-dejavu`, `fonts-liberation`, `fonts-crosextra-carlito`, `fonts-crosextra-caladea`) oʻrnatiladi.
 
+## 5-bosqich
+
+- **Bet soni qanday ushlanadi?** → 1 bet ≈ 270 soʻz (TNR 14, 1.5 interval); titul, mundarija va adabiyotlar alohida hisoblanadi → haqiqiy bet soni ±1–2 farq qilishi mumkin.
+- **Mundarija sahifa raqamlari** → taxminiy yoziladi, Word da "Maydonni yangilash" (F9) aniqlaydi → serverda sahifalash dvigateli yoʻq.
+- **Adabiyotlar roʻyxati** → AI ga faqat ishonchli manbalar buyuriladi, mockda umumiy yozuvlar; foydalanuvchi fayllari roʻyxat boshiga qoʻshiladi → uydirma kitob chiqmasin. Haqiqiy AI javobini baribir tekshirish kerak.
+- **Manba matni chegarasi** → anthropic/mock 40 000, groq 8 000 belgi, fayllar orasida teng boʻlinadi → bepul tarif cheklovi.
+- **Skanerlangan PDF** → sahifasiga oʻrtacha 50 belgidan kam matn boʻlsa ogohlantiriladi (OCR yoʻq).
+- **Boshqa tillardagi hujjat yozuvlari** → uz, kirill, ru, en uchun qatʼiy; qolganlari uchun AI mundarija bilan birga qaytaradi.
+
 ## Ochiq muammolar
 
 (hozircha yo'q)

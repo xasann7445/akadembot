@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-import { formatSom, type DeckData, type EssayResult, type JobDetailDto } from "@akadembot/shared";
+import { formatSom, type DeckData, type EssayResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { usePreferences } from "@/components/preferences";
 import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
+import { ReferatView } from "@/components/results/referat-result";
 import { EmptyState, LoadError, SkeletonList } from "@/components/ui";
 import { fill } from "@/lib/i18n";
 import { useJob } from "@/lib/use-job";
@@ -22,6 +23,9 @@ function Result({ job }: { job: JobDetailDto }) {
       return <DeckView jobId={job.id} deck={job.result as DeckData} />;
     case "essay":
       return <EssayView result={job.result as EssayResult} />;
+    case "referat":
+    case "independent":
+      return <ReferatView result={job.result as ReferatResult} />;
     default:
       return null;
   }

@@ -73,3 +73,13 @@ export interface EssayResult {
   paragraphs: string[];
   words: number;
 }
+
+export interface ReferatResult {
+  title: string;
+  theme: string;
+  contentsLabel: string;
+  referencesLabel: string;
+  sections: { title: string; paragraphs: string[] }[];
+  references: string[];
+  words: number;
+}

@@ -99,6 +99,7 @@ model User {
   support       SupportMessage[]
   usage         ApiUsage[]
   chats         ChatThread[]
+  uploads       Upload[]
 
   @@index([referrerId])
 }
@@ -128,6 +129,28 @@ model Session {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+enum UploadKind {
+  SOURCE
+  RECEIPT
+}
+
+/// Foydalanuvchi yuklagan fayl (manba hujjat yoki toʻlov cheki)
+model Upload {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      UploadKind
+  name      String
+  path      String
+  size      Int
+  /// Hujjatdan ajratilgan matn (faqat SOURCE)
+  text      String     @default("")
+  warning   String?
+  createdAt DateTime   @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model Draft {
