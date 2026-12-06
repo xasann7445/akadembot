@@ -20,6 +20,7 @@ import {
   type SettingKey,
 } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
+import { inputPriceUsd } from "../ai/cost.js";
 import { baseSystemPrompt } from "../ai/prompts.js";
 import { adminStats } from "../admin/stats.js";
 import { adminIds, isAdmin } from "../auth/admin.js";
@@ -30,7 +31,7 @@ import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
 import { HttpError } from "../lib/errors.js";
-import { getSettings } from "../lib/settings.js";
+import { getSetting, getSettings } from "../lib/settings.js";
 import { parse } from "../lib/validate.js";
 import { notify } from "../notify/index.js";
 import type { Bot } from "../telegram/bot.js";
@@ -292,7 +293,14 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
   router.get("/ai-instructions", async (_req, res) => {
     const rows = await db.aiInstruction.findMany();
     const saved = new Map(rows.map((r) => [r.slot, r.text]));
-    res.json({ max: AI_INSTRUCTION_MAX, items: AI_MODEL_SLOTS.map(([slot, label]) => ({ slot, label, text: saved.get(slot) ?? "" })) });
+    const fx = await getSetting(db, "fx.usdUzs");
+    const items = await Promise.all(
+      AI_MODEL_SLOTS.map(async ([slot, label]) => {
+        const model = AI_MODELS[await getSetting(db, `ai.model.${slot}`)] ?? AI_MODELS[0];
+        return { slot, label, text: saved.get(slot) ?? "", model, inputUzsPerMillion: inputPriceUsd(model) * fx };
+      }),
+    );
+    res.json({ max: AI_INSTRUCTION_MAX, items });
   });
 
   router.get("/ai-instructions/:slot/prompt", (req, res) => {

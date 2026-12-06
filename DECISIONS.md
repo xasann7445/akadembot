@@ -146,7 +146,7 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Dashboard: xizmat boshiga oʻrtacha narx, AI xarajati (soʻm) va foyda foizi (oxirgi 30 kun, haqi olingan ishlar; AI xarajati `ApiUsage` ni ishga bogʻlab hisoblanadi).
 
 ## AI koʻrsatmalari (2026-12-12)
-- Yangi jadval `AiInstruction(slot, text)` (migratsiya `20261212100000`): matn xizmat boshiga, 2000 belgigacha. Slotlar model slotlari bilan bir xil (8 ta, konspekt ham).
+- Yangi jadval `AiInstruction(slot, text)` (migratsiya `20261212100000`): matn xizmat boshiga (2026-12-14 dan 50 000 belgigacha). Slotlar model slotlari bilan bir xil (8 ta, konspekt ham).
 - Qoʻshish nuqtasi `trackedAi`: har AI chaqiruvida slot (`aiSlot`) boʻyicha matn oʻqiladi va `system` oxiriga "\n\nQo'shimcha qoidalar:\n<matn>" qoʻshiladi (JSON sxemasi va promptlar tegmaydi; boʻsh boʻlsa hech narsa). Bazadan har safar oʻqiladi, shuning uchun deploy kerak emas.
 - "Asosiy promptni koʻrish": `baseSystemPrompt(slot)` (oʻzbekcha til bilan system prompt; foydalanuvchi prompti ish ma'lumotiga bogʻliq, koʻrsatilmaydi). Rollar `ROLES` ga chiqarildi, generatorlar shuni ishlatadi.
 - Audit: `ai.instructions` (oʻzgargan slotlar, eski/yangi matn 300 belgigacha).
@@ -157,3 +157,8 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Eski ishlar: tayyor .pptx/.pdf fayllari saqlanadi (yuklab olinadi). Veb koʻrinish uchun dizayn topilmasa neytral `FALLBACK_THEME` ishlatiladi (xato yoʻq; ranglar eski dizayndan farq qiladi, chunki eski ranglar kodda saqlanmadi). Bazadagi eski nomlarga havola xato bermaydi.
 - Daraja: `Template.tier` endi `standard | premium | both`. Admin ichki shablonning ham darajasini oʻzgartira oladi (nomi emas). Ichki (git) shablonlar migratsiyada `both` ga oʻtkazildi; eski 8 ta ichki qator migratsiya va `ensureBuiltins` bilan oʻchiriladi.
 - Daraja uchun yoqilgan shablon qolmasa: `GET /api/templates/tiers` → `{standard, premium}`; wizard tier kartasini "Tez orada" qiladi va ochiq darajani avtomatik tanlaydi; server ish yaratishda `service_unavailable` (400) qaytaradi, shuning uchun ish xato bilan tugamaydi. Cheklov: AI yordamchi chat tier qadamida bu holatni hali dinamik hisobga olmaydi (server baribir rad etadi).
+
+## 2026-12-14 — AI ko'rsatmalari: 50 000 belgi, hisoblagich, prompt caching
+- Chegara 2000 → 50 000 belgi (`AI_INSTRUCTION_MAX`); faqat baza/serverni himoya qiladi. Baza maydoni `TEXT` (Postgres) — cheklovsiz, migratsiya kerak emas. `/api/admin/ai-instructions` uchun JSON chegarasi 2 MB (qolgan yoʻllar 200 KB).
+- Maydon ostida hisoblagich: belgi, taxminiy token (3 belgi ≈ 1 token), bitta AI chaqiruviga qoʻshimcha kirish xarajati soʻmda (joriy model narxi × `fx.usdUzs`) va keshdan keyingi (×0,1) narx. Ish boshiga umumiy xarajat chaqiruvlar soniga bogʻliq (taqdimotda bir necha chaqiruv).
+- Anthropic: `system` bitta `cache_control: ephemeral` bloki (asosiy prompt + admin ko'rsatmasi). Tools system'dan oldin keladi, shuning uchun JSON chaqiruvlarida ham kesh ishlaydi. Modelning minimal kesh uzunligidan qisqa promptlar keshlanmaydi (xatosiz). Kesh oʻqish/yozish tokenlari `ApiUsage` da va `costUsd` da (oʻqish 0,1×, yozish 1,25×) hisobga olinadi.

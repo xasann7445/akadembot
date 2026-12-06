@@ -21,3 +21,6 @@ export function costUsd(provider: ProviderId, model: string, u: Usage): number {
   const inputUnits = u.inputTokens + u.cacheReadTokens * 0.1 + u.cacheWriteTokens * 1.25;
   return (inputUnits * input + u.outputTokens * output) / 1_000_000;
 }
+
+/** 1M kirish tokeni narxi (USD): admin hisoblagichi uchun. */
+export const inputPriceUsd = (model: string): number => (ANTHROPIC_PRICES[model] ?? ANTHROPIC_PRICES["claude-opus-5-5"]!).input;

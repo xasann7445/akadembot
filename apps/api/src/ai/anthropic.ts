@@ -5,6 +5,9 @@ import { AiError, addUsage, noUsage, type AiProvider, type Usage } from "./types
 /** Fikrlash oʻchirilgan (arzon va tez); kichik zaxira — oʻzbekcha matn koʻp token oladi. */
 const THINKING_HEADROOM = 500;
 
+/** System prompt (asosiy + admin koʻrsatmasi) keshlanadi: uzun koʻrsatmalar takror chaqiruvlarda 10 baravar arzon. */
+const cachedSystem = (system: string): Anthropic.TextBlockParam[] => [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
+
 const toUsage = (u: Anthropic.Usage): Usage => ({
   inputTokens: u.input_tokens,
   outputTokens: u.output_tokens,
@@ -29,7 +32,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
         max_tokens: maxTokens + THINKING_HEADROOM,
         thinking: { type: "disabled" },
         output_config: { effort: "low" },
-        system,
+        system: cachedSystem(system),
         messages: [{ role: "user", content: prompt }],
       });
       if (onDelta) stream.on("text", (delta) => onDelta(delta));
@@ -51,7 +54,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
             model,
             max_tokens: maxTokens + THINKING_HEADROOM,
             thinking: { type: "disabled" },
-            system,
+            system: cachedSystem(system),
             messages: [{ role: "user", content: problem ? `${prompt}\n\nPrevious attempt was invalid: ${problem}` : prompt }],
             tools: [
               {

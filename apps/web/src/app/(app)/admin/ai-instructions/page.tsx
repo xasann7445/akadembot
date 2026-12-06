@@ -8,7 +8,22 @@ import { ActionError, useAction } from "@/components/admin/common";
 
 interface Data {
   max: number;
-  items: { slot: string; label: string; text: string }[];
+  items: { slot: string; label: string; text: string; model: string; inputUzsPerMillion: number }[];
+}
+
+/** Oʻzbekcha lotin matn: taxminan 3 belgi = 1 token. */
+const tokensOf = (chars: number) => Math.ceil(chars / 3);
+const som = (n: number) => (n < 10 ? n.toFixed(2) : Math.round(n).toLocaleString("ru-RU")).replace(".", ",");
+
+function Counter({ text, model, perMillion }: { text: string; model: string; perMillion: number }) {
+  const chars = text.length;
+  const tokens = tokensOf(chars);
+  const full = (tokens * perMillion) / 1_000_000;
+  return (
+    <div className="mt-1 text-right text-xs text-muted tabular-nums" data-testid="ins-counter">
+      {chars.toLocaleString("ru-RU")} belgi · ≈{tokens.toLocaleString("ru-RU")} token · har AI chaqiruviga ≈{som(full)} soʻm ({model}); keshdan keyin ≈{som(full * 0.1)} soʻm
+    </div>
+  );
 }
 
 function BasePrompt({ slot }: { slot: string }) {
@@ -75,9 +90,7 @@ export default function AiInstructions() {
                 setValues({ ...values, [item.slot]: e.target.value });
               }}
             />
-            <div className="text-right text-xs text-muted tabular-nums">
-              {(values[item.slot] ?? "").length} / {data.max}
-            </div>
+            <Counter text={values[item.slot] ?? ""} model={item.model} perMillion={item.inputUzsPerMillion} />
             <BasePrompt slot={item.slot} />
           </div>
         ))}

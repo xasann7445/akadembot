@@ -49,7 +49,7 @@ export const AI_MODEL_SLOTS = [
 export type AiModelSlot = (typeof AI_MODEL_SLOTS)[number][0];
 
 /** Admin "AI ko'rsatmalari" sahifasidagi xizmatlar (model slotlari bilan bir xil) va matn chegarasi. */
-export const AI_INSTRUCTION_MAX = 2000;
+export const AI_INSTRUCTION_MAX = 50_000;
 
 /** Qaysi AI chaqiruvi qaysi xizmat (slot) ga tegishli. */
 export function aiSlot(service: string | undefined, purpose: string, tier?: unknown): AiModelSlot {
