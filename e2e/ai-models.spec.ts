@@ -32,6 +32,8 @@ test("admin AI koʻrsatmasini yozadi, saqlaydi va asosiy promptni koʻradi", asy
   await login(page);
   await page.goto("/admin/ai-instructions");
   await page.getByTestId("ins-essay").fill("Har bir xatboshi 3 ta gapdan oshmasin.");
+  await expect(page.getByTestId("ins-counter").first()).toContainText("belgi");
+  await expect(page.getByTestId("ins-counter").first()).toContainText("token");
   await page.getByTestId("prompt-toggle-essay").click();
   await expect(page.getByTestId("prompt-essay")).toContainText("experienced writing tutor");
   await page.getByRole("button", { name: "Saqlash" }).click();
