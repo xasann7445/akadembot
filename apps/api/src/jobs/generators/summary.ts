@@ -37,13 +37,22 @@ const LABELS: Record<string, { terms: string; conclusion: string }> = {
   en: { terms: "Key terms and definitions", conclusion: "Conclusion" },
 };
 
+/** Manbaga sodiqlik qoidasi: system promptga va bosqichlarga qoʻshiladi. */
+const GROUNDING = [
+  "STRICT RULES: use ONLY information that is explicitly in the source material. Never add facts, numbers, percentages, dates, names or examples that are not in the source, and never use your own background knowledge.",
+  "Copy every number, percentage, date and name EXACTLY as written in the source (same digits, same unit). Never round, convert, estimate or recalculate them.",
+  "If you are not sure that a statement, number or definition is supported by the source, leave that part out. A shorter, correct result is better than a longer one with a guess.",
+  "Include a term only if the source itself defines or explains it.",
+  "Output a JSON object.",
+].join("\n");
+
 const text = (max: number) => z.string().min(1).max(max);
 const sectionsShape = {
   sections: z.array(z.object({ heading: text(200), points: z.array(text(500)).min(1).max(12) })).min(1).max(24),
   terms: z.array(z.object({ term: text(120), definition: text(500) })).max(40),
 };
 const partialSchema = z.object(sectionsShape);
-const finalSchema = z.object({ title: text(200), ...sectionsShape, conclusion: z.array(text(500)).min(3).max(8) });
+const finalSchema = z.object({ title: text(200), ...sectionsShape, conclusion: z.array(text(500)).min(1).max(8) });
 type Partial = z.infer<typeof partialSchema>;
 type Final = z.infer<typeof finalSchema>;
 
@@ -67,6 +76,15 @@ export function splitText(value: string, limit: number): string[] {
   push();
   return chunks;
 }
+
+/** Matndagi raqamlar: "20 000" birga, "1,5" nuqtali shaklda; foiz belgisi hisobga olinmaydi. */
+export function numbersIn(value: string): string[] {
+  const grouped = value.replace(/\d{1,3}(?:\s\d{3})+(?!\d)/g, (m) => m.replace(/\s/g, ""));
+  return (grouped.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => n.replace(",", "."));
+}
+
+/** Manbada yoʻq raqam bormi (AI oʻylab topgan son yoki foiz). */
+export const hasInventedNumber = (value: string, source: Set<string>) => numbersIn(value).some((n) => !source.has(n));
 
 const sentences = (value: string) => value.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [value.trim()];
 
@@ -119,7 +137,7 @@ export const summaryGenerator: Generator = async (context) => {
   if (source.length < 100) throw new Error("source_unreadable");
 
   await progress(5);
-  const system = `${systemPrompt("You are a careful study assistant who writes clear lecture notes (konspekt) from the material the user gives you.", language)}\nUse only facts from the material. Do not add outside information. Output a JSON object.`;
+  const system = `${systemPrompt("You are a careful study assistant who writes clear lecture notes (konspekt) from the material the user gives you.", language)}\n${GROUNDING}`;
   const chunks = splitText(source, limit);
 
   const partialPrompt = (body: string, index?: number) =>
@@ -209,11 +227,23 @@ export const summaryGenerator: Generator = async (context) => {
     await progress(88);
   }
 
+  // Oxirgi toʻsiq: manbada yoʻq raqam chiqqan band, taʼrif yoki sarlavha tashlab yuboriladi.
+  const known = new Set(numbersIn(source));
+  const ok = (value: string) => !hasInventedNumber(value, known);
+  final = {
+    title: ok(final.title) ? final.title : "",
+    sections: final.sections.filter((s) => ok(s.heading)).map((s) => ({ ...s, points: s.points.filter(ok) })),
+    terms: final.terms.filter((t) => ok(t.term) && ok(t.definition)),
+    conclusion: final.conclusion.filter(ok),
+  };
+  if (final.conclusion.length === 0) final.conclusion = final.sections.flatMap((s) => s.points).slice(0, 3);
+  if (final.sections.every((s) => s.points.length === 0)) throw new Error("source_unreadable");
+
   const spell = orthography(language);
   const clean = (value: string) => spell(toScript(cleanItem(value), language));
   const labels = LABELS[language] ?? LABELS.uz!;
   const result: Omit<SummaryResult, "words"> = {
-    title: clean(userTitle ?? final.title).slice(0, 200),
+    title: clean(userTitle ?? (final.title || "Konspekt")).slice(0, 200),
     sections: final.sections
       .slice(0, rule.maxSections)
       .map((s) => ({ heading: clean(s.heading), points: s.points.map(clean).filter(Boolean) }))

@@ -3,11 +3,11 @@ import mammoth from "mammoth";
 import request from "supertest";
 import { calcPrice, DEFAULT_SETTINGS, findService, SERVICES } from "@akadembot/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createProvider } from "../src/ai/index.js";
+import { createProvider, type AiProvider } from "../src/ai/index.js";
 import { createApp } from "../src/app.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { createStorage } from "../src/files/storage.js";
-import { splitText } from "../src/jobs/generators/summary.js";
+import { hasInventedNumber, numbersIn, splitText } from "../src/jobs/generators/summary.js";
 import { docxFile, pdfFile } from "./fixtures.js";
 import { db, resetDb, testEnv, WEB } from "./helpers.js";
 
@@ -133,5 +133,63 @@ describe("konspekt", () => {
   it("splitText juda uzun bitta abzasni ham kesadi", () => {
     const chunks = splitText("a".repeat(20_000), 6_000);
     expect(chunks.length).toBe(4);
+  });
+
+  it("manbada yoʻq raqam, foiz va sana natijaga chiqmaydi; manbadagilar aynan saqlanadi", async () => {
+    const source = "Koʻl maydoni 68 000 kvadrat kilometr edi. 1960-yildan keyin suv sathi pasaydi. Chuchuk suv 2,5 foizni tashkil qiladi. ".repeat(3);
+    // Yomon model: manbada yoʻq sonlarni oʻylab topadi.
+    const liar: AiProvider = {
+      id: "mock",
+      model: "liar",
+      text: async () => {
+        throw new Error("kerak emas");
+      },
+      json: async () => ({
+        usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        value: <never>{
+          title: "Koʻl haqida 2024",
+          sections: [
+            {
+              heading: "Asosiy maʼlumotlar",
+              points: ["Koʻl maydoni 68 000 kvadrat kilometr edi", "Koʻl hozir 90% qurigan", "1960-yildan keyin suv sathi pasaydi", "Chuchuk suv 2,5 foiz", "Chuchuk suv 3 foiz"],
+            },
+            { heading: "Uydirma 1991", points: ["Mustaqillik yili"] },
+          ],
+          terms: [
+            { term: "Chuchuk suv", definition: "Tarkibida tuz kam suv, 2,5 foiz" },
+            { term: "Shoʻrlanish", definition: "Tuz miqdori 35 gramm" },
+          ],
+          conclusion: ["Koʻl maydoni 68 000 kvadrat kilometr edi", "Taxminan 12 million odam zarar koʻrdi", "Suv sathi pasaydi"],
+        },
+      }),
+    };
+    const me = await session();
+    const created = await me.make({ source: "text", text: source, size: "medium", language: "uz" });
+    expect(created.status).toBe(201);
+    await processNextJob({ db, env, ai: liar });
+    const job = (await me.get(`/api/jobs/${created.body.id}`).expect(200)).body;
+    expect(job.status).toBe("done");
+
+    const out = job.result as { title: string; sections: { heading: string; points: string[] }[]; terms: { term: string; definition: string }[]; conclusion: string[] };
+    const all = [out.title, ...out.sections.flatMap((s) => [s.heading, ...s.points]), ...out.terms.flatMap((t) => [t.term, t.definition]), ...out.conclusion].join(" ");
+    const allowed = new Set(numbersIn(source));
+    for (const n of numbersIn(all)) expect(allowed.has(n), `manbada yoʻq raqam: ${n}`).toBe(true);
+    for (const bad of ["90%", "35 gramm", "12 million", "1991", "2024"]) expect(all).not.toContain(bad);
+    // Manbadagi sonlar oʻzgarishsiz qoladi
+    expect(all).toContain("68 000 kvadrat kilometr");
+    expect(all).toContain("1960-yildan keyin");
+    expect(all).toContain("2,5 foiz");
+    expect(out.sections.map((s) => s.heading)).toEqual(["Asosiy maʼlumotlar"]);
+    expect(out.terms.map((t) => t.term)).toEqual(["Chuchuk suv"]);
+    expect(out.conclusion.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("raqamlarni solishtirish: ming ajratgich va vergul", () => {
+    const source = new Set(numbersIn("20 000 soʻm, 1,5 foiz, 2020-yil"));
+    expect(hasInventedNumber("20 000 soʻm va 1,5 foiz", source)).toBe(false);
+    expect(hasInventedNumber("2020-yil", source)).toBe(false);
+    expect(hasInventedNumber("20 001 soʻm", source)).toBe(true);
+    expect(hasInventedNumber("1.5 foiz", source)).toBe(false);
+    expect(hasInventedNumber("matnda raqam yoʻq", source)).toBe(false);
   });
 });

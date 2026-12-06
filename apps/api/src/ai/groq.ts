@@ -94,13 +94,13 @@ export function groqProvider(apiKey: string, model: string, fetcher: typeof fetc
       let usage = noUsage();
       let problem = "";
       // Birinchi javob sxemadan oʻtmasa, xatoni koʻrsatib bir marta qayta soʻraymiz.
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         let res: Response;
         try {
           res = await call({ messages, max_completion_tokens: maxTokens + 1000, response_format: { type: "json_object" } });
         } catch (error) {
           // Groq oʻzi yaratgan JSON ni yaroqsiz deb rad etishi mumkin: bir marta qayta urinamiz.
-          if (attempt === 0 && error instanceof AiError && error.message.includes("json_validate_failed")) {
+          if (attempt < 2 && error instanceof AiError && error.message.includes("json_validate_failed")) {
             problem = "Groq rejected its own JSON output";
             continue;
           }
