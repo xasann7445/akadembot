@@ -16,6 +16,10 @@ export function calcPrice(service: ServiceId, answers: Record<string, unknown>, 
       const pages = Number(answers.pages) || 0;
       return s["price.referat.base"] + Math.max(0, pages - s["price.referat.basePages"]) * s["price.referat.pagePrice"];
     }
+    case "summary": {
+      const size = answers.size === "short" || answers.size === "detailed" ? answers.size : "medium";
+      return s[`price.summary.${size}`];
+    }
     default:
       throw new Error(`Narx qoidasi yoʻq: ${service}`);
   }

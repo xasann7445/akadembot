@@ -65,6 +65,8 @@ export interface WizardStep {
   maxFiles?: number;
   maxSizeMb?: number;
   accept?: string[];
+  /** Matni oʻqib boʻlmaydigan fayl (skaner) yuklanmaydi */
+  rejectWarnings?: boolean;
 }
 
 export interface WizardConfig {

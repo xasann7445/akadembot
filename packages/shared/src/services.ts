@@ -10,13 +10,8 @@ export const SERVICE_IDS = [
   "referat",
   "independent",
   "test",
-  "coursework",
-  "thesis",
-  "lessonPlan",
   "crossword",
   "summary",
-  "translation",
-  "resume",
 ] as const;
 export type ServiceId = (typeof SERVICE_IDS)[number];
 
@@ -33,12 +28,7 @@ export const SERVICES: readonly ServiceInfo[] = [
   { id: "essay", category: "documents", available: true },
   { id: "referat", category: "documents", available: true },
   { id: "independent", category: "documents", available: true },
-  { id: "coursework", category: "documents", available: false },
-  { id: "thesis", category: "documents", available: false },
-  { id: "lessonPlan", category: "documents", available: false },
-  { id: "summary", category: "documents", available: false },
-  { id: "translation", category: "documents", available: false },
-  { id: "resume", category: "documents", available: false },
+  { id: "summary", category: "documents", available: true },
   { id: "test", category: "tests", available: false },
   { id: "crossword", category: "tests", available: false },
 ];
@@ -55,6 +45,7 @@ export const SERVICE_NAMES = {
   essay: l("Insho", "Эссе", "Essay"),
   referat: l("Referat", "Реферат", "Report"),
   independent: l("Mustaqil ish", "Самостоятельная работа", "Independent study"),
+  summary: l("Konspekt", "Конспект", "Summary notes"),
 } as const;
 
 export function findService(id: string): ServiceInfo | undefined {

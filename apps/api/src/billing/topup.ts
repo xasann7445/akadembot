@@ -9,7 +9,7 @@ import { lockUser } from "./ledger.js";
 type Within = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<unknown>;
 
 /** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
-async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string }) {
+async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string; reviewedBy?: string }) {
   const { count } = await tx.topUpRequest.updateMany({
     where: { id, status: "PENDING" },
     data: { ...data, reviewedAt: new Date() },
@@ -36,9 +36,9 @@ async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpReque
   await notify(tx, topUp.userId, "promoApplied", { amount: bonus }, "/balance");
 }
 
-export function approveTopUp(db: Db, id: string, within?: Within) {
+export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: string) {
   return db.$transaction(async (tx) => {
-    const topUp = await review(tx, id, { status: "APPROVED" });
+    const topUp = await review(tx, id, { status: "APPROVED", reviewedBy: reviewer });
     await lockUser(tx, topUp.userId);
     await tx.user.update({ where: { id: topUp.userId }, data: { realBalance: { increment: topUp.amount } } });
     await tx.ledgerEntry.create({
@@ -52,9 +52,9 @@ export function approveTopUp(db: Db, id: string, within?: Within) {
   });
 }
 
-export function rejectTopUp(db: Db, id: string, reason: string, within?: Within) {
+export function rejectTopUp(db: Db, id: string, reason: string, within?: Within, reviewer?: string) {
   return db.$transaction(async (tx) => {
-    const topUp = await review(tx, id, { status: "REJECTED", adminNote: reason });
+    const topUp = await review(tx, id, { status: "REJECTED", adminNote: reason, reviewedBy: reviewer });
     await notify(tx, topUp.userId, "topUpRejected", { amount: topUp.amount, reason }, "/balance");
     await within?.(tx, topUp);
     return topUp;

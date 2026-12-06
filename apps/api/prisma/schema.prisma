@@ -254,9 +254,35 @@ model TopUpRequest {
   adminNote   String?
   createdAt   DateTime          @default(now())
   reviewedAt  DateTime?
+  /// Koʻrib chiqqan admin ismi (Telegram yoki sayt)
+  reviewedBy  String?
+  messages    TopUpMessage[]
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+/// Adminlarga yuborilgan Telegram xabarlari: holat oʻzgarganda hammasi tahrirlanadi
+model TopUpMessage {
+  id        String       @id @default(cuid())
+  topUpId   String
+  topUp     TopUpRequest @relation(fields: [topUpId], references: [id], onDelete: Cascade)
+  chatId    String
+  messageId Int
+  /// Yuborilgan matn: holat qatori shunga qoʻshib tahrirlanadi
+  caption   String
+  /// Rasm yoki hujjat: matn emas, caption tahrirlanadi
+  media     Boolean
+
+  @@unique([chatId, messageId])
+  @@index([topUpId])
+}
+
+/// Admin "Boshqa" sababini tanlagan: keyingi matn xabari rad etish sababi boʻladi
+model TopUpPrompt {
+  adminTelegramId String   @id
+  topUpId         String
+  createdAt       DateTime @default(now())
 }
 
 enum PromoKind {

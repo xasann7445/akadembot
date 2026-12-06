@@ -9,6 +9,7 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "summary:sample": "tsx --env-file-if-exists=.env scripts/summary-sample.ts",
     "ai:samples": "tsx --env-file-if-exists=.env scripts/ai-samples.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

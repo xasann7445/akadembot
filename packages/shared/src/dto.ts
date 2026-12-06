@@ -80,6 +80,16 @@ export interface EssayResult {
   words: number;
 }
 
+export interface SummaryResult {
+  title: string;
+  sections: { heading: string; points: string[] }[];
+  termsLabel: string;
+  terms: { term: string; definition: string }[];
+  conclusionLabel: string;
+  conclusion: string[];
+  words: number;
+}
+
 export interface ReferatResult {
   title: string;
   theme: string;

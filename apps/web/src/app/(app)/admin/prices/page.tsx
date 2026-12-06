@@ -12,6 +12,9 @@ const FIELDS: [SettingKey, string][] = [
   ["price.referat.base", "Referat / mustaqil ish: asosiy narx"],
   ["price.referat.basePages", "Asosiy narxga kiradigan bet"],
   ["price.referat.pagePrice", "Har qoʻshimcha bet"],
+  ["price.summary.short", "Konspekt: qisqa (soʻm)"],
+  ["price.summary.medium", "Konspekt: oʻrtacha (soʻm)"],
+  ["price.summary.detailed", "Konspekt: batafsil (soʻm)"],
   ["signup.bonus", "Yangi foydalanuvchi bonusi"],
   ["fx.usdUzs", "1 USD kursi (AI xarajati uchun)"],
 ];

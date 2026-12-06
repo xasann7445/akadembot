@@ -4,7 +4,7 @@ import { holdFunds } from "../billing/ledger.js";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
-import { resolveAnswers } from "./resolve.js";
+import { jobTitle, resolveAnswers } from "./resolve.js";
 
 export interface CreateJobInput {
   service: string;
@@ -38,7 +38,7 @@ export async function createJob(db: Db, userId: string, input: CreateJobInput, a
         data: {
           userId,
           service: service.id,
-          title: String(answers.topic).slice(0, 200),
+          title: jobTitle(answers).slice(0, 200),
           input: answers as unknown as Prisma.InputJsonValue,
           price,
           requestKey: input.requestKey,

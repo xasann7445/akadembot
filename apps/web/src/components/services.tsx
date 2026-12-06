@@ -3,17 +3,12 @@
 import Link from "next/link";
 import {
   BookOpen,
-  BookText,
-  ClipboardList,
   FileText,
-  GraduationCap,
   Grid3x3,
-  Languages,
   ListChecks,
   NotebookPen,
   PenLine,
   Presentation,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { SERVICES, type ServiceCategory, type ServiceId } from "@akadembot/shared";
@@ -25,21 +20,17 @@ export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = {
   essay: PenLine,
   referat: FileText,
   independent: NotebookPen,
-  coursework: GraduationCap,
-  thesis: BookText,
-  lessonPlan: ClipboardList,
   summary: BookOpen,
-  translation: Languages,
-  resume: UserRound,
   test: ListChecks,
   crossword: Grid3x3,
 };
 
 export function ServiceGrid({ category }: { category: ServiceCategory }) {
   const { t } = usePreferences();
+  const items = SERVICES.filter((s) => s.category === category);
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {SERVICES.filter((s) => s.category === category).map((service) => {
+    <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${items.length % 3 === 0 ? "xl:grid-cols-3" : ""}`}>
+      {items.map((service) => {
         const Icon = SERVICE_ICONS[service.id];
         const info = t.services[service.id];
         const body = (

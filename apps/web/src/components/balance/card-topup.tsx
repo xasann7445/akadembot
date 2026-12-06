@@ -36,7 +36,7 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
   const pick = (files: File[]) => {
     setError(null);
     setSent(false);
-    if (files[0]!.size > 10 * 1024 * 1024) return setError("file_too_large");
+    if (files[0]!.size > 5 * 1024 * 1024) return setError("file_too_large");
     setFile(files[0]!);
   };
 

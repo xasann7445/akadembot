@@ -29,6 +29,7 @@ import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
 import { parse } from "../lib/validate.js";
 import { notify } from "../notify/index.js";
+import type { Bot } from "../telegram/bot.js";
 import { toTopUpDto } from "./billing.js";
 
 const PAGE = 20;
@@ -83,7 +84,7 @@ const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): Admi
 const paged = <T, R>(rows: T[], map: (row: T) => R): Paged<R> => ({ items: rows.slice(0, PAGE).map(map), more: rows.length > PAGE });
 
 /** requireAdmin app.ts da ulanadi: bu yerga faqat admin yetib keladi. */
-export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean) {
+export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean, bot: Bot | null = null) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
 
@@ -190,14 +191,17 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
 
   router.post("/topups/:id/approve", async (req, res) => {
     const topUpId = parse(id, req.params.id);
-    await approveTopUp(db, topUpId, (tx, t) => audit(tx, req.user!.id, "topup.approve", t.id, { amount: t.amount, userId: t.userId }));
+    await approveTopUp(db, topUpId, (tx, t) => audit(tx, req.user!.id, "topup.approve", t.id, { amount: t.amount, userId: t.userId }), req.user!.name);
+    // Telegramdagi xabarlar ham yangilanadi.
+    void bot?.afterReview(topUpId).catch((e: Error) => console.error("telegram topup:", e.name));
     res.json({ ok: true });
   });
 
   router.post("/topups/:id/reject", async (req, res) => {
     const topUpId = parse(id, req.params.id);
     const input = parse(z.object({ reason }), req.body);
-    await rejectTopUp(db, topUpId, input.reason, (tx, t) => audit(tx, req.user!.id, "topup.reject", t.id, { amount: t.amount, userId: t.userId, reason: input.reason }));
+    await rejectTopUp(db, topUpId, input.reason, (tx, t) => audit(tx, req.user!.id, "topup.reject", t.id, { amount: t.amount, userId: t.userId, reason: input.reason }), req.user!.name);
+    void bot?.afterReview(topUpId).catch((e: Error) => console.error("telegram topup:", e.name));
     res.json({ ok: true });
   });
 

@@ -270,11 +270,84 @@ const referatSteps: WizardStep[] = [
   { id: "summary", type: "summary", title: l("Hammasi toʻgʻrimi?", "Всё верно?", "Is everything right?"), label: l("Xulosa", "Итог", "Summary") },
 ];
 
+export const SUMMARY_MAX_MB = 10;
+export const SUMMARY_TEXT_MAX = 60_000;
+
+export const summaryWizard: WizardConfig = {
+  service: "summary",
+  steps: [
+    {
+      id: "source",
+      type: "choice",
+      title: l("Konspekt nimadan tuzilsin?", "Из чего составить конспект?", "What should the notes be made from?"),
+      label: l("Manba", "Источник", "Source"),
+      default: "file",
+      options: [
+        option("file", "Fayl yuklayman", "Загружу файл", "Upload a file", { hint: l("PDF, DOCX yoki TXT", "PDF, DOCX или TXT", "PDF, DOCX or TXT") }),
+        option("text", "Matnni oʻzim tashlayman", "Вставлю текст", "Paste the text"),
+      ],
+    },
+    {
+      id: "file",
+      type: "file",
+      title: l("Faylni yuklang", "Загрузите файл", "Upload the file"),
+      label: l("Fayl", "Файл", "File"),
+      hint: l("PDF, DOCX yoki TXT, 10 MB gacha. Skanerlangan (rasmli) PDF ishlamaydi.", "PDF, DOCX или TXT, до 10 МБ. Сканированные PDF не подходят.", "PDF, DOCX or TXT, up to 10 MB. Scanned PDFs are not supported."),
+      showIf: { field: "source", equals: "file" },
+      maxFiles: 1,
+      maxSizeMb: SUMMARY_MAX_MB,
+      accept: [".pdf", ".docx", ".txt"],
+      rejectWarnings: true,
+    },
+    {
+      id: "text",
+      type: "textarea",
+      title: l("Matnni shu yerga tashlang", "Вставьте текст сюда", "Paste the text here"),
+      label: l("Matn", "Текст", "Text"),
+      hint: l("Kamida 200 belgi.", "Не менее 200 символов.", "At least 200 characters."),
+      showIf: { field: "source", equals: "text" },
+      minLength: 200,
+      maxLength: SUMMARY_TEXT_MAX,
+    },
+    {
+      id: "size",
+      type: "choice",
+      title: l("Konspekt qanchalik batafsil boʻlsin?", "Насколько подробным должен быть конспект?", "How detailed should the notes be?"),
+      label: l("Hajmi", "Объём", "Length"),
+      default: "medium",
+      options: [
+        option("short", "Qisqa", "Краткий", "Short", { hint: l("Eng muhim fikrlar", "Только самое важное", "Only the key ideas") }),
+        option("medium", "Oʻrtacha", "Средний", "Medium", { hint: l("Fikrlar va misollar", "Идеи и примеры", "Ideas and examples") }),
+        option("detailed", "Batafsil", "Подробный", "Detailed", { hint: l("Barcha asosiy boʻlimlar", "Все основные разделы", "Every main section") }),
+      ],
+    },
+    {
+      id: "language",
+      type: "choice",
+      title: l("Konspekt qaysi tilda boʻlsin?", "На каком языке конспект?", "Which language for the notes?"),
+      label: l("Til", "Язык", "Language"),
+      default: "uz",
+      options: [option("uz", "Oʻzbekcha", "Узбекский", "Uzbek"), option("ru", "Ruscha", "Русский", "Russian"), option("en", "Inglizcha", "Английский", "English")],
+    },
+    {
+      id: "topic",
+      type: "text",
+      title: l("Konspekt nomi (ixtiyoriy)", "Название конспекта (необязательно)", "Title of the notes (optional)"),
+      label: l("Nomi", "Название", "Title"),
+      hint: l("Boʻsh qoldirsangiz, AI oʻzi qoʻyadi.", "Если оставить пустым, название придумает ИИ.", "Leave empty and AI will title it."),
+      optional: true,
+      maxLength: 150,
+    },
+    { id: "summary", type: "summary", title: l("Hammasi toʻgʻrimi?", "Всё верно?", "Is everything right?"), label: l("Xulosa", "Итог", "Summary") },
+  ],
+};
+
 export const WIZARDS: Partial<Record<ServiceId, WizardConfig>> = {
   essay: essayWizard,
   presentation: presentationWizard,
   referat: { service: "referat", steps: referatSteps },
   independent: { service: "independent", steps: referatSteps },
+  summary: summaryWizard,
 };
 
 export const findWizard = (service: string): WizardConfig | undefined => WIZARDS[service as ServiceId];

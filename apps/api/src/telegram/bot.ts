@@ -3,6 +3,7 @@ import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
 import { isLoginToken, sha256 } from "../auth/login-token.js";
+import { topUpTelegram, type TgUser } from "./topups.js";
 
 export type SendResult = "sent" | "not_started" | "failed";
 
@@ -10,13 +11,6 @@ interface Update {
   update_id: number;
   message?: { text?: string; chat: { id: number; type: string }; from?: TgUser };
   callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number } } };
-}
-
-interface TgUser {
-  id: number;
-  first_name?: string;
-  last_name?: string;
-  username?: string;
 }
 
 const CONFIRM_TEXT =
@@ -71,6 +65,8 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     }
     return result;
   }
+
+  const topUps = topUpTelegram(db, env, call, storage);
 
   const reply = (chatId: number, text: string, markup?: object) =>
     call("sendMessage", { chat_id: chatId, text, ...(markup ? { reply_markup: markup } : {}) });
@@ -132,8 +128,14 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
 
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
-    if (update.callback_query) return handleLoginButton(update.callback_query);
+    if (update.callback_query) {
+      return update.callback_query.data?.startsWith("tp:") ? topUps.handleButton(update.callback_query) : handleLoginButton(update.callback_query);
+    }
     const message = update.message;
+    if (message?.text && message.chat.type === "private" && message.from) {
+      if (/^\/pending(?:@\w+)?$/.test(message.text.trim())) return void (await topUps.handlePending(message.from, message.chat.id));
+      if (await topUps.handleReasonText(message.from, message.chat.id, message.text)) return;
+    }
     const login = message?.text?.match(/^\/start(?:@\w+)?\s+login_([A-Za-z0-9_-]+)$/)?.[1];
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
@@ -184,7 +186,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     };
   }
 
-  return { sendDocument, sendJob, handleUpdate, startPolling };
+  return { sendDocument, sendJob, handleUpdate, startPolling, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

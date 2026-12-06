@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-import { formatSom, type DeckData, type EssayResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
+import { formatSom, type DeckData, type EssayResult, type SummaryResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { usePreferences } from "@/components/preferences";
@@ -12,6 +12,7 @@ import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
 import { ReferatView } from "@/components/results/referat-result";
+import { SummaryView } from "@/components/results/summary-result";
 import { TelegramSend } from "@/components/results/telegram-send";
 import { EmptyState, LoadError, SkeletonList } from "@/components/ui";
 import { fill } from "@/lib/i18n";
@@ -27,6 +28,8 @@ function Result({ job }: { job: JobDetailDto }) {
     case "referat":
     case "independent":
       return <ReferatView result={job.result as ReferatResult} />;
+    case "summary":
+      return <SummaryView result={job.result as SummaryResult} />;
     default:
       return null;
   }

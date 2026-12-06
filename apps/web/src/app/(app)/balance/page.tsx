@@ -82,6 +82,14 @@ function PriceList() {
         price: formatSom(data["price.referat.pagePrice"]),
       }),
     ]),
+    [
+      t.services.summary.name,
+      fill(t.topup.priceSummary, {
+        short: formatSom(data["price.summary.short"]),
+        medium: formatSom(data["price.summary.medium"]),
+        detailed: formatSom(data["price.summary.detailed"]),
+      }),
+    ],
   ];
   return (
     <section className="card p-5">

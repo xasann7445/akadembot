@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import type { AdminTopUpDto } from "@akadembot/shared";
 import { ActionError, List, Pager, ReasonModal, som, Tabs, useAction, usePaged, when } from "@/components/admin/common";
@@ -14,6 +14,13 @@ export default function TopUps() {
   const { busy, error, run } = useAction(list.reload);
   const [rejecting, setRejecting] = useState<AdminTopUpDto | null>(null);
   const [receipt, setReceipt] = useState<AdminTopUpDto | null>(null);
+
+  // Telegramda ko'rib chiqilgan to'lovlar shu ro'yxatdan ham tushib ketadi.
+  const { reload } = list;
+  useEffect(() => {
+    const timer = setInterval(() => void reload(), 10_000);
+    return () => clearInterval(timer);
+  }, [reload]);
 
   return (
     <>

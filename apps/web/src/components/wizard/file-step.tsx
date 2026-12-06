@@ -28,7 +28,13 @@ export function FileStep({ step, value, onChange }: { step: WizardStep; value: F
         }
         const form = new FormData();
         form.append("file", file);
-        current = [...current, await api<FileRef>("/uploads/source", { method: "POST", form })];
+        const uploaded = await api<FileRef>("/uploads/source", { method: "POST", form });
+        // Matnsiz (skaner) fayl bu qadamda qabul qilinmaydi.
+        if (step.rejectWarnings && uploaded.warning) {
+          setError(uploaded.warning);
+          continue;
+        }
+        current = [...current, uploaded];
         onChange(current);
       }
     } catch (e) {

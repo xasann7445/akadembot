@@ -95,7 +95,17 @@ export function groqProvider(apiKey: string, model: string, fetcher: typeof fetc
       let problem = "";
       // Birinchi javob sxemadan oʻtmasa, xatoni koʻrsatib bir marta qayta soʻraymiz.
       for (let attempt = 0; attempt < 2; attempt++) {
-        const res = await call({ messages, max_completion_tokens: maxTokens + 1000, response_format: { type: "json_object" } });
+        let res: Response;
+        try {
+          res = await call({ messages, max_completion_tokens: maxTokens + 1000, response_format: { type: "json_object" } });
+        } catch (error) {
+          // Groq oʻzi yaratgan JSON ni yaroqsiz deb rad etishi mumkin: bir marta qayta urinamiz.
+          if (attempt === 0 && error instanceof AiError && error.message.includes("json_validate_failed")) {
+            problem = "Groq rejected its own JSON output";
+            continue;
+          }
+          throw error;
+        }
         const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; usage?: GroqUsage };
         usage = addUsage(usage, toUsage(data.usage));
         const content = data.choices?.[0]?.message?.content ?? "";

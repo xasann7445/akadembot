@@ -14,8 +14,9 @@ import { createStorage } from "../files/storage.js";
 import { singleFile, sniffType } from "../files/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
+import type { Bot } from "../telegram/bot.js";
 
-const RECEIPT_MAX = 10 * 1024 * 1024;
+const RECEIPT_MAX = 5 * 1024 * 1024;
 const RECEIPT_TYPES = ["png", "jpg", "webp", "pdf"];
 const DEMO_CARD = "8600 0000 0000 0000";
 
@@ -37,7 +38,7 @@ export function cardInfo(env: Env): TopUpInfoDto {
   return { cardNumber: demo ? DEMO_CARD : null, cardHolder: null, demo };
 }
 
-export function billingRoutes(db: Db, env: Env) {
+export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
   const limiter = rateLimit({
@@ -76,6 +77,8 @@ export function billingRoutes(db: Db, env: Env) {
         if (pending >= TOPUP_LIMITS.maxPending) throw new HttpError(409, "too_many_pending");
         return tx.topUpRequest.create({ data: { userId, amount, receiptPath, receiptHash } });
       });
+      // Adminlarga Telegramda xabar: javobni kutdirmaymiz, xato foydalanuvchiga tegmaydi.
+      void bot?.notifyTopUp(topUp.id).catch((e: Error) => console.error("telegram topup:", e.name));
       res.status(201).json(toTopUpDto(topUp));
     } catch (error) {
       await storage.remove(receiptPath).catch(() => {});

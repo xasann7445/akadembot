@@ -79,10 +79,10 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", jobRoutes(db, env, onJobCreated, bot, available));
   app.use("/api", aiRoutes(db, ai));
   app.use("/api", uploadRoutes(db, env));
-  app.use("/api", billingRoutes(db, env));
+  app.use("/api", billingRoutes(db, env, bot));
   app.use("/api", chatRoutes(db, ai, onJobCreated, available));
   app.use("/api", socialRoutes(db, env));
-  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available));
+  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available, bot));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");
