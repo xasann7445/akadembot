@@ -374,6 +374,12 @@ model LoginToken {
   telegramId   String?
   telegramName String?
   telegramUser String?
+  /// Botdagi "Saytga oʻtish" tugmasi uchun bir martalik kalit (hash). Faqat kirish rejimida.
+  completeHash String?          @unique
+  completeUsed Boolean          @default(false)
+  /// Tasdiq xabari: tugma ishlatilgach tahrirlanadi
+  chatId       String?
+  messageId    Int?
   createdAt    DateTime         @default(now())
   expiresAt    DateTime
 

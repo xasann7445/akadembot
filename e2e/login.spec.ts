@@ -34,3 +34,9 @@ for (const [name, viewport] of [["kompyuter", { width: 1280, height: 800 }], ["m
     expect(errors).toEqual([]);
   });
 }
+
+test("noto'g'ri yoki eskirgan 'Saytga o'tish' havolasi /login ga xabar bilan qaytaradi", async ({ page }) => {
+  await page.goto(`/auth/telegram/complete?token=${"x".repeat(43)}`);
+  await expect(page).toHaveURL(/\/login\?error=link_expired/);
+  await expect(page.getByText("Havola eskirgan, qaytadan kiring.")).toBeVisible();
+});

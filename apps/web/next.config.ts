@@ -26,7 +26,11 @@ const config: NextConfig = {
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   // Brauzer faqat shu domen bilan gaplashadi: cookie birinchi tomon boʻlib qoladi.
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${apiUrl}/api/:path*` },
+      // Botdagi "Saytga oʻtish" tugmasi: sessiya cookie sini API beradi.
+      { source: "/auth/telegram/complete", destination: `${apiUrl}/api/auth/telegram/complete` },
+    ];
   },
 };
 

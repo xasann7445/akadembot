@@ -1,5 +1,5 @@
 import request from "supertest";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createBot } from "../src/telegram/bot.js";
 import { sha256 } from "../src/auth/login-token.js";
@@ -70,7 +70,9 @@ describe("bot orqali Telegram kirishi", () => {
 
     await bot.handleUpdate(press("ok", row.id));
     const back = calls.filter((c) => c.method === "editMessageText").at(-1)!.body;
-    expect(JSON.stringify(back.reply_markup)).toContain(`${WEB}/login`);
+    expect(String(back.text)).toBe("✅ Kirish tasdiqlandi");
+    expect(JSON.stringify(back.reply_markup)).toContain(`${WEB}/auth/telegram/complete?token=`);
+    // Tugmadagi kalit saytdagi tokendan boshqa
     expect(JSON.stringify(back)).not.toContain(token);
 
     expect((await poll(agent, token)).body).toEqual({ status: "done" });
@@ -78,8 +80,10 @@ describe("bot orqali Telegram kirishi", () => {
     expect(me.name).toBe("Ali Valiyev");
     expect(me.bonusBalance).toBe(3000);
     expect((await db.authAccount.findFirstOrThrow({ where: { provider: "TELEGRAM" } })).providerUserId).toBe("777");
-    // Qayta ishlatib boʻlmaydi
+    // Chiqib ketgach, shu tokenni qayta ishlatib boʻlmaydi
+    await agent.post("/api/auth/logout").set("origin", WEB).expect(200);
     expect((await poll(agent, token)).body).toEqual({ status: "used" });
+    await agent.get("/api/me").expect(401);
   });
 
   it("bekor qilinsa kirish berilmaydi", async () => {
@@ -203,5 +207,108 @@ describe("bot orqali Telegram kirishi", () => {
   it("bot sozlanmagan boʻlsa 503", async () => {
     const bare = testEnv();
     await request(createApp(db, bare, { bot: null })).post("/api/auth/telegram/start").set("origin", WEB).send({}).expect(503);
+  });
+
+  describe("Saytga oʻtish tugmasi (complete)", () => {
+    const completeUrl = (calls: { method: string; body: Record<string, unknown> }[]) => {
+      const edit = calls.filter((c) => c.method === "editMessageText").at(-1)!.body;
+      return String(JSON.stringify(edit.reply_markup).match(/token=([\w-]+)/)![1]);
+    };
+    const complete = (agent: ReturnType<typeof request.agent>, key: string) => agent.get(`/api/auth/telegram/complete?token=${key}`);
+
+    async function confirmed() {
+      const tg = fakeTelegram();
+      const first = await begin();
+      await tg.bot.handleUpdate(start(first.token));
+      await tg.bot.handleUpdate(press("ok", first.row.id));
+      return { ...tg, ...first, key: completeUrl(tg.calls) };
+    }
+
+    it("boshqa brauzerda (Telegram ichida) ochilsa, darhol kirgan boʻladi", async () => {
+      const t = await confirmed();
+      expect(t.key.length).toBeGreaterThanOrEqual(43);
+      const telegramBrowser = request.agent(createApp(db, env, { bot: t.bot }));
+      const res = await complete(telegramBrowser, t.key).expect(302);
+      expect(res.headers.location).toBe(`${WEB}/`);
+      const cookie = String(res.headers["set-cookie"]);
+      expect(cookie).toMatch(/ab_session=/);
+      expect(cookie).toMatch(/HttpOnly/i);
+      expect(cookie).toMatch(/SameSite=Lax/i);
+      const me = (await telegramBrowser.get("/api/me").expect(200)).body;
+      expect(me.name).toBe("Ali Valiyev");
+      expect(me.bonusBalance).toBe(3000);
+      // Kalit bazada hash koʻrinishida
+      const row = await db.loginToken.findUniqueOrThrow({ where: { id: t.row.id } });
+      expect(row.completeHash).toBe(sha256(t.key));
+      expect(row.completeHash).not.toBe(t.key);
+      expect(row.completeUsed).toBe(true);
+      // Ishlatilgach bot xabaridan tugma olib tashlanadi
+      await vi.waitFor(() => {
+        const edit = t.calls.filter((c) => c.method === "editMessageText").at(-1)!.body;
+        expect(JSON.stringify(edit.reply_markup)).toBe('{"inline_keyboard":[]}');
+      });
+      // Asl tab ham (polling) kiradi va bitta foydalanuvchi
+      expect((await poll(t.agent, t.token)).body).toEqual({ status: "done" });
+      expect((await t.agent.get("/api/me").expect(200)).body.id).toBe(me.id);
+      expect(await db.user.count()).toBe(1);
+    });
+
+    it("ikki marta ishlatib boʻlmaydi", async () => {
+      const t = await confirmed();
+      await complete(request.agent(createApp(db, env, { bot: t.bot })), t.key).expect(302);
+      const again = request.agent(createApp(db, env, { bot: t.bot }));
+      const res = await complete(again, t.key).expect(302);
+      expect(res.headers.location).toBe(`${WEB}/login?error=link_expired`);
+      await again.get("/api/me").expect(401);
+    });
+
+    it("eskirgan kalit rad etiladi", async () => {
+      const t = await confirmed();
+      await db.loginToken.update({ where: { id: t.row.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      const browser = request.agent(createApp(db, env, { bot: t.bot }));
+      expect((await complete(browser, t.key).expect(302)).headers.location).toBe(`${WEB}/login?error=link_expired`);
+      await browser.get("/api/me").expect(401);
+    });
+
+    it("notoʻgʻri yoki qisqa kalit rad etiladi", async () => {
+      const browser = request.agent(createApp(db, env, { bot: null }));
+      for (const key of ["x".repeat(43), "qisqa", ""]) {
+        expect((await complete(browser, key).expect(302)).headers.location).toBe(`${WEB}/login?error=link_expired`);
+      }
+      await browser.get("/api/me").expect(401);
+    });
+
+    it("bekor qilingan yoki tasdiqlanmagan kirishda kalit ishlamaydi", async () => {
+      const t = await confirmed();
+      await db.loginToken.update({ where: { id: t.row.id }, data: { status: "CANCELLED" } });
+      expect((await complete(request.agent(createApp(db, env, { bot: null })), t.key).expect(302)).headers.location).toContain("link_expired");
+      // Tasdiqlanmagan (PENDING) qatorga kalit qoʻlda berilsa ham
+      const p = await begin();
+      await db.loginToken.update({ where: { id: p.row.id }, data: { completeHash: sha256("p".repeat(43)), telegramId: "777" } });
+      expect((await complete(request.agent(createApp(db, env, { bot: null })), "p".repeat(43)).expect(302)).headers.location).toContain("link_expired");
+      expect(await db.user.count()).toBe(0);
+    });
+
+    it("avval asl tab kirgan boʻlsa ham tugma kirish beradi", async () => {
+      const t = await confirmed();
+      expect((await poll(t.agent, t.token)).body).toEqual({ status: "done" });
+      const other = request.agent(createApp(db, env, { bot: t.bot }));
+      expect((await complete(other, t.key).expect(302)).headers.location).toBe(`${WEB}/`);
+      expect((await other.get("/api/me").expect(200)).body.name).toBe("Ali Valiyev");
+      expect(await db.user.count()).toBe(1);
+    });
+
+    it("Telegramni bogʻlash rejimida kalit berilmaydi: tugma profilga olib boradi", async () => {
+      const agent = await googleSession("bogla");
+      const token = (await agent.post("/api/auth/telegram/start").set("origin", WEB).send({}).expect(200)).body.token as string;
+      const row = await db.loginToken.findUniqueOrThrow({ where: { tokenHash: sha256(token) } });
+      const { calls, bot } = fakeTelegram();
+      await bot.handleUpdate(start(token));
+      await bot.handleUpdate(press("ok", row.id));
+      const edit = calls.filter((c) => c.method === "editMessageText").at(-1)!.body;
+      expect(JSON.stringify(edit.reply_markup)).toContain(`${WEB}/profile`);
+      expect(JSON.stringify(edit.reply_markup)).not.toContain("token=");
+      expect((await db.loginToken.findUniqueOrThrow({ where: { id: row.id } })).completeHash).toBeNull();
+    });
   });
 });

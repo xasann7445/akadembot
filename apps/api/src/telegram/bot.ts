@@ -2,7 +2,8 @@ import type { Job } from "@prisma/client";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
-import { isLoginToken, sha256 } from "../auth/login-token.js";
+import { randomBytes } from "node:crypto";
+import { isLoginToken, LOGIN_TOKEN_TTL_MS, sha256 } from "../auth/login-token.js";
 import { topUpTelegram, type TgUser } from "./topups.js";
 
 export type SendResult = "sent" | "not_started" | "failed";
@@ -103,8 +104,23 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     const chat = query.message?.chat.id;
     if (!match || !chat) return;
     const [, action, id] = match;
+    const row = await db.loginToken.findUnique({ where: { id } });
+    // Tugma URL ida token boʻladi: faqat kirish rejimida, bir martalik va 5 daqiqalik.
+    const complete = action === "ok" && row && !row.linkUserId ? randomBytes(32).toString("base64url") : null;
     const where = { id, status: "PENDING" as const, telegramId: String(query.from.id), expiresAt: { gt: new Date() } };
-    const changed = await db.loginToken.updateMany({ where, data: { status: action === "ok" ? "CONFIRMED" : "CANCELLED" } });
+    const changed = await db.loginToken.updateMany({
+      where,
+      data:
+        action === "ok"
+          ? {
+              status: "CONFIRMED",
+              completeHash: complete ? sha256(complete) : null,
+              chatId: String(chat),
+              messageId: query.message!.message_id,
+              expiresAt: new Date(Date.now() + LOGIN_TOKEN_TTL_MS),
+            }
+          : { status: "CANCELLED" },
+    });
     if (changed.count === 0) {
       await call("answerCallbackQuery", { callback_query_id: query.id, text: "Havola eskirgan yoki ishlatilgan." });
       await call("editMessageText", { chat_id: chat, message_id: query.message!.message_id, text: STALE_TEXT });
@@ -117,13 +133,19 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
       await edit("Kirish bekor qilindi.");
       return;
     }
-    // Havolada token yoʻq: sayt oʻzi tasdiqni tekshiradi.
-    const back = { inline_keyboard: [[{ text: "Saytga qaytish", url: `${env.WEB_URL}/login` }]] };
-    const done = "Kirish tasdiqlandi, saytga qayting.";
-    const res = await edit(done, back);
+    const url = complete ? `${env.WEB_URL}/auth/telegram/complete?token=${complete}` : `${env.WEB_URL}/profile`;
+    const done = "✅ Kirish tasdiqlandi";
+    const res = await edit(done, { inline_keyboard: [[{ text: "Saytga oʻtish", url }]] });
     // Tugma URL ini Telegram rad etsa (masalan lokal manzil), matn baribir yangilanadi.
     if (!res.ok) await edit(done);
     console.log("telegram: kirish tasdiqlandi");
+  }
+
+  /** "Saytga oʻtish" ishlatildi: tugma olib tashlanadi. */
+  async function afterLoginComplete(token: string) {
+    const row = await db.loginToken.findUnique({ where: { completeHash: sha256(token) } });
+    if (!row?.chatId || !row.messageId) return;
+    await call("editMessageText", { chat_id: row.chatId, message_id: row.messageId, text: "✅ Kirish tasdiqlandi", reply_markup: { inline_keyboard: [] } });
   }
 
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
@@ -186,7 +208,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     };
   }
 
-  return { sendDocument, sendJob, handleUpdate, startPolling, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

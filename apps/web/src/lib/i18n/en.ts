@@ -74,6 +74,7 @@ export const en: Dictionary = {
     source_unreadable: "This is a scanned or empty file: no text could be extracted. Upload a text PDF or DOCX, or paste the text yourself.",
     scanned_pdf: "This is a scanned or empty file: no text could be extracted. Upload a text PDF or DOCX, or paste the text yourself.",
     empty_source: "This is a scanned or empty file: no text could be extracted. Upload a text PDF or DOCX, or paste the text yourself.",
+    link_expired: "The link has expired, please sign in again.",
     file_type: "This file type is not accepted.",
     telegram_not_configured: "Telegram is not configured yet.",
     job_active: "This work is still being prepared and cannot be deleted.",

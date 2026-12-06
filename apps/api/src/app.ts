@@ -69,7 +69,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
 
   app.use("/api", limiter(240), sameOrigin(env), loadSession(db));
   // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
-  app.use("/api/auth/telegram", telegramLoginRoutes(db, env));
+  app.use("/api/auth/telegram", telegramLoginRoutes(db, env, bot));
   app.use("/api/auth", limiter(40), authRoutes(db, env));
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));

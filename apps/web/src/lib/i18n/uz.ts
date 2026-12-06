@@ -73,6 +73,7 @@ export const uz = {
     source_unreadable: "Bu skanerlangan yoki matnsiz fayl: ichidan matn chiqmadi. Matnli PDF yoki DOCX yuklang, yoki matnni oʻzingiz tashlang.",
     scanned_pdf: "Bu skanerlangan yoki matnsiz fayl: ichidan matn chiqmadi. Matnli PDF yoki DOCX yuklang, yoki matnni oʻzingiz tashlang.",
     empty_source: "Bu skanerlangan yoki matnsiz fayl: ichidan matn chiqmadi. Matnli PDF yoki DOCX yuklang, yoki matnni oʻzingiz tashlang.",
+    link_expired: "Havola eskirgan, qaytadan kiring.",
     file_type: "Bu turdagi fayl qabul qilinmaydi.",
     telegram_not_configured: "Telegram hali sozlanmagan.",
     job_active: "Ish hali tayyorlanmoqda, uni oʻchirib boʻlmaydi.",

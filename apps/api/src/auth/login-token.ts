@@ -65,6 +65,11 @@ export async function pollLoginToken(db: Db, env: Env, req: Request, res: Respon
   // Boshqa brauzer yoki notoʻgʻri token: sababini bildirmaymiz.
   if (!row || typeof bind !== "string" || !sameHash(sha256(bind), row.browserHash)) return { status: "expired" };
   if (row.status === "CANCELLED") return { status: "cancelled" };
+  // Boshqa tab yoki botdagi tugma orqali allaqachon kirgan: asl tab ham kirgan boʻladi.
+  if (req.user && !row.linkUserId && row.telegramId && row.status !== "PENDING") {
+    await db.loginToken.updateMany({ where: { id: row.id, status: "CONFIRMED" }, data: { status: "USED" } });
+    return { status: "done" };
+  }
   if (row.status === "USED") return { status: "used" };
   if (row.expiresAt <= new Date()) return { status: "expired" };
   if (row.status === "PENDING") return { status: "pending", started: Boolean(row.telegramId) };
@@ -94,4 +99,26 @@ export async function cancelLoginToken(db: Db, req: Request, token: string) {
   const bind: unknown = req.cookies?.[BIND_COOKIE];
   if (!row || typeof bind !== "string" || !sameHash(sha256(bind), row.browserHash)) return;
   await db.loginToken.updateMany({ where: { id: row.id, status: { in: ["PENDING", "CONFIRMED"] } }, data: { status: "CANCELLED" } });
+}
+
+/** Botdagi "Saytga oʻtish" tugmasi bosilganda: bir martalik kalit boʻyicha brauzerga sessiya beradi. */
+export async function completeLogin(db: Db, env: Env, req: Request, res: Response, token: string): Promise<boolean> {
+  const row = await db.loginToken.findUnique({ where: { completeHash: sha256(token) } });
+  if (!row || row.linkUserId || row.completeUsed || row.status === "CANCELLED" || row.status === "PENDING" || !row.telegramId) return false;
+  if (row.expiresAt <= new Date()) return false;
+  const taken = await db.loginToken.updateMany({ where: { id: row.id, completeUsed: false }, data: { completeUsed: true } });
+  if (taken.count === 0) return false;
+  try {
+    const userId = await signInWith(
+      db,
+      { provider: "TELEGRAM", providerUserId: row.telegramId, name: row.telegramName ?? "Telegram", username: row.telegramUser ?? undefined },
+      undefined,
+      row.referrerId ?? undefined,
+    );
+    await startSession(db, env, req, res, userId);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError) return false;
+    throw error;
+  }
 }
