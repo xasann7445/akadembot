@@ -12,14 +12,15 @@ import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
 import { LIMITS } from "../templates/import.js";
 import type { Templates } from "../templates/service.js";
-import { ensureBuiltins, themeOf, templateUsage, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
+import { ensureBuiltins, themeOf, templateUsage, tierAvailability, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
 
 const id = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 const tier = z.enum(["standard", "premium"]);
+const anyTier = z.enum(["standard", "premium", "both"]);
 const text = (max: number) => z.string().trim().max(max).optional();
-const uploadFields = z.object({ name: text(80), tier: tier.default("premium"), source: text(300), license: text(200), author: text(120) });
+const uploadFields = z.object({ name: text(80), tier: anyTier.default("both"), source: text(300), license: text(200), author: text(120) });
 const patchBody = z
-  .object({ name: z.string().trim().min(1).max(80), tier, source: text(300).nullable(), license: text(200).nullable(), author: text(120).nullable(), enabled: z.boolean() })
+  .object({ name: z.string().trim().min(1).max(80), tier: anyTier, source: text(300).nullable(), license: text(200).nullable(), author: text(120).nullable(), enabled: z.boolean() })
   .partial();
 const moveBody = z.object({ direction: z.enum(["up", "down"]) });
 
@@ -43,7 +44,11 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   router.get("/templates", requireAuth, async (req, res) => {
     const t = parse(z.object({ tier }), { tier: req.query.tier });
     const list = await visibleTemplates(db, t.tier);
-    res.json({ items: list.map((x) => toPublicDto(x.row, x.theme)) satisfies TemplateDto[] });
+    res.json({ items: list.map((x) => toPublicDto(x.row, x.theme, t.tier)) satisfies TemplateDto[] });
+  });
+
+  router.get("/templates/tiers", requireAuth, async (_req, res) => {
+    res.json(await tierAvailability(db));
   });
 
   const sendFile = (kind: "assets" | "previews", ext: RegExp) => (req: import("express").Request, res: import("express").Response) => {
@@ -96,7 +101,7 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const row = await find(req.params.id);
     const body = parse(patchBody, req.body);
     if (body.enabled && (row.status !== "ready" || !themeOf(row))) throw new HttpError(409, "template_not_ready");
-    if (row.builtin && (body.name !== undefined || body.tier !== undefined)) throw new HttpError(400, "invalid_input");
+    if (row.builtin && body.name !== undefined) throw new HttpError(400, "invalid_input");
     const updated = await db.template.update({ where: { id: row.id }, data: body });
     await audit(db, req.user!.id, body.enabled === undefined ? "template.update" : body.enabled ? "template.enable" : "template.disable", row.id, { slug: row.slug, ...body } as never);
     res.json(toAdminDto(updated));

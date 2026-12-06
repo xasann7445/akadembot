@@ -68,7 +68,7 @@ export function createTemplates(db: Db, env: Env) {
     idle: () => pending,
 
     /** Fayl avval tekshiriladi (ZIP, hajm), keyin saqlanadi va import navbatga qoʻyiladi. */
-    async upload(input: { file: Buffer; filename: string; name?: string; tier: "standard" | "premium"; source?: string; license?: string; author?: string; adminId: string }): Promise<Template> {
+    async upload(input: { file: Buffer; filename: string; name?: string; tier: "standard" | "premium" | "both"; source?: string; license?: string; author?: string; adminId: string }): Promise<Template> {
       if (input.file.length > LIMITS.maxBytes) throw new HttpError(413, "file_too_large");
       try {
         await openPptx(input.file);

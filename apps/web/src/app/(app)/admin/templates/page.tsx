@@ -45,6 +45,8 @@ function sendFile(form: FormData, onProgress: (percent: number) => void): Promis
   });
 }
 
+const TIER: Record<string, string> = { standard: "Standart", premium: "Premium", both: "Standart + Premium" };
+
 export default function TemplatesAdmin() {
   const { data, failed, reload } = useLoad<Data>("/admin/templates");
   const { busy, error, run } = useAction(reload);
@@ -87,7 +89,7 @@ export default function TemplatesAdmin() {
               </p>
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[t.status]![1]}`}>{STATUS[t.status]![0]}</span>
-                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">{t.tier === "premium" ? "Premium" : "Standart"}</span>
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">{TIER[t.tier]}</span>
                 {t.builtin && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">Ichki</span>}
                 {t.status === "ready" && <span className={t.enabled ? "text-brand-strong" : "text-muted"}>{t.enabled ? "Saytda koʻrinadi" : "Yashirin"}</span>}
               </p>
@@ -159,7 +161,7 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
-  const [tier, setTier] = useState("premium");
+  const [tier, setTier] = useState("both");
   const [source, setSource] = useState("");
   const [license, setLicense] = useState("");
   const [author, setAuthor] = useState("");
@@ -235,6 +237,7 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
         <label className="space-y-1 text-sm">
           Daraja
           <select className="field" value={tier} onChange={(e) => setTier(e.target.value)}>
+            <option value="both">Ikkalasi (Standart va Premium)</option>
             <option value="premium">Premium</option>
             <option value="standard">Standart</option>
           </select>
@@ -268,7 +271,7 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
 }
 
 function EditModal({ template, busy, onClose, onSave }: { template: AdminTemplateDto | null; busy: boolean; onClose: () => void; onSave: (body: object) => void }) {
-  const [form, setForm] = useState({ name: "", tier: "premium", source: "", license: "", author: "" });
+  const [form, setForm] = useState({ name: "", tier: "both", source: "", license: "", author: "" });
   useEffect(() => {
     if (template) setForm({ name: template.name, tier: template.tier, source: template.source ?? "", license: template.license ?? "", author: template.author ?? "" });
   }, [template]);
@@ -279,24 +282,23 @@ function EditModal({ template, busy, onClose, onSave }: { template: AdminTemplat
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(template?.builtin ? { source: form.source || null, license: form.license || null, author: form.author || null } : { ...form, source: form.source || null, license: form.license || null, author: form.author || null });
+          onSave(template?.builtin ? { tier: form.tier, source: form.source || null, license: form.license || null, author: form.author || null } : { ...form, source: form.source || null, license: form.license || null, author: form.author || null });
         }}
       >
         {!template?.builtin && (
-          <>
-            <label className="block space-y-1 text-sm">
-              Nomi
-              <input className="field" value={form.name} maxLength={80} onChange={set("name")} required />
-            </label>
-            <label className="block space-y-1 text-sm">
-              Daraja
-              <select className="field" value={form.tier} onChange={set("tier")}>
-                <option value="premium">Premium</option>
-                <option value="standard">Standart</option>
-              </select>
-            </label>
-          </>
+          <label className="block space-y-1 text-sm">
+            Nomi
+            <input className="field" value={form.name} maxLength={80} onChange={set("name")} required />
+          </label>
         )}
+        <label className="block space-y-1 text-sm">
+          Daraja
+          <select className="field" data-testid="tier-select" value={form.tier} onChange={set("tier")}>
+            <option value="both">Ikkalasi (Standart va Premium)</option>
+            <option value="premium">Premium</option>
+            <option value="standard">Standart</option>
+          </select>
+        </label>
         <label className="block space-y-1 text-sm">
           Manba
           <input className="field" value={form.source} maxLength={300} onChange={set("source")} />

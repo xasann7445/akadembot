@@ -150,3 +150,10 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Qoʻshish nuqtasi `trackedAi`: har AI chaqiruvida slot (`aiSlot`) boʻyicha matn oʻqiladi va `system` oxiriga "\n\nQo'shimcha qoidalar:\n<matn>" qoʻshiladi (JSON sxemasi va promptlar tegmaydi; boʻsh boʻlsa hech narsa). Bazadan har safar oʻqiladi, shuning uchun deploy kerak emas.
 - "Asosiy promptni koʻrish": `baseSystemPrompt(slot)` (oʻzbekcha til bilan system prompt; foydalanuvchi prompti ish ma'lumotiga bogʻliq, koʻrsatilmaydi). Rollar `ROLES` ga chiqarildi, generatorlar shuni ishlatadi.
 - Audit: `ai.instructions` (oʻzgargan slotlar, eski/yangi matn 300 belgigacha).
+
+## Shablonlarni tozalash va daraja "Ikkalasi" (2026-12-13)
+- Kodda yozilgan 8 ta oddiy Standart shablon (`DECK_THEMES`: zumrad, tun, qum, dengiz, grafit, anor, binafsha, oq) va ularning faqat shu shablonlar uchun ishlatilgan bezak kodi (`decorate`) olib tashlandi. Ularning rasm/preview fayllari yoʻq edi (koddan chizilardi). Hujjat (insho/referat) shablonlari boshqa narsa, tegilmadi.
+- Qolgani: `templates/premium/*.pptx` dan import qilingan (17 ta) va admin yuklaganlar. "Tasodifiy" faqat yoqilgan va shu darajaga tegishli shablonlardan tanlaydi.
+- Eski ishlar: tayyor .pptx/.pdf fayllari saqlanadi (yuklab olinadi). Veb koʻrinish uchun dizayn topilmasa neytral `FALLBACK_THEME` ishlatiladi (xato yoʻq; ranglar eski dizayndan farq qiladi, chunki eski ranglar kodda saqlanmadi). Bazadagi eski nomlarga havola xato bermaydi.
+- Daraja: `Template.tier` endi `standard | premium | both`. Admin ichki shablonning ham darajasini oʻzgartira oladi (nomi emas). Ichki (git) shablonlar migratsiyada `both` ga oʻtkazildi; eski 8 ta ichki qator migratsiya va `ensureBuiltins` bilan oʻchiriladi.
+- Daraja uchun yoqilgan shablon qolmasa: `GET /api/templates/tiers` → `{standard, premium}`; wizard tier kartasini "Tez orada" qiladi va ochiq darajani avtomatik tanlaydi; server ish yaratishda `service_unavailable` (400) qaytaradi, shuning uchun ish xato bilan tugamaydi. Cheklov: AI yordamchi chat tier qadamida bu holatni hali dinamik hisobga olmaydi (server baribir rad etadi).

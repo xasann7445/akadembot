@@ -1,17 +1,22 @@
 import type { Template } from "@prisma/client";
-import { DECK_THEMES, PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type TemplateDto } from "@akadembot/shared";
+import { PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type TemplateDto } from "@akadembot/shared";
 import type { Db } from "../db.js";
 
 type Tier = "standard" | "premium";
+/** Admin tanlaydigan daraja: "both" — Standart ham, Premium ham. */
+export type TemplateTier = Tier | "both";
 
-const BUILTINS: { theme: DeckTheme; tier: Tier }[] = [
-  ...DECK_THEMES.map((theme) => ({ theme, tier: "standard" as const })),
-  ...PREMIUM_THEMES.map((theme) => ({ theme, tier: "premium" as const })),
-];
+/** Git dagi (templates/premium/*.pptx dan import qilingan) shablonlar; boshlangʻich daraja "both". */
+const BUILTINS: { theme: DeckTheme; tier: TemplateTier }[] = PREMIUM_THEMES.map((theme) => ({ theme, tier: "both" as const }));
 
 /** Git dagi shablonlar bazada qator sifatida turadi: yoqish/oʻchirish va tartiblash uchun. */
 export async function ensureBuiltins(db: Db): Promise<void> {
-  const have = new Set((await db.template.findMany({ where: { builtin: true }, select: { slug: true } })).map((t) => t.slug));
+  const rows = await db.template.findMany({ where: { builtin: true }, select: { slug: true } });
+  // Koddan olib tashlangan shablonlar qatori ham ketadi (eski ishlar fayllari va natijalari qoladi).
+  const known = new Set(BUILTINS.map((b) => b.theme.id));
+  const stale = rows.filter((t) => !known.has(t.slug)).map((t) => t.slug);
+  if (stale.length) await db.template.deleteMany({ where: { builtin: true, slug: { in: stale } } });
+  const have = new Set(rows.map((t) => t.slug));
   const missing = BUILTINS.filter((b) => !have.has(b.theme.id));
   if (!missing.length) return;
   const max = (await db.template.aggregate({ _max: { position: true } }))._max.position ?? -1;
@@ -45,7 +50,7 @@ export function themeOf(row: Template): DeckTheme | null {
 /** Saytda koʻrinadigan (tayyor va yoqilgan) shablonlar, tartib boʻyicha. */
 export async function visibleTemplates(db: Db, tier: Tier): Promise<{ row: Template; theme: DeckTheme }[]> {
   await ensureBuiltins(db);
-  const rows = await db.template.findMany({ where: { tier, status: "ready", enabled: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+  const rows = await db.template.findMany({ where: { tier: { in: [tier, "both"] }, status: "ready", enabled: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
   return rows.flatMap((row) => {
     const theme = themeOf(row);
     return theme ? [{ row, theme }] : [];
@@ -70,8 +75,8 @@ export async function findTheme(db: Db, slug: string): Promise<{ theme: DeckThem
   return { theme: findDeckTheme(slug), dynamic: false };
 }
 
-export function toPublicDto(row: Template, theme: DeckTheme): TemplateDto {
-  return { id: row.slug, name: theme.name, tier: row.tier as Tier, previews: theme.previews ?? null };
+export function toPublicDto(row: Template, theme: DeckTheme, tier: Tier): TemplateDto {
+  return { id: row.slug, name: theme.name, tier, previews: theme.previews ?? null };
 }
 
 /** Shablon bilan yaratilgan (oʻchirilmagan) taqdimot ishlari soni. */
@@ -84,7 +89,7 @@ export function toAdminDto(row: Template, usedBy = 0): AdminTemplateDto {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    tier: row.tier as Tier,
+    tier: row.tier as TemplateTier,
     status: row.status as AdminTemplateDto["status"],
     error: row.error,
     enabled: row.enabled,
@@ -98,4 +103,10 @@ export function toAdminDto(row: Template, usedBy = 0): AdminTemplateDto {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** Qaysi darajada kamida bitta yoqilgan shablon bor (yoʻq boʻlsa wizardda "Tez orada"). */
+export async function tierAvailability(db: Db): Promise<Record<Tier, boolean>> {
+  const [standard, premium] = await Promise.all([visibleTemplates(db, "standard"), visibleTemplates(db, "premium")]);
+  return { standard: standard.length > 0, premium: premium.length > 0 };
 }

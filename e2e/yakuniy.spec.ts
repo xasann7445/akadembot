@@ -28,7 +28,7 @@ async function presentationSteps(page: Page) {
     await next(page);
   }
   await choose(page, "density", /^Qisqa/);
-  await choose(page, "template", "Samarqand qumi");
+  await choose(page, "template", "Universal");
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");

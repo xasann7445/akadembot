@@ -1,7 +1,7 @@
 import { findLanguage } from "./languages.js";
 import type { L, Locale } from "./locale.js";
 import type { ServiceId } from "./services.js";
-import { DECK_THEMES, DOC_THEMES, PREMIUM_THEMES, RANDOM_TEMPLATE } from "./templates.js";
+import { DOC_THEMES, PREMIUM_THEMES, RANDOM_TEMPLATE } from "./templates.js";
 
 export type StepType =
   | "choice"
@@ -137,12 +137,7 @@ export function validateStep(step: WizardStep, value: AnswerValue | undefined): 
     case "templates": {
       // Taqdimot shablonlari bazada ham boʻlishi mumkin: serverda `resolveAnswers` roʻyxat bilan solishtiradi.
       if (step.templates !== "document") return typeof value === "string" && (value === RANDOM_TEMPLATE || /^[a-z0-9][a-z0-9-]{0,59}$/.test(value)) ? null : "invalid";
-      const ids =
-        step.templates === "document"
-          ? DOC_THEMES.map((t) => t.id)
-          : step.templates === "premium"
-            ? [...PREMIUM_THEMES.map((t) => t.id), RANDOM_TEMPLATE]
-            : [...DECK_THEMES.map((t) => t.id), RANDOM_TEMPLATE];
+      const ids = DOC_THEMES.map((t) => t.id);
       return typeof value === "string" && ids.includes(value) ? null : "invalid";
     }
     case "file": {
@@ -184,7 +179,7 @@ export function describeAnswer(step: WizardStep, value: AnswerValue | undefined,
     case "templates": {
       if (value === RANDOM_TEMPLATE) return { uz: "Tasodifiy", ru: "Случайный", en: "Random" }[locale];
       const themes: readonly { id: string; name: L }[] =
-        step.templates === "document" ? DOC_THEMES : step.templates === "premium" ? PREMIUM_THEMES : DECK_THEMES;
+        step.templates === "document" ? DOC_THEMES : PREMIUM_THEMES;
       return themes.find((t) => t.id === value)?.name[locale] ?? String(value);
     }
     case "file":

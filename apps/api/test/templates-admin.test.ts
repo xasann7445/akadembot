@@ -4,8 +4,9 @@ import JSZip from "jszip";
 import pptxModule from "pptxgenjs";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PREMIUM_THEMES, type AdminTemplateDto, type SlideData } from "@akadembot/shared";
+import { PREMIUM_THEMES, SAMPLE_SLIDES, type AdminTemplateDto, type SlideData } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
+import { buildPptx } from "../src/documents/pptx.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { LIMITS } from "../src/templates/import.js";
 import { mapFont } from "../src/templates/fonts.js";
@@ -125,7 +126,7 @@ describe("Admin: shablon yuklash", () => {
     await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0001" }).expect(400);
     // ichki Premium shablon yashirilsa wizardda yoʻq
     const rows = await list(admin);
-    const builtin = rows.find((t) => t.builtin && t.tier === "premium")!;
+    const builtin = rows.find((t) => t.builtin)!;
     await admin.patch(`/api/admin/templates/${builtin.id}`).send({ enabled: false }).expect(200);
     const visible = (await me.get("/api/templates?tier=premium").expect(200)).body.items as { id: string }[];
     expect(visible.map((t) => t.id)).not.toContain(builtin.slug);
@@ -287,5 +288,51 @@ describe("Shrift moslashtirish jadvali", () => {
     expect(mapFont("Noma'lum Serif Font", "body")).toBe("Cambria");
     expect(mapFont("Qandaydir Font", "head")).toBe("Trebuchet MS");
     expect(mapFont("", "body")).toBe("Calibri");
+  });
+
+  it("ichki shablonlar sukut boʻyicha ikkala darajada; admin darajani oʻzgartiradi", async () => {
+    const admin = await client(env);
+    const me = await rich();
+    const rows = await list(admin);
+    expect(rows.length).toBe(PREMIUM_THEMES.length);
+    expect(rows.every((t) => t.builtin && t.tier === "both")).toBe(true);
+    const ids = async (tier: string) => ((await me.get(`/api/templates?tier=${tier}`).expect(200)).body.items as { id: string }[]).map((t) => t.id);
+    expect(await ids("standard")).toHaveLength(rows.length);
+    expect(await ids("premium")).toHaveLength(rows.length);
+
+    const first = rows[0]!;
+    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "premium" }).expect(200);
+    expect(await ids("standard")).not.toContain(first.slug);
+    expect(await ids("premium")).toContain(first.slug);
+    const std = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", tier: "standard", density: "short", slides: 8, chapters: 4, template: first.slug };
+    await me.post("/api/jobs").send({ service: "presentation", answers: std, requestKey: "tier-key-0001" }).expect(400);
+    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "standard" }).expect(200);
+    expect(await ids("premium")).not.toContain(first.slug);
+    expect(await ids("standard")).toContain(first.slug);
+    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "yoq" }).expect(400);
+  }, 60_000);
+
+  it("daraja uchun yoqilgan shablon qolmasa: wizardda tez orada (tiers=false), ish yaratilmaydi", async () => {
+    const admin = await client(env);
+    const me = await rich();
+    const rows = await list(admin);
+    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: true, premium: true });
+    for (const t of rows) await admin.patch(`/api/admin/templates/${t.id}`).send({ tier: "premium" }).expect(200);
+    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: false, premium: true });
+    const std = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", tier: "standard", density: "short", slides: 8, chapters: 4, template: "random" };
+    const res = await me.post("/api/jobs").send({ service: "presentation", answers: std, requestKey: "tier-key-0002" }).expect(400);
+    expect(res.body.error).toBe("service_unavailable");
+    for (const t of rows) await admin.patch(`/api/admin/templates/${t.id}`).send({ enabled: false }).expect(200);
+    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: false, premium: false });
+    expect((await me.post("/api/jobs").send({ service: "presentation", answers: { ...std, tier: "premium" }, requestKey: "tier-key-0003" }).expect(400)).body.error).toBe("service_unavailable");
+  }, 90_000);
+
+  it("eski (olib tashlangan) Standart shablon: qatori tozalanadi, eski taqdimot xatosiz chiziladi", async () => {
+    const admin = await client(env);
+    await db.template.create({ data: { slug: "zumrad", name: "Zumrad", tier: "standard", status: "ready", enabled: true, builtin: true, position: 0 } });
+    expect((await list(admin)).map((t) => t.slug)).not.toContain("zumrad");
+    expect(await db.template.count({ where: { slug: "zumrad" } })).toBe(0);
+    const buffer = await buildPptx({ title: "Eski", theme: "zumrad", slides: [SAMPLE_SLIDES[0]!, SAMPLE_SLIDES[2]!] }, new Map());
+    expect(Object.keys((await JSZip.loadAsync(buffer)).files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))).toHaveLength(2);
   });
 });

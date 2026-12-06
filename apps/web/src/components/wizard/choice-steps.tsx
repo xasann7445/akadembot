@@ -5,7 +5,6 @@ import { Check, Search, Shuffle } from "lucide-react";
 import {
   formatSom,
   CONTENT_LANGUAGES,
-  DECK_THEMES,
   DOC_THEMES,
   findDeckTheme,
   RANDOM_TEMPLATE,
@@ -43,9 +42,22 @@ export function Choices({
     onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   };
   const compare = step.options!.some((o) => o.features);
+  // Taqdimot darajasi: yoqilgan shablon qolmagan daraja "Tez orada" boʻladi.
+  const [tiers, setTiers] = useState<Record<string, boolean> | null>(null);
+  const isTier = step.id === "tier";
+  useEffect(() => {
+    if (isTier) api<Record<string, boolean>>("/templates/tiers").then(setTiers).catch(() => {});
+  }, [isTier]);
+  const options = step.options!.map((o) => (isTier && tiers && tiers[o.value] === false ? { ...o, soon: true } : o));
+  useEffect(() => {
+    if (!isTier || !tiers || multi || tiers[String(value)] !== false) return;
+    const other = options.find((o) => !o.soon);
+    if (other) onChange(other.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tiers]);
   return (
     <div className={`grid gap-2 ${compare ? "sm:grid-cols-2 sm:items-stretch" : "sm:grid-cols-2"}`} role={multi ? "group" : "radiogroup"}>
-      {step.options!.map((option) => {
+      {options.map((option) => {
         const active = selected.includes(option.value);
         const price = option.priceKey && prices ? prices[option.priceKey as SettingKey] : null;
         return (
@@ -197,7 +209,7 @@ function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: str
         </span>
       </button>
       {(items ?? []).map((item) => {
-        const theme = { ...(item.previews ? DECK_THEMES[0]! : findDeckTheme(item.id)), name: item.name, previews: item.previews ?? undefined };
+        const theme = { ...findDeckTheme(item.id), name: item.name, previews: item.previews ?? undefined };
         return (
         <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} onClick={() => onChange(item.id)} className={`${tile(value === item.id)} p-2`}>
           <span className="grid grid-cols-3 gap-1">

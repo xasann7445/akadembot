@@ -194,7 +194,7 @@ export interface AdminTemplateDto {
   id: string;
   slug: string;
   name: string;
-  tier: "standard" | "premium";
+  tier: "standard" | "premium" | "both";
   status: TemplateStatus;
   error: string | null;
   enabled: boolean;

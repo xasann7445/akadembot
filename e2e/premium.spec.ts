@@ -38,7 +38,7 @@ for (const view of [
     await stepIs(page, "chapters");
     await next(page);
     await choose(page, "density", /Batafsil/);
-    // Premium: faqat Premium shablonlar toʻplami (rasm previewlar bilan)
+    // Premium: faqat import qilingan shablonlar (rasm previewlar bilan); eski oddiy shablonlar yoʻq
     await stepIs(page, "premiumTemplate");
     await expect(page.locator('[data-step="template"]')).toHaveCount(0);
     await expect(page.getByRole("radio", { name: "Biologiya" })).toBeVisible();

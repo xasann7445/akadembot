@@ -34,7 +34,7 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await choose(page, "density", /^Qisqa/);
   await stepIs(page, "template");
   await shot(page, "05-shablonlar", true);
-  await choose(page, "template", "Samarqand qumi");
+  await choose(page, "template", "Universal");
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");

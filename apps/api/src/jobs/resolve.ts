@@ -12,7 +12,8 @@ export async function resolveAnswers(db: Db, userId: string, wizard: WizardConfi
     const picked = premium ? resolved.premiumTemplate : resolved.template;
     // Faqat tayyor va saytda yoqilgan shablonlar (git dagi va admin yuklaganlar).
     const slug = await pickTemplate(db, premium ? "premium" : "standard", !picked || picked === RANDOM_TEMPLATE ? undefined : String(picked));
-    if (!slug) throw new HttpError(400, premium && !picked ? "service_unavailable" : "invalid_input");
+    // Daraja uchun yoqilgan shablon yoʻq: ish yaratilmaydi (wizardda bu daraja "Tez orada").
+    if (!slug) throw new HttpError(400, !picked || picked === RANDOM_TEMPLATE ? "service_unavailable" : "invalid_input");
     resolved.template = slug;
     delete resolved.premiumTemplate;
   }

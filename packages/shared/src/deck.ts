@@ -148,49 +148,6 @@ function builder(theme: DeckTheme) {
 
 type Builder = ReturnType<typeof builder>;
 
-function decorate({ shape }: Builder, t: DeckTheme) {
-  switch (t.decor) {
-    case "premium":
-      break;
-    case "bar":
-      shape("rect", 0, 0, 0.22, SLIDE_H, t.accent);
-      shape("rect", 0.22, 0.65, 0.12, 0.85, t.accent2);
-      break;
-    case "band":
-      shape("rect", 0, 0, SLIDE_W, 0.2, t.accent);
-      shape("rect", 0, SLIDE_H - 0.12, SLIDE_W, 0.12, t.accent2);
-      break;
-    case "circles":
-      shape("ellipse", 11.4, -1.3, 3.2, 3.2, t.accent, { transparency: 70 });
-      shape("ellipse", -1.1, 6.1, 2.6, 2.6, t.accent2, { transparency: 75 });
-      break;
-    case "frame":
-      shape("rect", 0.25, 0.25, SLIDE_W - 0.5, 0.04, t.accent2);
-      shape("rect", 0.25, SLIDE_H - 0.29, SLIDE_W - 0.5, 0.04, t.accent2);
-      shape("rect", 0.25, 0.25, 0.04, SLIDE_H - 0.5, t.accent2);
-      shape("rect", SLIDE_W - 0.29, 0.25, 0.04, SLIDE_H - 0.5, t.accent2);
-      break;
-    case "corner":
-      shape("rect", SLIDE_W - 2.2, 0, 2.2, 0.14, t.accent);
-      shape("rect", SLIDE_W - 0.14, 0, 0.14, 1.4, t.accent);
-      shape("rect", 0, SLIDE_H - 0.14, 2.2, 0.14, t.accent2);
-      break;
-    case "split":
-      shape("rect", SLIDE_W - 1.1, 0, 1.1, 0.55, t.accent);
-      shape("rect", 0, SLIDE_H - 0.18, SLIDE_W, 0.18, t.accent);
-      break;
-    case "stripes":
-      shape("rect", 0.7, 0.25, 0.9, 0.09, t.accent);
-      shape("rect", 1.7, 0.25, 0.45, 0.09, t.accent2);
-      shape("rect", SLIDE_W - 2, SLIDE_H - 0.3, 1.3, 0.09, t.accent);
-      break;
-    case "dots":
-      for (let row = 0; row < 3; row++)
-        for (let col = 0; col < 6; col++) shape("ellipse", 11.35 + col * 0.26, 0.3 + row * 0.26, 0.07, 0.07, t.accent2);
-      break;
-  }
-}
-
 const heading = (b: Builder, t: DeckTheme, title: string, box?: PremiumRole["titleBox"]) => {
   if (!box) {
     b.text([title], 0.75, 0.5, 10.4, 1.15, 34, 22, { color: t.title, font: t.headFont, bold: true, valign: "middle" });
@@ -259,7 +216,6 @@ export function layoutSlide(slide: SlideData, baseTheme: DeckTheme, index: numbe
   }
 
   deco();
-  decorate(b, t);
 
   switch (slide.layout) {
     case "title": {

@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DECK_THEMES, DEFAULT_SETTINGS, PREMIUM_LAYOUTS, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
+import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_LAYOUTS, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -49,7 +49,7 @@ describe("taqdimot", () => {
     expect(job.result.slides[1].layout).toBe("agenda");
     expect(job.result.slides.at(-2).layout).toBe("conclusion");
     expect(job.result.slides.at(-1).layout).toBe("thanks");
-    expect(DECK_THEMES.map((t) => t.id)).toContain(job.result.theme);
+    expect(PREMIUM_THEMES.map((t) => t.id)).toContain(job.result.theme);
     expect(job.pdfAvailable).toBe(false);
 
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
@@ -107,9 +107,9 @@ describe("taqdimot", () => {
     expect(res.body.error).toBe("pdf_unavailable");
   });
 
-  it("8 ta shablonning har biri barcha maketlarni chiza oladi", async () => {
+  it("har bir shablon (va zaxira dizayn) barcha maketlarni chiza oladi", async () => {
     const layouts = DECK_LAYOUTS;
-    for (const theme of DECK_THEMES) {
+    for (const theme of [...PREMIUM_THEMES, FALLBACK_THEME]) {
       const slides = layouts.map((layout) => ({ ...SAMPLE_SLIDES[2]!, layout }));
       const buffer = await buildPptx({ title: "T", theme: theme.id, slides }, new Map());
       expect(slideFiles(await JSZip.loadAsync(buffer))).toHaveLength(layouts.length);
@@ -232,12 +232,13 @@ describe("Premium daraja", () => {
     expect(Object.keys(zip.files).filter((n) => /^ppt\/media\/.+/.test(n)).length).toBeGreaterThan(0);
   });
 
-  it("Premium shablonni oʻzi tanlaydi; Standart shablon Premiumga yaramaydi", async () => {
+  it("Premium shablonni oʻzi tanlaydi; oʻchirilgan shablon nomi qabul qilinmaydi", async () => {
     const pick = PREMIUM_THEMES[1]!.id;
     const { me, job: created } = await rich({ premiumTemplate: pick });
     expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: pick });
     await me.post("/api/jobs").send({ service: "presentation", answers: premium({ premiumTemplate: "zumrad" }), requestKey: "premium-key-009" }).expect(400);
-    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: PREMIUM_THEMES[0]!.id }), requestKey: "premium-key-010" }).expect(400);
+    // Oʻchirilgan (endi yoʻq) Standart shablon nomi qabul qilinmaydi
+    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "zumrad" }), requestKey: "premium-key-010" }).expect(400);
   });
 
   it("Standartda yangi slayd turlari chiqmaydi", async () => {
