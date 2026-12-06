@@ -11,7 +11,6 @@ export interface MeDto {
   realBalance: number;
   bonusBalance: number;
   isAdmin: boolean;
-  isNew: boolean;
   linked: { telegram: boolean; google: boolean };
   unreadNotifications: number;
   /** false: AI sozlanmagan, yangi ish qabul qilinmaydi */
@@ -39,6 +38,8 @@ export interface DraftDto {
 export interface DashboardDto {
   stats: { done: number; active: number; thisMonth: number };
   signupBonus: number;
+  /** Bonus banneri: faqat bir marta keladi, server oʻsha zahoti belgilaydi */
+  bonusBanner: { amount: number } | null;
   drafts: { id: string; service: ServiceId; title: string | null; step: number; updatedAt: string }[];
   files: { id: string; jobId: string; name: string; kind: string; createdAt: string }[];
 }

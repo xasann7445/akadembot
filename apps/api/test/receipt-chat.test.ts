@@ -102,12 +102,13 @@ describe("Chekni botga yuborish", () => {
     await tg.bot.handleUpdate(startMsg(alice, codeOf(created.url)));
     await tg.bot.handleUpdate(photo(alice, "photos/a.jpg"));
     expect(reply(tg, alice.id)).toBe("✅ Chek qabul qilindi, tekshirilmoqda");
+    // Adminlarga xabar fonda ketadi: keyingi soʻrovlar bilan poygalashmasin
+    await vi.waitFor(() => expect(tg.calls.filter((c) => c.method === "sendPhoto")).toHaveLength(2));
     const topUp = await db.topUpRequest.findFirstOrThrow();
     expect(topUp).toMatchObject({ amount: 25_000, status: "PENDING", userId: (await m.get("/api/me")).body.id });
     expect(topUp.receiptPath).toBeTruthy();
     expect((await db.topUpIntent.findFirstOrThrow()).topUpId).toBe(topUp.id);
     // Mavjud admin oqimi: har bir adminga rasm va tugmalar
-    await vi.waitFor(() => expect(tg.calls.filter((c) => c.method === "sendPhoto")).toHaveLength(2));
     for (const admin of [1001, 1002]) {
       const sent = tg.to(admin, "sendPhoto")[0]!.body;
       expect(String(sent.caption)).toContain("💵 Summa: 25 000 soʻm");

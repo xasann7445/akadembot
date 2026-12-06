@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, CircleCheck, FileText, Gift, LoaderCircle, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, FileText, Gift, LoaderCircle, Wallet, X } from "lucide-react";
 import { formatSom, SERVICES, type DashboardDto, type ServiceCategory } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
@@ -20,10 +20,15 @@ export default function HomePage() {
   const { t } = usePreferences();
   const [data, setData] = useState<DashboardDto | null>(null);
   const [failed, setFailed] = useState(false);
+  // Server banner faqat bir marta beradi; keyingi (takroriy) soʻrov uni oʻchirib yubormasligi kerak.
+  const [bonus, setBonus] = useState<number | null>(null);
 
   const load = useCallback(() => {
     setFailed(false);
-    api<DashboardDto>("/dashboard").then(setData, () => setFailed(true));
+    api<DashboardDto>("/dashboard").then((d) => {
+      setData(d);
+      if (d.bonusBanner) setBonus(d.bonusBanner.amount);
+    }, () => setFailed(true));
   }, []);
   useEffect(load, [load]);
   useEffect(() => void refresh(), [refresh]);
@@ -85,13 +90,21 @@ export default function HomePage() {
         </ul>
       </section>
 
-      {me.isNew && me.bonusBalance > 0 && (
-        <aside className="flex items-center gap-4 rounded-2xl bg-accent-soft p-4">
+      {bonus !== null && (
+        <aside className="relative flex items-center gap-4 rounded-2xl bg-accent-soft p-4 pr-12" data-testid="bonus-banner">
           <Gift className="size-8 shrink-0 text-accent" aria-hidden="true" />
           <div>
-            <p className="font-semibold">{fill(t.home.bonusTitle, { amount: formatSom(me.bonusBalance) })}</p>
+            <p className="font-semibold">{fill(t.home.bonusTitle, { amount: formatSom(bonus) })}</p>
             <p className="text-sm text-muted">{t.home.bonusText}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setBonus(null)}
+            aria-label={t.nav.close}
+            className="absolute right-2 top-2 grid size-9 place-items-center rounded-full text-muted hover:bg-bg"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </aside>
       )}
 

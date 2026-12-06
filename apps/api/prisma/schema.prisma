@@ -83,6 +83,8 @@ model User {
   bonusBalance Int      @default(0)
   referrerId   String?
   blockedAt    DateTime?
+  /// Bosh sahifadagi bonus banneri koʻrsatilgan payt (bir marta)
+  bonusBannerSeenAt DateTime?
   referrer     User?    @relation("Referrals", fields: [referrerId], references: [id], onDelete: SetNull)
   invitees     User[]   @relation("Referrals")
   createdAt    DateTime @default(now())

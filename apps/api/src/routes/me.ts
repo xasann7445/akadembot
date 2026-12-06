@@ -13,7 +13,7 @@ const settingsBody = z
   .partial()
   .strict();
 
-export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: number, available: boolean): MeDto {
+export function toMeDto(user: SessionUser, env: Env, unread: number, available: boolean): MeDto {
   const telegram = user.accounts.find((a) => a.provider === "TELEGRAM");
   return {
     id: user.id,
@@ -24,7 +24,6 @@ export function toMeDto(user: SessionUser, env: Env, unread: number, jobCount: n
     realBalance: user.realBalance,
     bonusBalance: user.bonusBalance,
     isAdmin: isAdmin(user, env),
-    isNew: jobCount === 0,
     linked: { telegram: Boolean(telegram), google: user.accounts.some((a) => a.provider === "GOOGLE") },
     unreadNotifications: unread,
     generationAvailable: available,
@@ -36,11 +35,8 @@ export function meRoutes(db: Db, env: Env, available: boolean) {
 
   router.get("/me", requireAuth, async (req, res) => {
     const userId = req.user!.id;
-    const [unread, jobCount] = await Promise.all([
-      db.notification.count({ where: { userId, readAt: null } }),
-      db.job.count({ where: { userId } }),
-    ]);
-    res.json(toMeDto(req.user!, env, unread, jobCount, available));
+    const unread = await db.notification.count({ where: { userId, readAt: null } });
+    res.json(toMeDto(req.user!, env, unread, available));
   });
 
   router.patch("/me", requireAuth, async (req, res) => {
@@ -65,9 +61,21 @@ export function meRoutes(db: Db, env: Env, available: boolean) {
       getSetting(db, "signup.bonus"),
     ]);
 
+    // Bir martalik banner: belgini atomik qoʻyamiz, shunda boshqa qurilma yoki Mini Appʻda takror chiqmaydi.
+    let bonusBanner: DashboardDto["bonusBanner"] = null;
+    const user = req.user!;
+    if (!user.bonusBannerSeenAt && user.bonusBalance > 0) {
+      const marked = await db.user.updateMany({
+        where: { id: userId, bonusBannerSeenAt: null },
+        data: { bonusBannerSeenAt: new Date() },
+      });
+      if (marked.count === 1) bonusBanner = { amount: user.bonusBalance };
+    }
+
     const body: DashboardDto = {
       stats: { done, active, thisMonth },
       signupBonus,
+      bonusBanner,
       drafts: drafts.map((d) => ({
         id: d.id,
         service: d.service as ServiceId,
