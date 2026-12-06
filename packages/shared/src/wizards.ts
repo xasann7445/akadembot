@@ -136,6 +136,20 @@ export const essayWizard: WizardConfig = {
   ],
 };
 
+/** Taqdimotda reja: standart "Rejasiz" (reja slaydi yoʻq, tuzilmani AI belgilaydi). */
+const presentationPlanSteps: WizardStep[] = [
+  {
+    ...planSteps[0]!,
+    default: "none",
+    options: [
+      option("ai", "🤖 AI tuzsin", "🤖 Пусть составит ИИ", "🤖 Let AI write it", { hint: l("Mavzuga mos reja tuziladi va reja slaydi qoʻshiladi", "План составится по теме, будет слайд с планом", "An outline is built and added as a slide") }),
+      option("manual", "✍️ Oʻzim yozaman", "✍️ Напишу сам", "✍️ I will write it", { hint: l("Oʻqituvchi bergan reja boʻlsa", "Если план дал преподаватель", "If your teacher gave you one") }),
+      option("none", "⏭ Rejasiz", "⏭ Без плана", "⏭ No outline", { hint: l("Reja slaydisiz; tuzilmani AI oʻzi belgilaydi", "Без слайда с планом; структуру выберет ИИ", "No outline slide; AI decides the structure") }),
+    ],
+  },
+  planSteps[1]!,
+];
+
 export const presentationWizard: WizardConfig = {
   service: "presentation",
   steps: [
@@ -156,7 +170,7 @@ export const presentationWizard: WizardConfig = {
     }),
     author,
     teacher,
-    ...planSteps,
+    ...presentationPlanSteps,
     {
       id: "tier",
       type: "choice",
@@ -187,6 +201,7 @@ export const presentationWizard: WizardConfig = {
     },
     {
       id: "chapters",
+      showIf: { field: "planMode", equals: "ai" },
       type: "slider",
       title: l("Nechta bob boʻlsin?", "Сколько разделов?", "How many chapters?"),
       label: l("Boblar soni", "Разделов", "Chapters"),

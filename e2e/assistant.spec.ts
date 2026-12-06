@@ -23,8 +23,9 @@ test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(chat).toContainText("Oʻqituvchi ism-sharifi? (ixtiyoriy, oʻtkazib yuborish mumkin)");
   await step("teacher").getByRole("button", { name: "Oʻtkazib yuborish" }).click();
-  for (const id of ["planMode", "tier"]) await step(id).getByRole("button", { name: /Standartini qoldirish/ }).click();
-  await step("chapters").getByRole("button", { name: "Tanlash" }).click();
+  // Chatda reja soʻralmaydi (standart: rejasiz), boblar soni ham yoʻq
+  await expect(step("planMode")).toHaveCount(0);
+  await step("tier").getByRole("button", { name: /Standartini qoldirish/ }).click();
   await step("density").getByRole("button", { name: /Standartini qoldirish/ }).click();
   await step("template").getByRole("button", { name: "Tanlash" }).click();
 

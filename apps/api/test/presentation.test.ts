@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { DECK_LAYOUTS, DECK_THEMES, DEFAULT_SETTINGS, PREMIUM_LAYOUTS, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
+import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DECK_THEMES, DEFAULT_SETTINGS, PREMIUM_LAYOUTS, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -67,6 +67,33 @@ describe("taqdimot", () => {
     await me.get(`/api/jobs/${job.id}/images/..%2F..%2Fsecret.png`).expect(404);
     const other = await client(env, "begona");
     await other.get(`/api/jobs/${job.id}/images/${slide.image}`).expect(404);
+  });
+
+  it("Rejasiz (standart): reja slaydi yoʻq, sahifa soni oʻzgarmaydi", async () => {
+    const wizardDefault = defaultAnswers(presentationWizard);
+    expect(wizardDefault.planMode).toBe("none");
+    expect(visibleSteps(presentationWizard, wizardDefault).map((s) => s.id)).not.toContain("chapters");
+    expect(visibleSteps(presentationWizard, { ...wizardDefault, planMode: "ai" }).map((s) => s.id)).toContain("chapters");
+    for (const extra of [{ planMode: "none", slides: 10 }, { planMode: "none", slides: 10, tier: "premium", premiumTemplate: "random" }]) {
+      const me = await client(env, `rejasiz-${"tier" in extra ? "p" : "s"}`);
+      await db.user.update({ where: { id: me.id }, data: { realBalance: 20_000 } });
+      const created = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: `plan-key-${"tier" in extra ? "p" : "s"}001` }).expect(201)).body;
+      await processNextJob(deps);
+      const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
+      const layouts = (job.result.slides as SlideData[]).map((x) => x.layout);
+      expect(layouts).toHaveLength(10);
+      expect(layouts).not.toContain("agenda");
+      expect(layouts[0]).toBe("title");
+      expect(layouts.at(-1)).toBe("thanks");
+      expect(layouts.at(-2)).toBe("conclusion");
+    }
+  });
+
+  it("AI tuzsin: reja slaydi bor, jami sahifa soni oʻzgarmaydi", async () => {
+    const { job } = await generate({ planMode: "ai", slides: 10 });
+    const layouts = (job.result.slides as SlideData[]).map((x) => x.layout);
+    expect(layouts).toHaveLength(10);
+    expect(layouts[1]).toBe("agenda");
   });
 
   it("foydalanuvchi rejasi reja slaydiga tushadi", async () => {

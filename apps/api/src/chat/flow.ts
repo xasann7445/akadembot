@@ -65,7 +65,10 @@ export function findStep(state: ChatState, stepId: string | null): WizardStep | 
 }
 
 const stepsToAsk = (state: ChatState) =>
-  visibleSteps(findWizard(state.service!)!, state.answers).filter((s) => !SILENT.has(s.id) && s.type !== "summary");
+  visibleSteps(findWizard(state.service!)!, state.answers).filter(
+    // Taqdimotda reja chatda soʻralmaydi: standart "Rejasiz".
+    (s) => !SILENT.has(s.id) && !(s.id === "planMode" && state.service === "presentation") && s.type !== "summary",
+  );
 
 /** Keyingi javobsiz savolga oʻtadi; savol qolmasa tasdiqlashga. */
 export function advance(state: ChatState): ChatState {

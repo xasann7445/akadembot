@@ -152,7 +152,7 @@ describe("taqdimotning doimiy sarlavhalari", () => {
       },
     };
     const me = await client(env);
-    const answers = { language, topic: "Quyosh energiyasi", refine: "no", slides: 8 };
+    const answers = { language, topic: "Quyosh energiyasi", refine: "no", slides: 8, planMode: "ai" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "title-key-0001" }).expect(201)).body;
     await processNextJob({ db, env, ai: english });
     const { result, words } = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;

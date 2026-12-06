@@ -52,7 +52,7 @@ describe("chat orqali buyurtma", () => {
       asked.push(thread.state.stepId);
       thread = await post(me, id, "answer", { stepId: thread.state.stepId, value: null });
     }
-    expect(asked).toEqual(["planMode", "tier", "chapters", "density", "template"]);
+    expect(asked).toEqual(["tier", "density", "template"]);
     expect(thread.state.phase).toBe("confirm");
     expect(await db.job.count()).toBe(0);
 

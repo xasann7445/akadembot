@@ -3,277 +3,6 @@ import type { DeckTheme } from "./templates.js";
 // Bu fayl `npm run templates:import` bilan yaratiladi (templates/premium/*.pptx). Qoʻlda tahrir qilmang.
 export const PREMIUM_THEME_DATA: DeckTheme[] = [
  {
-  "id": "russian-language",
-  "name": {
-   "uz": "Rus tili",
-   "ru": "Русский язык",
-   "en": "Russian language"
-  },
-  "bg": "46285C",
-  "surface": "F5F5F5",
-  "title": "46285C",
-  "text": "222222",
-  "accent": "956C8C",
-  "accent2": "BA9FB4",
-  "onAccent": "FFFFFF",
-  "headFont": "Brusher",
-  "bodyFont": "Glacial Indifference",
-  "decor": "premium",
-  "premium": {
-   "cover": {
-    "bg": "46285C",
-    "surface": "F5F5F5",
-    "title": "46285C",
-    "text": "222222",
-    "accent": "956C8C",
-    "accent2": "BA9FB4",
-    "onAccent": "FFFFFF",
-    "deco": [
-     {
-      "kind": "picture",
-      "x": 0.6896758168744531,
-      "y": 0.7104904029418196,
-      "w": 11.953648366251093,
-      "h": 6.078831694116361,
-      "asset": "russian-language/s1-0.png"
-     },
-     {
-      "kind": "picture",
-      "x": 9.91405150092957,
-      "y": 4.173720384623797,
-      "w": 3.202099881342957,
-      "h": 3.1555240553915134,
-      "asset": "russian-language/s1-2.png"
-     },
-     {
-      "kind": "picture",
-      "x": 0.22446507939632546,
-      "y": 0.3236773846784777,
-      "w": 3.04090895641951,
-      "h": 2.056760332403762,
-      "asset": "russian-language/s1-3.png"
-     },
-     {
-      "kind": "picture",
-      "x": 0,
-      "y": 4.173720384623797,
-      "w": 4.565037518919509,
-      "h": 3.326279615376203,
-      "asset": "russian-language/s1-4.png"
-     },
-     {
-      "kind": "picture",
-      "x": 9.827330134459755,
-      "y": 0,
-      "w": 3.505669865540245,
-      "h": 3.1177464930008747,
-      "asset": "russian-language/s1-5.png"
-     }
-    ],
-    "titleBox": {
-     "x": 3.15,
-     "y": 2.21,
-     "w": 7.03,
-     "h": 2.92,
-     "align": "center"
-    }
-   },
-   "content": {
-    "bg": "46285C",
-    "surface": "F5F5F5",
-    "title": "46285C",
-    "text": "222222",
-    "accent": "956C8C",
-    "accent2": "BA9FB4",
-    "onAccent": "FFFFFF",
-    "deco": [
-     {
-      "kind": "picture",
-      "x": 0.6896758168744531,
-      "y": 0.7104904029418196,
-      "w": 11.953648366251093,
-      "h": 6.078831694116361,
-      "asset": "russian-language/s1-0.png"
-     }
-    ],
-    "titleBox": {
-     "x": 1.74,
-     "y": 1.29,
-     "w": 7.86,
-     "h": 1.43,
-     "align": "left"
-    }
-   },
-   "closing": {
-    "bg": "46285C",
-    "surface": "F5F5F5",
-    "title": "46285C",
-    "text": "222222",
-    "accent": "320611",
-    "accent2": "956C8C",
-    "onAccent": "FFFFFF",
-    "deco": [
-     {
-      "kind": "picture",
-      "x": 0.6896758168744531,
-      "y": 0.7104904029418196,
-      "w": 11.953648366251093,
-      "h": 6.078831694116361,
-      "asset": "russian-language/s1-0.png"
-     },
-     {
-      "kind": "picture",
-      "x": 7.155025261045494,
-      "y": 2.0896502946194224,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 7.155025261045494,
-      "y": 3.0245073542213468,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 6.666499999999999,
-      "y": 2.0896502946194224,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 6.666499999999999,
-      "y": 3.0245073542213468,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 7.155025261045494,
-      "y": 3.9562958116251092,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 6.666499999999999,
-      "y": 3.9562958116251092,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 7.155025261045494,
-      "y": 4.8880849980861765,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 6.666499999999999,
-      "y": 4.8880849980861765,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 10.105290522692476,
-      "y": 2.0896502946194224,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 10.105290522692476,
-      "y": 3.0245073542213468,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 9.61676526164698,
-      "y": 2.0942717888779527,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 9.61676526164698,
-      "y": 3.0245073542213468,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 10.105290522692476,
-      "y": 3.9562958116251092,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 9.61676526164698,
-      "y": 3.9562958116251092,
-      "w": 0.48852526104549426,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-6.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 10.105290522692476,
-      "y": 4.8880849980861765,
-      "w": 1.7602170025153103,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-2.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 9.61676526164698,
-      "y": 4.8880849980861765,
-      "w": 0.660539770723972,
-      "h": 0.5220772072944007,
-      "asset": "russian-language/s15-32.jpg"
-     },
-     {
-      "kind": "picture",
-      "x": 2.355510518755468,
-      "y": 4.058118142060367,
-      "w": 3.1235191687445316,
-      "h": 3.1178398123359576,
-      "asset": "russian-language/s15-34.png"
-     }
-    ],
-    "titleBox": {
-     "x": 1.74,
-     "y": 1.29,
-     "w": 4.22,
-     "h": 1.43,
-     "align": "left"
-    }
-   }
-  },
-  "previews": [
-   "/premium/russian-language/preview-1.jpg",
-   "/premium/russian-language/preview-2.jpg",
-   "/premium/russian-language/preview-3.jpg"
-  ]
- },
- {
   "id": "algebra",
   "name": {
    "uz": "Algebra",
@@ -633,6 +362,261 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   ]
  },
  {
+  "id": "beige-and-sage-green",
+  "name": {
+   "uz": "Bej va yashil",
+   "ru": "Бежевый и зелёный",
+   "en": "Beige and sage"
+  },
+  "bg": "FFFFFF",
+  "surface": "FFFFFF",
+  "title": "A16C1E",
+  "text": "62410F",
+  "accent": "62410F",
+  "accent2": "998463",
+  "onAccent": "FFFFFF",
+  "headFont": "Vintage Goods",
+  "bodyFont": "Della Respira",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "FFFFFF",
+    "surface": "FFFFFF",
+    "title": "62410F",
+    "text": "62410F",
+    "accent": "A16C1E",
+    "accent2": "C29F6D",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "beige-and-sage-green/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 5.374142400153106,
+      "y": 6.165447347276903,
+      "w": 7.958857599846894,
+      "h": 1.3345526527230973,
+      "asset": "beige-and-sage-green/s1-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 10.832025051454504,
+      "y": 0,
+      "w": 2.5009749485454957,
+      "h": 3.3698982526246715,
+      "asset": "beige-and-sage-green/s1-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 6.864910029418198,
+      "y": 1.587650596456693,
+      "w": 5.087660790135608,
+      "h": 4.324511307086614,
+      "asset": "beige-and-sage-green/s1-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 6.638677715113736,
+      "h": 2.528848267443132,
+      "asset": "beige-and-sage-green/s1-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 5.423517806157042,
+      "w": 2.5927392043963255,
+      "h": 2.076482193842958,
+      "asset": "beige-and-sage-green/s1-5.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 1.6300766282261585,
+      "h": 3.7499062499999996,
+      "asset": "beige-and-sage-green/s1-6.png"
+     },
+     {
+      "kind": "picture",
+      "x": 10.693998464293525,
+      "y": 5.785682855041557,
+      "w": 2.639001535706475,
+      "h": 1.714317144958443,
+      "asset": "beige-and-sage-green/s1-7.png"
+     },
+     {
+      "kind": "picture",
+      "x": 3.44076918421916,
+      "y": 2.814603007327209,
+      "w": 0.5904321621281716,
+      "h": 4.685396992672791,
+      "asset": "beige-and-sage-green/s1-8.png"
+     }
+    ],
+    "titleBox": {
+     "x": 0.1,
+     "y": 2.91,
+     "w": 6.31,
+     "h": 2.13,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "FFFFFF",
+    "surface": "FFFFFF",
+    "title": "A16C1E",
+    "text": "62410F",
+    "accent": "62410F",
+    "accent2": "998463",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "beige-and-sage-green/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 7.949998283275047,
+      "h": 1.5213741356559334,
+      "asset": "beige-and-sage-green/s2-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 1.4368163948482542,
+      "y": 0,
+      "w": 4.619884433164442,
+      "h": 2.4082444771906477,
+      "asset": "beige-and-sage-green/s2-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0.1778221801727909,
+      "y": 0.16567389829396326,
+      "w": 1.015247292432196,
+      "h": 2.6370053768044617,
+      "asset": "beige-and-sage-green/s2-7.png"
+     },
+     {
+      "kind": "picture",
+      "x": 1.1006191738298337,
+      "y": 0.314438041447944,
+      "w": 2.0130307461723533,
+      "h": 1.5097734241579177,
+      "asset": "beige-and-sage-green/s2-8.png"
+     }
+    ],
+    "titleBox": {
+     "x": 3.05,
+     "y": 1.01,
+     "w": 7.24,
+     "h": 1.66,
+     "align": "center"
+    }
+   },
+   "closing": {
+    "bg": "FFFFFF",
+    "surface": "FFFFFF",
+    "title": "A16C1E",
+    "text": "62410F",
+    "accent": "62410F",
+    "accent2": "998463",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "beige-and-sage-green/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 5.374142400153106,
+      "y": 6.165447347276903,
+      "w": 7.958857599846894,
+      "h": 1.3345526527230973,
+      "asset": "beige-and-sage-green/s1-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 9.501953317202537,
+      "y": 0.2554485567585302,
+      "w": 3.5019873970909883,
+      "h": 3.848337734908136,
+      "asset": "beige-and-sage-green/s10-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 6.638677715113736,
+      "h": 2.528848267443132,
+      "asset": "beige-and-sage-green/s1-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0.7221589651137358,
+      "y": 4.010578502351269,
+      "w": 2.797683774442257,
+      "h": 3.1085370411198596,
+      "asset": "beige-and-sage-green/s10-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 1.6300766282261585,
+      "h": 3.7499062499999996,
+      "asset": "beige-and-sage-green/s1-6.png"
+     },
+     {
+      "kind": "picture",
+      "x": 10.693998464293525,
+      "y": 5.785682855041557,
+      "w": 2.639001535706475,
+      "h": 1.714317144958443,
+      "asset": "beige-and-sage-green/s1-7.png"
+     },
+     {
+      "kind": "picture",
+      "x": 6.371284283464567,
+      "y": 2.435651413987314,
+      "w": 0.5904321621281714,
+      "h": 4.7694309216426065,
+      "asset": "beige-and-sage-green/s10-7.png"
+     }
+    ],
+    "titleBox": {
+     "x": 1.95,
+     "y": 1.67,
+     "w": 9.42,
+     "h": 3.18,
+     "align": "center"
+    }
+   }
+  },
+  "previews": [
+   "/premium/beige-and-sage-green/preview-1.jpg",
+   "/premium/beige-and-sage-green/preview-2.jpg",
+   "/premium/beige-and-sage-green/preview-3.jpg"
+  ]
+ },
+ {
   "id": "biology",
   "name": {
    "uz": "Biologiya",
@@ -857,6 +841,259 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
    "/premium/biology/preview-1.jpg",
    "/premium/biology/preview-2.jpg",
    "/premium/biology/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "black-and-orange-dark",
+  "name": {
+   "uz": "Qora va toʻq sariq",
+   "ru": "Чёрный и оранжевый",
+   "en": "Black and orange"
+  },
+  "bg": "191919",
+  "surface": "303030",
+  "title": "FFFFFF",
+  "text": "FFFFFF",
+  "accent": "FA632A",
+  "accent2": "A3401B",
+  "onAccent": "FFFFFF",
+  "headFont": "Public Sans",
+  "bodyFont": "Public Sans",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "191919",
+    "surface": "303030",
+    "title": "FFFFFF",
+    "text": "FFFFFF",
+    "accent": "FA632A",
+    "accent2": "A3401B",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 7.532668925579614,
+      "y": 0,
+      "w": 5.800331074420385,
+      "h": 7.4998125,
+      "asset": "black-and-orange-dark/s1-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 0.82,
+     "y": 2.28,
+     "w": 5.64,
+     "h": 2.91,
+     "align": "left"
+    }
+   },
+   "content": {
+    "bg": "191919",
+    "surface": "303030",
+    "title": "FFFFFF",
+    "text": "FFFFFF",
+    "accent": "FA632A",
+    "accent2": "A3401B",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 1.23,
+     "y": 1.26,
+     "w": 9.3,
+     "h": 1.01,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "FFFFFF",
+    "surface": "FFFFFF",
+    "title": "111111",
+    "text": "191919",
+    "accent": "FA632A",
+    "accent2": "FFFFFF",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 4.458221875,
+      "h": 7.4998125,
+      "asset": "black-and-orange-dark/s16-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 0.49,
+     "y": 0.48,
+     "w": 2.92,
+     "h": 1.42,
+     "align": "left"
+    }
+   }
+  },
+  "previews": [
+   "/premium/black-and-orange-dark/preview-1.jpg",
+   "/premium/black-and-orange-dark/preview-2.jpg",
+   "/premium/black-and-orange-dark/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "blue-white",
+  "name": {
+   "uz": "Koʻk va oq",
+   "ru": "Синий и белый",
+   "en": "Blue and white"
+  },
+  "bg": "FFFFFF",
+  "surface": "EEEEEE",
+  "title": "004AAD",
+  "text": "000000",
+  "accent": "000000",
+  "accent2": "595959",
+  "onAccent": "FFFFFF",
+  "headFont": "League Spartan",
+  "bodyFont": "Poppins",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "FFFFFF",
+    "surface": "FFFFFF",
+    "title": "004AAD",
+    "text": "303642",
+    "accent": "303642",
+    "accent2": "787C84",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "blue-white/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 2.9583322807305334,
+      "w": 1.4258902777777775,
+      "h": 1.583147209481627,
+      "asset": "blue-white/s1-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 12.005636713637358,
+      "y": 2.9583322807305334,
+      "w": 1.3273632863626421,
+      "h": 1.583147209481627,
+      "asset": "blue-white/s1-3.png"
+     }
+    ],
+    "titleBox": {
+     "x": 3.08,
+     "y": 3.29,
+     "w": 7.18,
+     "h": 1.03,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "FFFFFF",
+    "surface": "EEEEEE",
+    "title": "004AAD",
+    "text": "000000",
+    "accent": "000000",
+    "accent2": "595959",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "blue-white/s5-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 0.5,
+     "y": 1.26,
+     "w": 12.33,
+     "h": 0.67,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "FFFFFF",
+    "surface": "F3F3F2",
+    "title": "004AAD",
+    "text": "000000",
+    "accent": "000000",
+    "accent2": "595959",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "blue-white/s15-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 2.277720833333333,
+      "w": 3.314731944444444,
+      "h": 0.9716715372922136,
+      "asset": "blue-white/s15-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 10.018268055555556,
+      "y": 2.277720833333333,
+      "w": 3.3147319444444445,
+      "h": 0.9716715372922136,
+      "asset": "blue-white/s15-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 5.553101909722222,
+      "y": 4.888766666666666,
+      "w": 2.226796180555555,
+      "h": 0.5550152872922134,
+      "asset": "blue-white/s15-5.png"
+     },
+     {
+      "kind": "picture",
+      "x": 2.4856210016951006,
+      "y": 6.334703833169291,
+      "w": 0.5540128334973753,
+      "h": 0.5540128334973753,
+      "asset": "blue-white/s15-7.png"
+     },
+     {
+      "kind": "picture",
+      "x": 5.909517612696851,
+      "y": 6.312980841699474,
+      "w": 0.5557778812335958,
+      "h": 0.5557778812335958,
+      "asset": "blue-white/s15-8.png"
+     }
+    ],
+    "titleBox": {
+     "x": 3.6,
+     "y": 2.33,
+     "w": 6.14,
+     "h": 0.92,
+     "align": "center"
+    }
+   }
+  },
+  "previews": [
+   "/premium/blue-white/preview-1.jpg",
+   "/premium/blue-white/preview-2.jpg",
+   "/premium/blue-white/preview-3.jpg"
   ]
  },
  {
@@ -1398,6 +1635,315 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   ]
  },
  {
+  "id": "gray-and-black",
+  "name": {
+   "uz": "Kulrang va qora",
+   "ru": "Серый и чёрный",
+   "en": "Gray and black"
+  },
+  "bg": "FFFFFF",
+  "surface": "403E3C",
+  "title": "DBC6B9",
+  "text": "DBC6B9",
+  "accent": "DBC6B9",
+  "accent2": "8E8178",
+  "onAccent": "111111",
+  "headFont": "Perandory SemiCondensed",
+  "bodyFont": "Canva Sans",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "FFFFFF",
+    "surface": "403E3C",
+    "title": "DBC6B9",
+    "text": "DBC6B9",
+    "accent": "DBC6B9",
+    "accent2": "8E8178",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "gray-and-black/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 4.070304334919072,
+      "y": 0,
+      "w": 9.262695665080928,
+      "h": 7.4998125,
+      "asset": "gray-and-black/s1-1.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.89100797462817,
+      "y": 1.123099655839895,
+      "w": 2.44199202537183,
+      "h": 5.253613917377515,
+      "asset": "gray-and-black/s1-3.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 11.928647533136482,
+      "y": 0.790408935695538,
+      "w": 0.8840512431649169,
+      "h": 5.918995357666229,
+      "asset": "gray-and-black/s1-4.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 8.692286332786527,
+      "y": 0.790408935695538,
+      "w": 3.5097030105533684,
+      "h": 5.918995357666229,
+      "asset": "gray-and-black/s1-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.291257943132107,
+      "y": 0.5918100804352581,
+      "w": 1.5837669081911636,
+      "h": 6.316192339129484,
+      "asset": "gray-and-black/s1-7.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.039573416338583,
+      "y": 0.5918100804352581,
+      "w": 4.038981845909886,
+      "h": 6.316192339129484,
+      "asset": "gray-and-black/s1-9.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 0.7499812499999999,
+      "y": 6.0360914386482944,
+      "w": 4.336783528707349,
+      "h": 0.68720139638014,
+      "asset": "gray-and-black/s1-10.png"
+     }
+    ],
+    "titleBox": {
+     "x": 0.65,
+     "y": 0.24,
+     "w": 5.64,
+     "h": 2.47,
+     "align": "left"
+    }
+   },
+   "content": {
+    "bg": "FFFFFF",
+    "surface": "403E3C",
+    "title": "DBC6B9",
+    "text": "DBC6B9",
+    "accent": "DBC6B9",
+    "accent2": "8E8178",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "gray-and-black/s1-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 3.91,
+     "y": 0.95,
+     "w": 8.21,
+     "h": 1.11,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "FFFFFF",
+    "surface": "403E3C",
+    "title": "DBC6B9",
+    "text": "DBC6B9",
+    "accent": "DBC6B9",
+    "accent2": "8E8178",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 0,
+      "w": 13.332999999999998,
+      "h": 7.4998125,
+      "asset": "gray-and-black/s1-0.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 4.070304334919072,
+      "y": 0,
+      "w": 9.262695665080928,
+      "h": 7.4998125,
+      "asset": "gray-and-black/s1-1.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.89100797462817,
+      "y": 1.0735419855096238,
+      "w": 2.44199202537183,
+      "h": 5.3527285289807525,
+      "asset": "gray-and-black/s10-3.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 11.928647533136482,
+      "y": 0.790408935695538,
+      "w": 0.8840512431649169,
+      "h": 5.918995357666229,
+      "asset": "gray-and-black/s1-4.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 8.692286332786527,
+      "y": 0.790408935695538,
+      "w": 3.5097030105533684,
+      "h": 5.918995357666229,
+      "asset": "gray-and-black/s1-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.291257943132107,
+      "y": 0.5918100804352581,
+      "w": 1.5837669081911636,
+      "h": 6.316192339129484,
+      "asset": "gray-and-black/s1-7.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.039573416338583,
+      "y": 0.5918100804352581,
+      "w": 4.038981845909886,
+      "h": 6.316192339129484,
+      "asset": "gray-and-black/s1-9.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 0.7499812499999999,
+      "y": 6.0360914386482944,
+      "w": 4.336783528707349,
+      "h": 0.68720139638014,
+      "asset": "gray-and-black/s1-10.png"
+     }
+    ],
+    "titleBox": {
+     "x": 0.65,
+     "y": 0.24,
+     "w": 5.64,
+     "h": 2.47,
+     "align": "left"
+    }
+   }
+  },
+  "previews": [
+   "/premium/gray-and-black/preview-1.jpg",
+   "/premium/gray-and-black/preview-2.jpg",
+   "/premium/gray-and-black/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "green-monochromatic",
+  "name": {
+   "uz": "Yashil monoxrom",
+   "ru": "Зелёный монохром",
+   "en": "Green monochrome"
+  },
+  "bg": "DAD7CD",
+  "surface": "FFFFFF",
+  "title": "344E41",
+  "text": "344E41",
+  "accent": "344E41",
+  "accent2": "A3B18A",
+  "onAccent": "FFFFFF",
+  "headFont": "Prata",
+  "bodyFont": "Raleway",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "DAD7CD",
+    "surface": "FFFFFF",
+    "title": "344E41",
+    "text": "344E41",
+    "accent": "344E41",
+    "accent2": "A3B18A",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 6.74983125,
+      "w": 13.332999999999998,
+      "h": 0.7499812499999998,
+      "asset": "green-monochromatic/s1-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 2.02,
+     "y": 2.67,
+     "w": 9.28,
+     "h": 2.16,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "DAD7CD",
+    "surface": "FFFFFF",
+    "title": "344E41",
+    "text": "344E41",
+    "accent": "344E41",
+    "accent2": "A3B18A",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 0.5,
+     "y": 0.68,
+     "w": 12.33,
+     "h": 1.22,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "DAD7CD",
+    "surface": "FFFFFF",
+    "title": "344E41",
+    "text": "344E41",
+    "accent": "344E41",
+    "accent2": "A3B18A",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 6.74983125,
+      "w": 13.332999999999998,
+      "h": 0.7499812499999998,
+      "asset": "green-monochromatic/s1-0.jpg"
+     }
+    ],
+    "titleBox": {
+     "x": 2.02,
+     "y": 2.67,
+     "w": 9.28,
+     "h": 2.16,
+     "align": "center"
+    }
+   }
+  },
+  "previews": [
+   "/premium/green-monochromatic/preview-1.jpg",
+   "/premium/green-monochromatic/preview-2.jpg",
+   "/premium/green-monochromatic/preview-3.jpg"
+  ]
+ },
+ {
   "id": "history",
   "name": {
    "uz": "Tarix",
@@ -1701,6 +2247,173 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   ]
  },
  {
+  "id": "history-2",
+  "name": {
+   "uz": "Tarix 2",
+   "ru": "История 2",
+   "en": "History 2"
+  },
+  "bg": "33020A",
+  "surface": "471B23",
+  "title": "FCD0A7",
+  "text": "E6E7D7",
+  "accent": "D9AF52",
+  "accent2": "E6E7D7",
+  "onAccent": "111111",
+  "headFont": "Playfair Display",
+  "bodyFont": "Canva Sans",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "33020A",
+    "surface": "471B23",
+    "title": "FCD0A7",
+    "text": "E6E7D7",
+    "accent": "E6E7D7",
+    "accent2": "96968C",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 4.988939140419947,
+      "y": 0.7499812499999999,
+      "w": 3.3551217191601044,
+      "h": 0.4491109650043744,
+      "asset": "history-2/s1-0.png"
+     },
+     {
+      "kind": "picture",
+      "x": 6.6574939551071735,
+      "y": 2.7079995190835517,
+      "w": 6.675506044892827,
+      "h": 4.792000480916448,
+      "asset": "history-2/s1-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 3.4249916550743653,
+      "w": 5.56615203548775,
+      "h": 4.075008344925635,
+      "asset": "history-2/s1-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 4.144168775809273,
+      "y": 3.5825241704396324,
+      "w": 5.040843646216096,
+      "h": 3.9174758295603676,
+      "asset": "history-2/s1-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0.6595526271325459,
+      "y": 0.3879510767169728,
+      "w": 1.622282276574803,
+      "h": 1.622282276574803,
+      "asset": "history-2/s1-5.png"
+     },
+     {
+      "kind": "picture",
+      "x": 11.051165096292651,
+      "y": 0.3879510767169728,
+      "w": 1.622282276574803,
+      "h": 1.622282276574803,
+      "asset": "history-2/s1-6.png"
+     }
+    ],
+    "titleBox": {
+     "x": 2.28,
+     "y": 1.57,
+     "w": 8.77,
+     "h": 2.91,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "33020A",
+    "surface": "471B23",
+    "title": "FCD0A7",
+    "text": "E6E7D7",
+    "accent": "D9AF52",
+    "accent2": "E6E7D7",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0.9992619819553805,
+      "y": 1.1876904878062116,
+      "w": 3.7443107351815397,
+      "h": 0.5012072128718285,
+      "asset": "history-2/s2-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 6.702305462379702,
+      "y": 1.0585394442804024,
+      "w": 0.39053631392169724,
+      "h": 0.39053631392169724,
+      "asset": "history-2/s3-4.png"
+     }
+    ],
+    "titleBox": {
+     "x": 7.34,
+     "y": 1.29,
+     "w": 5.49,
+     "h": 0.26,
+     "align": "center"
+    }
+   },
+   "closing": {
+    "bg": "33020A",
+    "surface": "471B23",
+    "title": "FCD0A7",
+    "text": "E6E7D7",
+    "accent": "E6E7D7",
+    "accent2": "96968C",
+    "onAccent": "111111",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 1.1501214358048992,
+      "y": 0.7499812499999999,
+      "w": 3.7443107351815397,
+      "h": 0.5012072128718285,
+      "asset": "history-2/s2-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 8.047728956310149,
+      "y": 0.45083154024496935,
+      "w": 5.285271043689852,
+      "h": 5.815547958497374,
+      "asset": "history-2/s10-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 7.817160938210848,
+      "y": 2.6127904674650044,
+      "w": 5.040843646216097,
+      "h": 4.887209532534996,
+      "asset": "history-2/s10-3.png"
+     }
+    ],
+    "titleBox": {
+     "x": 1.08,
+     "y": 2.24,
+     "w": 7.17,
+     "h": 1.32,
+     "align": "left"
+    }
+   }
+  },
+  "previews": [
+   "/premium/history-2/preview-1.jpg",
+   "/premium/history-2/preview-2.jpg",
+   "/premium/history-2/preview-3.jpg"
+  ]
+ },
+ {
   "id": "mix",
   "name": {
    "uz": "Aralash",
@@ -1833,6 +2546,139 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
    "/premium/mix/preview-1.jpg",
    "/premium/mix/preview-2.jpg",
    "/premium/mix/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "peach-and-green",
+  "name": {
+   "uz": "Shaftoli va yashil",
+   "ru": "Персиковый и зелёный",
+   "en": "Peach and green"
+  },
+  "bg": "FFFDF1",
+  "surface": "F5F4E9",
+  "title": "323232",
+  "text": "323232",
+  "accent": "323232",
+  "accent2": "7A7A7A",
+  "onAccent": "FFFFFF",
+  "headFont": "Calistoga",
+  "bodyFont": "Public Sans",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "FFFDF1",
+    "surface": "F5F4E9",
+    "title": "4F674F",
+    "text": "323232",
+    "accent": "323232",
+    "accent2": "7A7A7A",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 11.587605461559491,
+      "y": 0,
+      "w": 1.7453945384405092,
+      "h": 3.2349249574584427,
+      "asset": "peach-and-green/s1-0.png"
+     },
+     {
+      "kind": "picture",
+      "x": 11.888591666666665,
+      "y": 5.13206985777559,
+      "w": 1.4444083333333353,
+      "h": 2.3679301422244103,
+      "asset": "peach-and-green/s1-1.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 2.559217149496938,
+      "w": 2.070279971073928,
+      "h": 4.940782850503062,
+      "asset": "peach-and-green/s1-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 1.3670232747156605,
+      "y": 0.37074969865485563,
+      "w": 1.4065141217738406,
+      "h": 1.3246803554790025,
+      "asset": "peach-and-green/s1-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0.5261336821412947,
+      "y": 4.58694277471566,
+      "w": 1.256743879538495,
+      "h": 1.385188466535433,
+      "asset": "peach-and-green/s1-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 4.836860702755905,
+      "y": 6.839406146762904,
+      "w": 0.23899555602034117,
+      "h": 0.23899519149168855,
+      "asset": "peach-and-green/s1-5.png"
+     },
+     {
+      "kind": "picture",
+      "x": 6.398075681321085,
+      "y": 0.7499812499999999,
+      "w": 0.5368484550935039,
+      "h": 0.5258279444700212,
+      "asset": "peach-and-green/s1-6.png"
+     }
+    ],
+    "titleBox": {
+     "x": 2.62,
+     "y": 2.47,
+     "w": 8.1,
+     "h": 1.94,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "FFFDF1",
+    "surface": "F5F4E9",
+    "title": "323232",
+    "text": "323232",
+    "accent": "323232",
+    "accent2": "7A7A7A",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 2.34,
+     "y": 0.75,
+     "w": 8.64,
+     "h": 0.77,
+     "align": "center"
+    }
+   },
+   "closing": {
+    "bg": "FFFDF1",
+    "surface": "F5F4E9",
+    "title": "323232",
+    "text": "323232",
+    "accent": "323232",
+    "accent2": "7A7A7A",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 2.34,
+     "y": 0.75,
+     "w": 8.64,
+     "h": 0.77,
+     "align": "center"
+    }
+   }
+  },
+  "previews": [
+   "/premium/peach-and-green/preview-1.jpg",
+   "/premium/peach-and-green/preview-2.jpg",
+   "/premium/peach-and-green/preview-3.jpg"
   ]
  },
  {
@@ -2383,6 +3229,353 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
    "/premium/pre/preview-1.jpg",
    "/premium/pre/preview-2.jpg",
    "/premium/pre/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "russian-language",
+  "name": {
+   "uz": "Rus tili",
+   "ru": "Русский язык",
+   "en": "Russian language"
+  },
+  "bg": "46285C",
+  "surface": "F5F5F5",
+  "title": "46285C",
+  "text": "222222",
+  "accent": "956C8C",
+  "accent2": "BA9FB4",
+  "onAccent": "FFFFFF",
+  "headFont": "Brusher",
+  "bodyFont": "Glacial Indifference",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "46285C",
+    "surface": "F5F5F5",
+    "title": "46285C",
+    "text": "222222",
+    "accent": "956C8C",
+    "accent2": "BA9FB4",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0.6896758168744531,
+      "y": 0.7104904029418196,
+      "w": 11.953648366251093,
+      "h": 6.078831694116361,
+      "asset": "russian-language/s1-0.png"
+     },
+     {
+      "kind": "picture",
+      "x": 9.91405150092957,
+      "y": 4.173720384623797,
+      "w": 3.202099881342957,
+      "h": 3.1555240553915134,
+      "asset": "russian-language/s1-2.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0.22446507939632546,
+      "y": 0.3236773846784777,
+      "w": 3.04090895641951,
+      "h": 2.056760332403762,
+      "asset": "russian-language/s1-3.png"
+     },
+     {
+      "kind": "picture",
+      "x": 0,
+      "y": 4.173720384623797,
+      "w": 4.565037518919509,
+      "h": 3.326279615376203,
+      "asset": "russian-language/s1-4.png"
+     },
+     {
+      "kind": "picture",
+      "x": 9.827330134459755,
+      "y": 0,
+      "w": 3.505669865540245,
+      "h": 3.1177464930008747,
+      "asset": "russian-language/s1-5.png"
+     }
+    ],
+    "titleBox": {
+     "x": 3.15,
+     "y": 2.21,
+     "w": 7.03,
+     "h": 2.92,
+     "align": "center"
+    }
+   },
+   "content": {
+    "bg": "46285C",
+    "surface": "F5F5F5",
+    "title": "46285C",
+    "text": "222222",
+    "accent": "956C8C",
+    "accent2": "BA9FB4",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0.6896758168744531,
+      "y": 0.7104904029418196,
+      "w": 11.953648366251093,
+      "h": 6.078831694116361,
+      "asset": "russian-language/s1-0.png"
+     }
+    ],
+    "titleBox": {
+     "x": 1.74,
+     "y": 1.29,
+     "w": 7.86,
+     "h": 1.43,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "46285C",
+    "surface": "F5F5F5",
+    "title": "46285C",
+    "text": "222222",
+    "accent": "320611",
+    "accent2": "956C8C",
+    "onAccent": "FFFFFF",
+    "deco": [
+     {
+      "kind": "picture",
+      "x": 0.6896758168744531,
+      "y": 0.7104904029418196,
+      "w": 11.953648366251093,
+      "h": 6.078831694116361,
+      "asset": "russian-language/s1-0.png"
+     },
+     {
+      "kind": "picture",
+      "x": 7.155025261045494,
+      "y": 2.0896502946194224,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 7.155025261045494,
+      "y": 3.0245073542213468,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.666499999999999,
+      "y": 2.0896502946194224,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.666499999999999,
+      "y": 3.0245073542213468,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 7.155025261045494,
+      "y": 3.9562958116251092,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.666499999999999,
+      "y": 3.9562958116251092,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 7.155025261045494,
+      "y": 4.8880849980861765,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 6.666499999999999,
+      "y": 4.8880849980861765,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.105290522692476,
+      "y": 2.0896502946194224,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.105290522692476,
+      "y": 3.0245073542213468,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.61676526164698,
+      "y": 2.0942717888779527,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.61676526164698,
+      "y": 3.0245073542213468,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.105290522692476,
+      "y": 3.9562958116251092,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.61676526164698,
+      "y": 3.9562958116251092,
+      "w": 0.48852526104549426,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-6.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 10.105290522692476,
+      "y": 4.8880849980861765,
+      "w": 1.7602170025153103,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-2.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 9.61676526164698,
+      "y": 4.8880849980861765,
+      "w": 0.660539770723972,
+      "h": 0.5220772072944007,
+      "asset": "russian-language/s15-32.jpg"
+     },
+     {
+      "kind": "picture",
+      "x": 2.355510518755468,
+      "y": 4.058118142060367,
+      "w": 3.1235191687445316,
+      "h": 3.1178398123359576,
+      "asset": "russian-language/s15-34.png"
+     }
+    ],
+    "titleBox": {
+     "x": 1.74,
+     "y": 1.29,
+     "w": 4.22,
+     "h": 1.43,
+     "align": "left"
+    }
+   }
+  },
+  "previews": [
+   "/premium/russian-language/preview-1.jpg",
+   "/premium/russian-language/preview-2.jpg",
+   "/premium/russian-language/preview-3.jpg"
+  ]
+ },
+ {
+  "id": "white",
+  "name": {
+   "uz": "Oq",
+   "ru": "Белый",
+   "en": "White"
+  },
+  "bg": "FFFFFF",
+  "surface": "F5F5F5",
+  "title": "331B0D",
+  "text": "331B0D",
+  "accent": "8C7753",
+  "accent2": "B4A78F",
+  "onAccent": "FFFFFF",
+  "headFont": "Open Sauce",
+  "bodyFont": "Open Sauce",
+  "decor": "premium",
+  "premium": {
+   "cover": {
+    "bg": "FAF7F0",
+    "surface": "F1EEE8",
+    "title": "331B0D",
+    "text": "331B0D",
+    "accent": "8C7753",
+    "accent2": "B4A78F",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 0.68,
+     "y": 1.97,
+     "w": 7.95,
+     "h": 2.47,
+     "align": "left"
+    }
+   },
+   "content": {
+    "bg": "FFFFFF",
+    "surface": "F5F5F5",
+    "title": "331B0D",
+    "text": "331B0D",
+    "accent": "8C7753",
+    "accent2": "B4A78F",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 0.75,
+     "y": 1.45,
+     "w": 5.92,
+     "h": 0.46,
+     "align": "left"
+    }
+   },
+   "closing": {
+    "bg": "FAF7F0",
+    "surface": "F1EEE8",
+    "title": "331B0D",
+    "text": "331B0D",
+    "accent": "8C7753",
+    "accent2": "B4A78F",
+    "onAccent": "FFFFFF",
+    "deco": [],
+    "titleBox": {
+     "x": 0.68,
+     "y": 1.97,
+     "w": 7.95,
+     "h": 1.26,
+     "align": "left"
+    }
+   }
+  },
+  "previews": [
+   "/premium/white/preview-1.jpg",
+   "/premium/white/preview-2.jpg",
+   "/premium/white/preview-3.jpg"
   ]
  }
 ] as DeckTheme[];

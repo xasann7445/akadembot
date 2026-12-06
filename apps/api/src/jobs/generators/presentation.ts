@@ -111,18 +111,20 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   const topic = String(answers.topic);
   const language = String(answers.language);
   const total = Number(answers.slides);
-  const chapters = Number(answers.chapters);
+  const chapters = Number(answers.chapters) || 4;
   const premium = answers.tier === "premium";
   // Premium: matn kamida "Batafsil" boʻladi.
   const density = premium && ["veryShort", "short"].includes(String(answers.density)) ? "detailed" : String(answers.density);
   const theme = findDeckTheme(String(answers.template));
-  const plan = String(answers.planText ?? "")
+  // Reja slaydi faqat "AI tuzsin" yoki "Oʻzim yozaman" da boʻladi; "Rejasiz"da tuzilmani AI belgilaydi.
+  const withAgenda = answers.planMode === "ai" || answers.planMode === "manual";
+  const plan = String(answers.planMode === "manual" ? (answers.planText ?? "") : "")
     .split("\n")
     .map(cleanItem)
     .filter(Boolean)
     .slice(0, 8);
-  // Titul, reja va rahmat slaydlari alohida.
-  const count = total - 3;
+  // Titul, (reja) va rahmat slaydlari alohida: jami sahifa soni oʻzgarmaydi.
+  const count = total - (withAgenda ? 3 : 2);
 
   const request = (need: number, covered: string[], last: boolean) =>
     ai.json("presentation.deck", {
@@ -130,7 +132,9 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
       prompt: [
         `Create the content of a presentation about: "${topic}".`,
         answers.subject ? `School subject: ${String(answers.subject)}.` : "",
-        plan.length ? `Follow this outline given by the user:\n<source>${plan.join("\n")}</source>` : `Organise it into ${chapters} chapters; list them in "agenda".`,
+        plan.length ? `Follow this outline given by the user:\n<source>${plan.join("\n")}</source>` : withAgenda
+          ? `Organise it into ${chapters} chapters; list them in "agenda".`
+          : 'Choose the structure of the presentation yourself, with a logical flow. Still return a short "agenda" list (it is not shown).',
         last ? `Return exactly ${need} items in "slides". The last one has layout "conclusion".` : `Return exactly ${need} items in "slides". None of them is a conclusion: use layout "conclusion" for no item.`,
         covered.length ? `These slides already exist, do not repeat them: ${covered.join("; ")}.` : "",
         premium
@@ -191,7 +195,7 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   if (premium) content = withMorePhotos(content);
   const all: SlideData[] = [
     { layout: "title", title, subtitle: answers.subject ? String(answers.subject) : normalizeText(deck.subtitle), bullets: meta },
-    { layout: "agenda", title: labels?.agenda ?? cleanItem(deck.agendaTitle), bullets: (plan.length ? plan : cleanItems(deck.agenda)).slice(0, 8) },
+    ...(withAgenda ? [{ layout: "agenda" as const, title: labels?.agenda ?? cleanItem(deck.agendaTitle), bullets: (plan.length ? plan : cleanItems(deck.agenda)).slice(0, 8) }] : []),
     ...content,
     { layout: "thanks", title: labels?.thanks ?? cleanItem(deck.thanks), subtitle: title, bullets: [] },
   ];

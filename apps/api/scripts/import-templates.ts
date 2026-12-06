@@ -491,6 +491,14 @@ const NAMES: Record<string, [string, string, string]> = {
   physics: ["Fizika", "Физика", "Physics"],
   pre: ["Universal", "Универсальный", "Universal"],
   "russian-language": ["Rus tili", "Русский язык", "Russian language"],
+  "beige-and-sage-green": ["Bej va yashil", "Бежевый и зелёный", "Beige and sage"],
+  "black-and-orange-dark": ["Qora va toʻq sariq", "Чёрный и оранжевый", "Black and orange"],
+  "blue-white": ["Koʻk va oq", "Синий и белый", "Blue and white"],
+  "gray-and-black": ["Kulrang va qora", "Серый и чёрный", "Gray and black"],
+  "green-monochromatic": ["Yashil monoxrom", "Зелёный монохром", "Green monochrome"],
+  "history-2": ["Tarix 2", "История 2", "History 2"],
+  "peach-and-green": ["Shaftoli va yashil", "Персиковый и зелёный", "Peach and green"],
+  white: ["Oq", "Белый", "White"],
 };
 
 const WEIGHTS = /\s*(extra\s*bold|semi\s*bold|extra\s*light|bold|light|medium|regular|black|thin|heavy|italic|oblique)\b/gi;
