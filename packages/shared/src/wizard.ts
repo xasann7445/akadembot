@@ -1,7 +1,7 @@
 import { findLanguage } from "./languages.js";
 import type { L, Locale } from "./locale.js";
 import type { ServiceId } from "./services.js";
-import { DECK_THEMES, DOC_THEMES, RANDOM_TEMPLATE } from "./templates.js";
+import { DECK_THEMES, DOC_THEMES, PREMIUM_THEMES, RANDOM_TEMPLATE } from "./templates.js";
 
 export type StepType =
   | "choice"
@@ -20,6 +20,10 @@ export interface StepOption {
   hint?: L;
   /** "Tez orada": koʻrinadi, tanlab boʻlmaydi */
   soon?: boolean;
+  /** Variantlar farqi: tanlash kartasida belgi bilan roʻyxat qilib koʻrsatiladi */
+  features?: L[];
+  /** Narx kaliti (admin sozlamalari): kartada narx koʻrsatiladi */
+  priceKey?: string;
 }
 
 export interface FileRef {
@@ -56,7 +60,7 @@ export interface WizardStep {
   default?: AnswerValue;
   minLength?: number;
   maxLength?: number;
-  templates?: "presentation" | "document";
+  templates?: "presentation" | "document" | "premium";
   showIf?: { field: string; equals: string };
   /** Davom etishda AI aniqroq mavzu taklif qiladi */
   suggest?: boolean;
@@ -134,7 +138,9 @@ export function validateStep(step: WizardStep, value: AnswerValue | undefined): 
       const ids =
         step.templates === "document"
           ? DOC_THEMES.map((t) => t.id)
-          : [...DECK_THEMES.map((t) => t.id), RANDOM_TEMPLATE];
+          : step.templates === "premium"
+            ? [...PREMIUM_THEMES.map((t) => t.id), RANDOM_TEMPLATE]
+            : [...DECK_THEMES.map((t) => t.id), RANDOM_TEMPLATE];
       return typeof value === "string" && ids.includes(value) ? null : "invalid";
     }
     case "file": {
@@ -175,7 +181,8 @@ export function describeAnswer(step: WizardStep, value: AnswerValue | undefined,
       return step.unit ? `${value} ${step.unit[locale]}` : String(value);
     case "templates": {
       if (value === RANDOM_TEMPLATE) return { uz: "Tasodifiy", ru: "Случайный", en: "Random" }[locale];
-      const themes: readonly { id: string; name: L }[] = step.templates === "document" ? DOC_THEMES : DECK_THEMES;
+      const themes: readonly { id: string; name: L }[] =
+        step.templates === "document" ? DOC_THEMES : step.templates === "premium" ? PREMIUM_THEMES : DECK_THEMES;
       return themes.find((t) => t.id === value)?.name[locale] ?? String(value);
     }
     case "file":

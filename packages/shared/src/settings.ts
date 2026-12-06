@@ -5,6 +5,7 @@
 export const DEFAULT_SETTINGS = {
   "signup.bonus": 3000,
   "price.presentation.standard": 3000,
+  "price.presentation.premium": 6000,
   "price.essay.base": 2000,
   "price.essay.baseWords": 600,
   "price.essay.stepWords": 100,

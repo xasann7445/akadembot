@@ -5,7 +5,7 @@ import type { Settings } from "./settings.js";
 export function calcPrice(service: ServiceId, answers: Record<string, unknown>, s: Settings): number {
   switch (service) {
     case "presentation":
-      return s["price.presentation.standard"];
+      return answers.tier === "premium" ? s["price.presentation.premium"] : s["price.presentation.standard"];
     case "essay": {
       const words = Number(answers.words) || 0;
       const extra = Math.ceil(Math.max(0, words - s["price.essay.baseWords"]) / Math.max(1, s["price.essay.stepWords"]));

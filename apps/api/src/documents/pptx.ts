@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import pptxModule from "pptxgenjs";
 import { findDeckTheme, layoutSlide, type DeckData, type DeckElement } from "@akadembot/shared";
 
@@ -6,6 +9,26 @@ type PptxClass = typeof pptxModule.default;
 type Pptx = InstanceType<PptxClass>;
 type Slide = ReturnType<Pptx["addSlide"]>;
 const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
+
+/** Premium shablon bezaklari: apps/api/assets/premium/<shablon>/<fayl> */
+export const PREMIUM_ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "premium");
+const assetCache = new Map<string, string>();
+
+function assetData(asset: string): string | null {
+  const cached = assetCache.get(asset);
+  if (cached) return cached;
+  const file = path.resolve(PREMIUM_ASSETS, asset);
+  // Faqat assets/premium ichidagi fayl oʻqiladi.
+  if (!file.startsWith(PREMIUM_ASSETS + path.sep)) return null;
+  try {
+    const type = file.endsWith(".png") ? "png" : "jpeg";
+    const data = `image/${type};base64,${readFileSync(file).toString("base64")}`;
+    assetCache.set(asset, data);
+    return data;
+  } catch {
+    return null;
+  }
+}
 
 export interface SlideImage {
   data: Buffer;
@@ -58,6 +81,11 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
         }
       }
       break;
+    case "picture": {
+      const data = assetData(el.asset);
+      if (data) slide.addImage({ ...box, data });
+      break;
+    }
     case "text":
       slide.addText(
         el.lines.map((line, i) => ({

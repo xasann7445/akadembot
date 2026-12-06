@@ -6,7 +6,9 @@ test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
 
   await login(page, "chat");
-  await page.getByRole("link", { name: "Fizikadan 10 sahifalik taqdimot" }).click();
+  // Bosh sahifadagi namuna tugmalari olib tashlangan; AI yordamchi sahifasidagi namuna havolasi.
+  await page.goto("/assistant");
+  await page.getByRole("button", { name: "Fizikadan 10 sahifalik taqdimot" }).click();
   await page.waitForURL(/\/assistant\?t=/);
   const chat = page.getByTestId("chat");
   await expect(chat).toContainText("Qaysi tilda yozilsin?");

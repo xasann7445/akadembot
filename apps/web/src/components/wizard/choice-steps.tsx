@@ -3,12 +3,16 @@
 import { useState } from "react";
 import { Check, Search, Shuffle } from "lucide-react";
 import {
+  formatSom,
   CONTENT_LANGUAGES,
   DECK_THEMES,
   DOC_THEMES,
+  PREMIUM_THEMES,
   RANDOM_TEMPLATE,
   SAMPLE_SLIDES,
   type DocTheme,
+  type Settings,
+  type SettingKey,
   type WizardStep,
 } from "@akadembot/shared";
 import { usePreferences } from "../preferences";
@@ -22,22 +26,26 @@ export function Choices({
   step,
   value,
   onChange,
+  prices,
 }: {
   step: WizardStep;
   value: string | string[] | undefined;
   onChange: (value: string | string[]) => void;
+  prices?: Settings | null;
 }) {
-  const { locale } = usePreferences();
+  const { locale, t } = usePreferences();
   const multi = step.type === "multi-choice";
   const selected = Array.isArray(value) ? value : value ? [value] : [];
   const pick = (v: string) => {
     if (!multi) return onChange(v);
     onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   };
+  const compare = step.options!.some((o) => o.features);
   return (
-    <div className="grid gap-2 sm:grid-cols-2" role={multi ? "group" : "radiogroup"}>
+    <div className={`grid gap-2 ${compare ? "sm:grid-cols-2 sm:items-stretch" : "sm:grid-cols-2"}`} role={multi ? "group" : "radiogroup"}>
       {step.options!.map((option) => {
         const active = selected.includes(option.value);
+        const price = option.priceKey && prices ? prices[option.priceKey as SettingKey] : null;
         return (
           <button
             key={option.value}
@@ -51,8 +59,23 @@ export function Choices({
             <span className="flex flex-wrap items-center gap-2 font-semibold">
               {option.label[locale]}
               {option.soon && <SoonBadge />}
+              {price != null && (
+                <span className="rounded-full bg-brand-soft px-2 py-0.5 text-sm font-bold text-brand tabular-nums" data-testid={`tier-price-${option.value}`}>
+                  {formatSom(price)} {t.common.som}
+                </span>
+              )}
             </span>
             {option.hint && <span className="mt-0.5 block text-sm text-muted">{option.hint[locale]}</span>}
+            {option.features && (
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {option.features.map((feature) => (
+                  <li key={feature[locale]} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+                    <span>{feature[locale]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {active && <Check className="absolute right-3 top-3 size-4 text-brand" aria-hidden="true" />}
           </button>
         );
@@ -139,6 +162,7 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
     );
   }
 
+  const premium = step.templates === "premium";
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
       <button
@@ -154,14 +178,21 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
           <span className="block text-sm text-muted">{t.wizard.randomText}</span>
         </span>
       </button>
-      {DECK_THEMES.map((theme) => (
+      {(premium ? PREMIUM_THEMES : DECK_THEMES).map((theme) => (
         <button key={theme.id} type="button" role="radio" aria-checked={value === theme.id} aria-label={theme.name[locale]} onClick={() => onChange(theme.id)} className={`${tile(value === theme.id)} p-2`}>
           <span className="grid grid-cols-3 gap-1">
-            {SAMPLE_SLIDES.map((slide, i) => (
-              <span key={i} className="overflow-hidden rounded border border-line">
-                <SlideView slide={slide} theme={theme} index={i + 1} label="" />
-              </span>
-            ))}
+            {theme.previews
+              ? theme.previews.map((src) => (
+                  <span key={src} className="overflow-hidden rounded border border-line">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" loading="lazy" className="block h-auto w-full" />
+                  </span>
+                ))
+              : SAMPLE_SLIDES.map((slide, i) => (
+                  <span key={i} className="overflow-hidden rounded border border-line">
+                    <SlideView slide={slide} theme={theme} index={i + 1} label="" />
+                  </span>
+                ))}
           </span>
           <span className="mt-2 block text-sm font-semibold">{theme.name[locale]}</span>
         </button>

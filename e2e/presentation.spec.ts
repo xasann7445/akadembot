@@ -21,8 +21,13 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await skip(page);
   await choose(page, "planMode", /AI tuzsin/);
   await stepIs(page, "tier");
-  await expect(page.getByRole("radio", { name: /Premium/ })).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /PRO/ })).toBeDisabled();
+  // Premium ochiq, PRO yoʻq; farqlar kartada koʻrinadi
+  await expect(page.getByRole("radio", { name: /Premium/ })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: /Premium/ })).toContainText("vaqt chizigʻi");
+  await expect(page.getByRole("radio", { name: /Premium/ })).toContainText("Faqat asosiy balansdan");
+  await expect(page.getByTestId("tier-price-premium")).toContainText("6 000");
+  await expect(page.getByTestId("tier-price-standard")).toContainText("3 000");
+  await expect(page.getByRole("radio", { name: /PRO/ })).toHaveCount(0);
   await next(page);
   await stepIs(page, "chapters");
   await next(page);

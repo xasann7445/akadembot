@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Pencil, Wallet } from "lucide-react";
-import { describeAnswer, formatSom, visibleSteps, type Answers, type WizardConfig } from "@akadembot/shared";
+import { describeAnswer, formatSom, isRealOnly, visibleSteps, type Answers, type WizardConfig } from "@akadembot/shared";
 import { useAuth } from "../auth";
 import { usePreferences } from "../preferences";
 import { Skeleton } from "../ui";
@@ -20,7 +20,9 @@ export function Summary({
 }) {
   const { me } = useAuth();
   const { t, locale } = usePreferences();
-  const balance = me.realBalance + me.bonusBalance;
+  // Premium faqat asosiy balansdan toʻlanadi.
+  const realOnly = isRealOnly(config.service, answers);
+  const balance = realOnly ? me.realBalance : me.realBalance + me.bonusBalance;
   const som = (n: number) => `${formatSom(n)} ${t.common.som}`;
 
   return (
@@ -51,6 +53,7 @@ export function Summary({
               {som(price)}
             </span>
           </p>
+          {realOnly && <p className="mt-1 text-sm text-muted">{t.wizard.realOnly}</p>}
           <p className="mt-2 flex justify-between text-sm">
             <span className="text-muted">{t.wizard.balance}</span>
             <span className="tabular-nums">{som(balance)}</span>

@@ -1,3 +1,4 @@
+import { PREMIUM_THEMES } from "./templates.js";
 import { l } from "./locale.js";
 import type { ServiceId } from "./services.js";
 import type { StepOption, WizardConfig, WizardStep } from "./wizard.js";
@@ -163,9 +164,25 @@ export const presentationWizard: WizardConfig = {
       label: l("Daraja", "Тариф", "Tier"),
       default: "standard",
       options: [
-        option("standard", "Standart", "Стандарт", "Standard", { hint: l("AI matn, rasmlar va 8 xil dizayn", "Текст ИИ, фото и 8 дизайнов", "AI text, photos and 8 designs") }),
-        option("premium", "Premium", "Премиум", "Premium", { soon: true, hint: l("Faqat asosiy balansdan", "Только с основного баланса", "Paid balance only") }),
-        option("pro", "PRO", "PRO", "PRO", { soon: true, hint: l("Faqat asosiy balansdan", "Только с основного баланса", "Paid balance only") }),
+        option("standard", "Standart", "Стандарт", "Standard", {
+          priceKey: "price.presentation.standard",
+          features: [
+            l("8 xil dizayn shabloni", "8 шаблонов дизайна", "8 design templates"),
+            l("AI matni va rasmlari (har 2–3 slaydga bitta rasm)", "Текст ИИ и фото (одно на 2–3 слайда)", "AI text and photos (one per 2–3 slides)"),
+            l("Asosiy slayd turlari: reja, roʻyxat, ikki ustun, raqamlar", "Базовые слайды: план, список, две колонки, цифры", "Core slides: outline, list, two columns, numbers"),
+            l("Bonus balans bilan toʻlash mumkin", "Можно оплатить бонусами", "Bonus balance accepted"),
+          ],
+        }),
+        option("premium", "Premium", "Премиум", "Premium", {
+          priceKey: "price.presentation.premium",
+          features: [
+            l(`${PREMIUM_THEMES.length} ta alohida Premium shablon`, `${PREMIUM_THEMES.length} эксклюзивных Premium-шаблонов`, `${PREMIUM_THEMES.length} exclusive Premium templates`),
+            l("Yangi slaydlar: vaqt chizigʻi, taqqoslash jadvali, iqtibos, jarayon bosqichlari", "Новые слайды: таймлайн, таблица сравнения, цитата, этапы процесса", "New slides: timeline, comparison table, quote, process steps"),
+            l("Deyarli har slaydda rasm", "Фото почти на каждом слайде", "A photo on almost every slide"),
+            l("Batafsil matn va ma'ruzachi izohlari", "Подробный текст и заметки докладчика", "Detailed text and speaker notes"),
+            l("Faqat asosiy balansdan (bonus ishlamaydi)", "Только с основного баланса (бонусы не действуют)", "Paid balance only (bonus not accepted)"),
+          ],
+        }),
       ],
     },
     {
@@ -199,6 +216,16 @@ export const presentationWizard: WizardConfig = {
       title: l("Dizaynni tanlang", "Выберите дизайн", "Pick a design"),
       label: l("Dizayn", "Дизайн", "Design"),
       default: "random",
+      showIf: { field: "tier", equals: "standard" },
+    },
+    {
+      id: "premiumTemplate",
+      type: "templates",
+      templates: "premium",
+      title: l("Premium shablonni tanlang", "Выберите Premium-шаблон", "Pick a Premium template"),
+      label: l("Premium shablon", "Premium-шаблон", "Premium template"),
+      default: "random",
+      showIf: { field: "tier", equals: "premium" },
     },
     {
       id: "slides",

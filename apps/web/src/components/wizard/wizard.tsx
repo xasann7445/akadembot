@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import {
   calcPrice,
+  isRealOnly,
   formatSom,
   defaultAnswers,
   isEmpty,
@@ -33,13 +34,13 @@ import { Choices, Languages, Templates } from "./choice-steps";
 import { FileStep } from "./file-step";
 import { Summary } from "./summary";
 
-function Field({ step, value, onChange, onEnter }: { step: WizardStep; value: AnswerValue | undefined; onChange: (v: AnswerValue) => void; onEnter: () => void }) {
+function Field({ step, value, onChange, onEnter, prices }: { step: WizardStep; value: AnswerValue | undefined; onChange: (v: AnswerValue) => void; onEnter: () => void; prices: Settings | null }) {
   const { locale } = usePreferences();
   const common = { "aria-label": step.title[locale], placeholder: step.placeholder?.[locale] };
   switch (step.type) {
     case "choice":
     case "multi-choice":
-      return <Choices step={step} value={value as string | string[] | undefined} onChange={onChange} />;
+      return <Choices step={step} value={value as string | string[] | undefined} onChange={onChange} prices={prices} />;
     case "text":
       return (
         <input
@@ -124,6 +125,8 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const position = Math.min(index, steps.length - 1);
   const step = steps[position]!;
   const price = pricing.data ? calcPrice(service, answers, pricing.data) : null;
+  // Premium faqat asosiy balansdan toʻlanadi.
+  const spendable = isRealOnly(service, answers) ? me.realBalance : me.realBalance + me.bonusBalance;
 
   const loadDraft = useCallback(async () => {
     setPhase("loading");
@@ -296,7 +299,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
               <Summary config={config} answers={answers} price={price} onEdit={go} />
             )
           ) : (
-            <Field step={step} value={answers[step.id]} onChange={(value) => change((a) => ({ ...a, [step.id]: value }))} onEnter={() => void next()} />
+            <Field step={step} value={answers[step.id]} onChange={(value) => change((a) => ({ ...a, [step.id]: value }))} onEnter={() => void next()} prices={pricing.data ?? null} />
           )}
         </div>
         {step.type === "slider" && price !== null && (service === "essay" || service === "referat" || service === "independent") && (
@@ -345,7 +348,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
           <button
             type="button"
             onClick={() => void create()}
-            disabled={busy !== null || price === null || price > me.realBalance + me.bonusBalance}
+            disabled={busy !== null || price === null || price > spendable}
             className="btn bg-brand text-on-brand hover:bg-brand-strong"
           >
             {busy === "create" && <Spinner />}

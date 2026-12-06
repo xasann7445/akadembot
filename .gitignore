@@ -27,3 +27,6 @@ next-env.d.ts
 
 # Lokal eslatma: yetishmayotgan kalitlar
 /MISSING_KEYS.md
+
+# Premium shablon manbalari (katta .pptx fayllar). Tayyor natija git ga kiradi: npm run templates:import
+/templates/premium/*.pptx

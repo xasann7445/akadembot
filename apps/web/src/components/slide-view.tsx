@@ -32,6 +32,9 @@ export function SlideView({
             <ellipse key={i} cx={box.x + box.width / 2} cy={box.y + box.height / 2} rx={box.width / 2} ry={box.height / 2} fill={`#${el.fill}`} opacity={1 - (el.transparency ?? 0) / 100} />
           );
         }
+        if (el.kind === "picture") {
+          return <image key={i} {...box} href={`/premium/${el.asset}`} preserveAspectRatio="none" />;
+        }
         if (el.kind === "image") {
           return imageUrl ? (
             <image key={i} {...box} href={imageUrl} preserveAspectRatio="xMidYMid slice" />

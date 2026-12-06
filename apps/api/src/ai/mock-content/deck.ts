@@ -32,9 +32,10 @@ const POINTS = [
 ];
 
 const LAYOUTS = ["imageText", "bullets", "imageText", "twoColumns", "imageText", "stats"] as const;
+const PREMIUM_CYCLE = ["imageText", "timeline", "imageText", "comparison", "imageText", "process", "imageText", "quote", "twoColumns", "imageText", "stats"] as const;
 const BULLETS: Record<string, number> = { veryShort: 3, short: 4, detailed: 4, veryDetailed: 5 };
 
-export function mockDeck(input: { topic: string; language: string; count: number; chapters: number; density: string; plan: string[] }) {
+export function mockDeck(input: { topic: string; language: string; count: number; chapters: number; density: string; plan: string[]; premium?: boolean; offset?: number; last?: boolean }) {
   const random = seeded(input.topic + input.count);
   const t = (text: string) => toScript(text, input.language);
   const chapters = input.plan.length ? input.plan : HEADINGS.slice(0, input.chapters);
@@ -48,9 +49,13 @@ export function mockDeck(input: { topic: string; language: string; count: number
       return t(input.density === "veryShort" ? text.split(" ").slice(0, 4).join(" ") : text);
     });
 
-  const slides = Array.from({ length: input.count }, (_, i) => {
-    const last = i === input.count - 1;
-    const layout = last ? ("conclusion" as const) : LAYOUTS[i % LAYOUTS.length]!;
+  const offset = input.offset ?? 0;
+  const finalBatch = input.last ?? true;
+  const slides = Array.from({ length: input.count }, (_, n) => {
+    const i = n + offset;
+    const last = finalBatch && n === input.count - 1;
+    const cycle: readonly string[] = input.premium ? PREMIUM_CYCLE : LAYOUTS;
+    const layout = (last ? "conclusion" : cycle[i % cycle.length]!) as "conclusion" | "imageText" | "bullets" | "twoColumns" | "stats" | "timeline" | "comparison" | "process" | "quote";
     const heading = last ? "Xulosa" : (chapters[i % chapters.length] ?? HEADINGS[i % HEADINGS.length]!);
     const part = Math.floor(i / chapters.length);
     return {
@@ -66,6 +71,14 @@ export function mockDeck(input: { topic: string; language: string; count: number
               { value: "1", label: t("umumiy maqsad") },
             ]
           : [],
+      steps:
+        layout === "timeline" || layout === "process"
+          ? Array.from({ length: 4 }, (_, k) => ({ head: t(layout === "timeline" ? `${k + 1}-davr` : `${k + 1}-bosqich`), text: bullets(1)[0]! }))
+          : [],
+      table:
+        layout === "comparison"
+          ? { heads: [t("Jihat"), t("Afzalliklar"), t("Kamchiliklar")], rows: Array.from({ length: 3 }, (_, k) => [t(`${k + 1}-omil`), bullets(1)[0]!, bullets(1)[0]!]) }
+          : { heads: [], rows: [] },
       imageQuery: `${shortTopic(input.topic)} nature`,
       notes: t(fillTopic(BODY[i % BODY.length]!, input.topic)),
     };

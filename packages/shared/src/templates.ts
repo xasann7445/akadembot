@@ -1,4 +1,6 @@
+import type { PremiumDesign } from "./deck.js";
 import { l, type L } from "./locale.js";
+import { PREMIUM_THEME_DATA } from "./premium-themes.generated.js";
 
 /** Taqdimot dizayni. Ranglar # belgisiz (pptx talabi). */
 export interface DeckTheme {
@@ -13,7 +15,11 @@ export interface DeckTheme {
   onAccent: string;
   headFont: string;
   bodyFont: string;
-  decor: "bar" | "band" | "circles" | "frame" | "corner" | "split" | "stripes" | "dots";
+  decor: "bar" | "band" | "circles" | "frame" | "corner" | "split" | "stripes" | "dots" | "premium";
+  /** Faqat Premium shablonlarda: .pptx dan import qilingan bezaklar */
+  premium?: PremiumDesign;
+  /** Premium: shablon tanlash ekranidagi 3 ta preview rasm (web/public/premium) */
+  previews?: string[];
 }
 
 export const DECK_THEMES: readonly DeckTheme[] = [
@@ -28,7 +34,11 @@ export const DECK_THEMES: readonly DeckTheme[] = [
 ];
 
 export const RANDOM_TEMPLATE = "random";
-export const findDeckTheme = (id: string): DeckTheme => DECK_THEMES.find((t) => t.id === id) ?? DECK_THEMES[0]!;
+/** `npm run templates:import` bilan templates/premium/*.pptx dan yasalgan Premium shablonlar. */
+export const PREMIUM_THEMES: readonly DeckTheme[] = PREMIUM_THEME_DATA;
+
+export const findDeckTheme = (id: string): DeckTheme =>
+  DECK_THEMES.find((t) => t.id === id) ?? PREMIUM_THEMES.find((t) => t.id === id) ?? DECK_THEMES[0]!;
 
 /** Referat va mustaqil ish uchun hujjat shabloni. */
 export interface DocTheme {
