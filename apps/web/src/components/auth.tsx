@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { usePathname, useRouter } from "next/navigation";
 import type { Locale, MeDto, Theme } from "@akadembot/shared";
 import { api, ApiError } from "@/lib/api";
+import { getWebApp, setBearer } from "@/lib/telegram";
 import { usePreferences } from "./preferences";
 import { LoadError, Loading } from "./ui";
 
@@ -32,8 +33,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLocale(user.locale);
       setTheme(user.theme);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) router.replace("/login");
-      else setFailed(true);
+      if (error instanceof ApiError && error.status === 401) {
+        // Mini App: sessiya eskirgan boʻlsa initData bilan qaytadan kiriladi
+        if (getWebApp()) {
+          setBearer(null);
+          window.location.reload();
+        } else router.replace("/login");
+      } else setFailed(true);
     }
   }, [router, setLocale, setTheme]);
 

@@ -69,3 +69,53 @@ test.describe("Telegram ichki brauzeri", () => {
     await expect(note.getByRole("link", { name: "Brauzerda ochish" })).toHaveAttribute("href", /^intent:\/\/.+\/balance#Intent;scheme=http/);
   });
 });
+
+test.describe("iPhone Telegram brauzeri", () => {
+  test.use({ ...strip(devices["iPhone 13"]), userAgent: `${devices["iPhone 13"].userAgent} Telegram-iOS/10.0` });
+
+  test("'Brauzerda ochish' havolasi yoʻq, oʻrniga Safari matni", async ({ page }) => {
+    await login(page, "mobil-ios-tg");
+    await page.goto("/balance");
+    const note = page.getByTestId("webview-note");
+    await expect(note).toContainText("Rasm tanlanmasa, saytni brauzerda oching");
+    await expect(note).toContainText("••• → Safari");
+    await expect(note.getByRole("link")).toHaveCount(0);
+    // Telegram brauzerida "Chekni botga yuborish" tugmasi yuklash maydonidan tepada va koʻzga tashlanadi
+    const bot = page.getByTestId("bot-receipt");
+    await expect(page.getByTestId("bot-send")).toHaveText(/Chekni botga yuborish/);
+    const [botBox, dropBox] = [await bot.boundingBox(), await page.getByTestId("file-input").boundingBox()];
+    expect(botBox!.y).toBeLessThan(dropBox!.y);
+  });
+});
+
+test.describe("Clipboard", () => {
+  test.use({ ...strip(devices["Pixel 7"]) });
+
+  test("'Rasmni joylashtirish' tugmasi faqat clipboard.read bor boʻlsa koʻrinadi", async ({ page }) => {
+    await login(page, "mobil-clip");
+    await page.goto("/balance");
+    await expect(page.getByTestId("paste-image")).toBeVisible();
+  });
+
+  test("clipboard.read qoʻllanmasa tugma koʻrinmaydi", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
+    });
+    await login(page, "mobil-noclip");
+    await page.goto("/balance");
+    await expect(page.getByTestId("file-input")).toBeAttached();
+    await expect(page.getByTestId("paste-image")).toHaveCount(0);
+  });
+
+  test("buferdagi rasm yuklash maydoniga qoʻyiladi", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await login(page, "mobil-clip2");
+    await page.goto("/balance");
+    await page.evaluate(async (b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
+    }, PNG.toString("base64"));
+    await page.getByTestId("paste-image").click();
+    await expect(page.getByText("pasted.png")).toBeVisible();
+  });
+});

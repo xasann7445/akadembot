@@ -22,7 +22,7 @@ export function cookieOptions(env: Env): CookieOptions {
   return { httpOnly: true, sameSite: "lax", secure: env.NODE_ENV === "production", path: "/" };
 }
 
-export async function startSession(db: Db, env: Env, req: Request, res: Response, userId: string) {
+export async function startSession(db: Db, env: Env, req: Request, res: Response, userId: string): Promise<string> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { blockedAt: true } });
   if (user.blockedAt) throw new HttpError(403, "account_blocked");
   const token = randomBytes(32).toString("base64url");
@@ -35,19 +35,28 @@ export async function startSession(db: Db, env: Env, req: Request, res: Response
     },
   });
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions(env), maxAge: SESSION_TTL_MS });
+  return token;
+}
+
+/** Mini App cookie ga tayanmaydi: "Authorization: Bearer <token>". Ikkalasi ham qabul qilinadi. */
+export function sessionToken(req: Request): string | null {
+  const bearer = req.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{20,100})$/)?.[1];
+  if (bearer) return bearer;
+  const cookie: unknown = req.cookies?.[SESSION_COOKIE];
+  return typeof cookie === "string" && cookie ? cookie : null;
 }
 
 export async function endSession(db: Db, env: Env, req: Request, res: Response) {
-  const token: unknown = req.cookies?.[SESSION_COOKIE];
-  if (typeof token === "string") await db.session.deleteMany({ where: { tokenHash: hash(token) } });
+  const token = sessionToken(req);
+  if (token) await db.session.deleteMany({ where: { tokenHash: hash(token) } });
   res.clearCookie(SESSION_COOKIE, cookieOptions(env));
 }
 
 /** Cookie boʻlsa req.user ni toʻldiradi; boʻlmasa jim oʻtadi. */
 export function loadSession(db: Db) {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    const token: unknown = req.cookies?.[SESSION_COOKIE];
-    if (typeof token === "string" && token) {
+    const token = sessionToken(req);
+    if (token) {
       const session = await db.session.findUnique({
         where: { tokenHash: hash(token) },
         include: { user: { include: { accounts: true } } },

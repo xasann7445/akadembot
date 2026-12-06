@@ -17,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="lg:pl-64">
         <TopBar />
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 lg:px-8 lg:pb-12">
+        <main className="mx-auto max-w-6xl px-4 pb-[calc(7rem+var(--tg-bottom,0px))] pt-6 lg:px-8 lg:pb-12">
           <ServiceNotice />
           {children}
         </main>

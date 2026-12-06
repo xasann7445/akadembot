@@ -1,6 +1,7 @@
 "use client";
 
 import { Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
+import { useMiniApp } from "./mini-app";
 import { usePreferences } from "./preferences";
 
 export function Loading() {
@@ -71,6 +72,9 @@ export function PageTitle({ children }: { children: React.ReactNode }) {
 
 export function SoonBadge() {
   const { t } = usePreferences();
+  // Mini App da "Tez orada" yozuvlari koʻrsatilmaydi.
+  const { active } = useMiniApp();
+  if (active) return null;
   return (
     <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
       {t.common.soon}

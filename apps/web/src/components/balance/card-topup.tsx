@@ -1,18 +1,49 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Check, Copy, FileText, X } from "lucide-react";
-import { formatSom, TOPUP_LIMITS, type TopUpInfoDto } from "@akadembot/shared";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Check, Copy, FileText, MessageCircle, X } from "lucide-react";
+import { formatSom, TOPUP_LIMITS, type PublicConfigDto, type TopUpInfoDto } from "@akadembot/shared";
 import { api, errorCode } from "@/lib/api";
 import { fill } from "@/lib/i18n";
 import { useLoad } from "@/lib/use-load";
+import { useAuth } from "../auth";
 import { Dropzone } from "../dropzone";
+import { useMiniApp } from "../mini-app";
 import { usePreferences } from "../preferences";
 import { ErrorNote, Spinner } from "../ui";
+
+type BotStatus = "awaiting" | "reviewing" | "approved" | "rejected" | "expired";
 
 export function CardTopUp({ onSent }: { onSent: () => void }) {
   const { t } = usePreferences();
   const { data: info } = useLoad<TopUpInfoDto>("/topup/info");
+  const { data: config } = useLoad<PublicConfigDto>("/auth/config");
+  const { me } = useAuth();
+  const { active: miniApp, haptic, close } = useMiniApp();
+  const [inTelegram, setInTelegram] = useState(false);
+  const [bot, setBot] = useState<{ id: string; url: string; status: BotStatus } | null>(null);
+  const [botBusy, setBotBusy] = useState(false);
+  useEffect(() => setInTelegram(/Telegram/i.test(navigator.userAgent)), []);
+
+  // Sayt "chek keldi → tekshirilmoqda → tasdiqlandi" holatini kuzatadi.
+  const sent$ = useRef(onSent);
+  sent$.current = onSent;
+  const botId = bot?.id;
+  const botDone = bot ? ["approved", "rejected", "expired"].includes(bot.status) : true;
+  useEffect(() => {
+    if (!botId || botDone) return;
+    const timer = setInterval(() => {
+      api<{ status: BotStatus }>(`/topups/intent/${botId}`).then(({ status }) => {
+        setBot((current) => {
+          if (!current || current.status === status) return current;
+          if (status !== "awaiting") sent$.current();
+          return { ...current, status };
+        });
+      }, () => {});
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [botId, botDone]);
   const [preset, setPreset] = useState<number | "other">(TOPUP_LIMITS.presets[1]);
   const [custom, setCustom] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -38,6 +69,26 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
     setSent(false);
     if (files[0]!.size > 5 * 1024 * 1024) return setError("file_too_large");
     setFile(files[0]!);
+  };
+
+  /** Galereya ochilmaydigan qurilmalar uchun: chek bot chatiga yuboriladi. */
+  const sendViaBot = async () => {
+    if (!valid) return;
+    setBotBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ id: string; url: string }>("/topups/intent", { method: "POST", body: { amount, chat: miniApp } });
+      setBot({ id: res.id, url: res.url, status: "awaiting" });
+      haptic("success");
+      // Mini App: soʻrov chatga ketdi, oynani yopamiz. Brauzerda botni ochamiz.
+      if (miniApp) close();
+      else window.location.href = res.url;
+    } catch (e) {
+      setError(errorCode(e));
+      haptic("error");
+    } finally {
+      setBotBusy(false);
+    }
   };
 
   const submit = async (event: FormEvent) => {
@@ -111,8 +162,50 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
         {info.demo && <p className="mt-2 text-sm font-medium text-accent">{t.topup.demo}</p>}
       </div>
 
+      {config?.telegramBotUsername && (
+        <div className={`space-y-2 rounded-xl border p-4 ${miniApp || inTelegram ? "border-brand bg-brand-soft" : "border-line"}`} data-testid="bot-receipt">
+          {me.linked.telegram ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void sendViaBot()}
+                disabled={!valid || botBusy}
+                data-testid="bot-send"
+                className={`btn w-full sm:w-auto ${miniApp || inTelegram ? "bg-brand text-on-brand hover:bg-brand-strong" : "border border-line bg-surface"}`}
+              >
+                {botBusy ? <Spinner /> : <MessageCircle className="size-4" aria-hidden="true" />}
+                {miniApp ? t.topup.chatSend : t.topup.botSend}
+              </button>
+              <p className="text-sm text-muted">{t.topup.botNote}</p>
+              {bot && (
+                <p role="status" className="text-sm font-medium text-brand-strong" data-testid="bot-status">
+                  {
+                    {
+                      awaiting: t.topup.botWaiting,
+                      reviewing: t.topup.botReviewing,
+                      approved: t.topup.botApproved,
+                      rejected: t.topup.botRejected,
+                      expired: t.topup.botExpired,
+                    }[bot.status]
+                  }{" "}
+                  {bot.status === "awaiting" && (
+                    <a href={bot.url} target="_blank" rel="noreferrer" className="underline">
+                      {t.topup.botOpen}
+                    </a>
+                  )}
+                </p>
+              )}
+            </>
+          ) : (
+            <Link href="/profile" className="text-sm font-medium underline">
+              {t.topup.botLink}
+            </Link>
+          )}
+        </div>
+      )}
+
       <div>
-        <p className="mb-2 font-semibold">{t.topup.receipt}</p>
+        <p className="mb-2 font-semibold">{t.topup.receipt}{(config?.telegramBotUsername && me.linked.telegram) ? <span className="ml-2 text-sm font-normal text-muted">({t.topup.orUpload})</span> : null}</p>
         {file ? (
           <div className="card flex items-center gap-3 p-3">
             <FileText className="size-5 shrink-0 text-brand" aria-hidden="true" />

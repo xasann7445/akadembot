@@ -49,6 +49,7 @@ export const en: Dictionary = {
     balance_negative: "The balance would become negative.",
     cannot_block_admin: "An administrator cannot be blocked.",
     job_not_retryable: "This work cannot be restarted.",
+    miniapp_login: "Could not sign in with Telegram. Close the app and open it again.",
     already_refunded: "The money was already refunded.",
     promo_exists: "This code already exists.",
     telegram_not_linked: "Link your Telegram account first.",

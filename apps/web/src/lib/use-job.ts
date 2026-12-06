@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { JobDetailDto, JobDto } from "@akadembot/shared";
 import { api, ApiError } from "./api";
+import { getBearer } from "./telegram";
 
 const finished = (job: JobDto) => job.status === "done" || job.status === "failed";
 
@@ -26,11 +27,26 @@ export function useJob(id: string, onFinished: () => void) {
 
   useEffect(() => {
     let source: EventSource | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
     let cancelled = false;
 
     const watch = async () => {
       const first = await load();
       if (!first || cancelled || finished(first)) return;
+      // Mini App: sessiya Bearer token bilan, EventSource sarlavha yubora olmaydi. Holat har 2 soniyada soʻraladi.
+      if (getBearer()) {
+        timer = setInterval(() => {
+          void api<JobDetailDto>(`/jobs/${id}`).then((next) => {
+            if (cancelled) return;
+            setJob(next);
+            if (finished(next)) {
+              if (timer) clearInterval(timer);
+              onFinished();
+            }
+          }, () => {});
+        }, 2000);
+        return;
+      }
       source = new EventSource(`/api/jobs/${id}/events`);
       const apply = (next: JobDto) => {
         setJob((current) => (current ? { ...current, ...next } : current));
@@ -57,6 +73,7 @@ export function useJob(id: string, onFinished: () => void) {
     return () => {
       cancelled = true;
       source?.close();
+      if (timer) clearInterval(timer);
     };
   }, [id, load, onFinished]);
 

@@ -48,6 +48,7 @@ export const uz = {
     balance_negative: "Balans manfiy boʻlib qoladi.",
     cannot_block_admin: "Administratorni bloklab boʻlmaydi.",
     job_not_retryable: "Bu ishni qayta ishga tushirib boʻlmaydi.",
+    miniapp_login: "Telegram orqali kirib boʻlmadi. Ilovani yopib, qayta oching.",
     already_refunded: "Pul allaqachon qaytarilgan.",
     promo_exists: "Bunday kod allaqachon bor.",
     telegram_not_linked: "Avval Telegram hisobingizni bogʻlang.",

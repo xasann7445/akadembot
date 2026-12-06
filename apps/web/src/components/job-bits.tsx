@@ -2,6 +2,7 @@
 
 import { CircleAlert, CircleCheck, Clock, Download, LoaderCircle } from "lucide-react";
 import type { FileDto, JobStatusDto } from "@akadembot/shared";
+import { useMiniApp } from "./mini-app";
 import { usePreferences } from "./preferences";
 
 const STYLE: Record<JobStatusDto, { icon: typeof Clock; className: string }> = {
@@ -24,6 +25,9 @@ export function StatusBadge({ status }: { status: JobStatusDto }) {
 
 export function DownloadButtons({ files }: { files: FileDto[] }) {
   const { t } = usePreferences();
+  // Mini App da yuklab olish yaxshi ishlamaydi: oʻrniga "Telegramga yuborish".
+  const { active } = useMiniApp();
+  if (active) return null;
   return (
     <>
       {files.map((file) => (

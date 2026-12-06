@@ -6,6 +6,7 @@ import { Bell, Moon, Search, Sun, Wallet } from "lucide-react";
 import { formatSom } from "@akadembot/shared";
 import { useAuth } from "../auth";
 import { Logo } from "../logo";
+import { useMiniApp } from "../mini-app";
 import { usePreferences } from "../preferences";
 import { Avatar } from "./avatar";
 
@@ -13,6 +14,7 @@ export function TopBar() {
   const router = useRouter();
   const { me, saveTheme } = useAuth();
   const { t, isDark } = usePreferences();
+  const miniApp = useMiniApp().active;
   const iconButton = "grid size-10 shrink-0 place-items-center rounded-xl hover:bg-surface-2";
 
   const search = (event: React.FormEvent<HTMLFormElement>) => {
@@ -22,11 +24,14 @@ export function TopBar() {
   };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-line bg-bg/90 pt-[var(--tg-top,0px)] backdrop-blur">
       <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 sm:gap-2 lg:flex-nowrap lg:px-8">
-        <Link href="/" className="mr-auto lg:hidden" aria-label="AkademBot">
-          <Logo compact />
-        </Link>
+        {/* Mini App da Telegramning oʻz sarlavhasi bor: belgi kerak emas */}
+        {miniApp ? <span className="mr-auto" /> : (
+          <Link href="/" className="mr-auto lg:hidden" aria-label="AkademBot">
+            <Logo compact />
+          </Link>
+        )}
         <form onSubmit={search} role="search" className="order-last w-full lg:order-none lg:mr-auto lg:max-w-md">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted" aria-hidden="true" />

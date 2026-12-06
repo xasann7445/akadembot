@@ -7,6 +7,7 @@ import { HttpError } from "../lib/errors.js";
 import { cancelLoginToken, completeLogin, createLoginToken, isLoginToken, pollLoginToken } from "./login-token.js";
 import type { Bot } from "../telegram/bot.js";
 import { referrerFrom } from "./routes.js";
+import { webAppLogin } from "./webapp.js";
 
 const body = z.object({ token: z.string().refine(isLoginToken) });
 
@@ -35,6 +36,12 @@ export function telegramLoginRoutes(db: Db, env: Env, bot: Bot | null = null) {
     if (!done) return res.redirect(`${env.WEB_URL}/login?error=link_expired`);
     void bot?.afterLoginComplete(token as string).catch((e: Error) => console.error("telegram login:", e.name));
     res.redirect(`${env.WEB_URL}/`);
+  });
+
+  // Telegram Mini App: imzolangan initData bilan avtomatik kirish. Token javobda: cookie ishlamasa ham sessiya bor.
+  router.post("/webapp", limit(30), async (req, res) => {
+    res.set("cache-control", "no-store");
+    res.json(await webAppLogin(db, env, req, res, req.body?.initData));
   });
 
   router.post("/cancel", limit(20), async (req, res) => {

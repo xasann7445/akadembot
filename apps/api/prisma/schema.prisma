@@ -104,6 +104,7 @@ model User {
   audits        AuditLog[]
 
   @@index([referrerId])
+  topUpIntents TopUpIntent[]
 }
 
 model AuthAccount {
@@ -257,6 +258,7 @@ model TopUpRequest {
   /// Koʻrib chiqqan admin ismi (Telegram yoki sayt)
   reviewedBy  String?
   messages    TopUpMessage[]
+  intent      TopUpIntent?
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
@@ -452,4 +454,25 @@ model ChatMessage {
   createdAt DateTime   @default(now())
 
   @@index([threadId, createdAt])
+}
+
+/// "Chekni botga yuborish": 30 daqiqalik bir martalik kod. Chek chatga kelganda toʻlovga aylanadi.
+model TopUpIntent {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Faqat shu Telegram akkaunti chek yubora oladi
+  telegramId String
+  /// start=pay_<kod> dagi kodning SHA-256 xeshi
+  codeHash   String        @unique
+  amount     Int
+  expiresAt  DateTime
+  /// Chek biriktirilgan payt: kod qayta ishlamaydi
+  usedAt     DateTime?
+  topUpId    String?       @unique
+  topUp      TopUpRequest? @relation(fields: [topUpId], references: [id], onDelete: SetNull)
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([telegramId, usedAt])
 }

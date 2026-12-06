@@ -49,6 +49,7 @@ export const ru: Dictionary = {
     balance_negative: "Баланс станет отрицательным.",
     cannot_block_admin: "Администратора заблокировать нельзя.",
     job_not_retryable: "Эту работу нельзя перезапустить.",
+    miniapp_login: "Не удалось войти через Telegram. Закройте приложение и откройте снова.",
     already_refunded: "Деньги уже возвращены.",
     promo_exists: "Такой код уже есть.",
     telegram_not_linked: "Сначала привяжите Telegram.",

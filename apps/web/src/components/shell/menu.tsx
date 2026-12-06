@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, ShieldCheck, Wallet } from "lucide-react";
 import { formatSom } from "@akadembot/shared";
 import { useAuth } from "../auth";
+import { useMiniApp } from "../mini-app";
 import { HelpPanel } from "../help";
 import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
@@ -17,6 +18,7 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
   const { me, logout } = useAuth();
   const { t } = usePreferences();
   const [help, setHelp] = useState(false);
+  const miniApp = useMiniApp().active;
 
   const link = ({ href, key, icon: Icon }: NavItem) => {
     const active = isActive(pathname, href);
@@ -79,14 +81,16 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
           </span>
         </Link>
         <ul className="space-y-1">{UTILITY_NAV.map(link)}</ul>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
-        >
-          <LogOut className="size-[18px]" aria-hidden="true" />
-          {t.nav.logout}
-        </button>
+        {!miniApp && (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
+          >
+            <LogOut className="size-[18px]" aria-hidden="true" />
+            {t.nav.logout}
+          </button>
+        )}
       </div>
       <Modal open={help} title={t.social.help} onClose={() => setHelp(false)}>
         {help && <HelpPanel />}

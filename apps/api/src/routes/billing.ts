@@ -1,25 +1,22 @@
-import { createHash } from "node:crypto";
-import path from "node:path";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { TOPUP_LIMITS, type LedgerDto, type TopUpDto, type TopUpInfoDto } from "@akadembot/shared";
 import type { TopUpRequest } from "@prisma/client";
 import { requireAuth } from "../auth/session.js";
-import { lockUser } from "../billing/ledger.js";
+import { createIntent, createReceiptTopUp, intentStatus, RECEIPT_MAX } from "../billing/receipt.js";
 import { redeemPromo } from "../billing/promo.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
-import { singleFile, sniffType } from "../files/upload.js";
+import { singleFile } from "../files/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
 import type { Bot } from "../telegram/bot.js";
 
-const RECEIPT_MAX = 5 * 1024 * 1024;
-const RECEIPT_TYPES = ["png", "jpg", "webp", "pdf"];
 const DEMO_CARD = "8600 0000 0000 0000";
 
+const intentBody = z.object({ amount: z.coerce.number().int().min(TOPUP_LIMITS.min).max(TOPUP_LIMITS.max), chat: z.boolean().optional() });
 const amountBody = z.object({ amount: z.coerce.number().int().min(TOPUP_LIMITS.min).max(TOPUP_LIMITS.max) });
 const promoBody = z.object({ code: z.string().trim().min(2).max(40) });
 
@@ -65,25 +62,39 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
     const { amount } = parse(amountBody, req.body);
     const file = req.file;
     if (!file) throw new HttpError(400, "invalid_input");
-    const type = sniffType(file.originalname, file.buffer);
-    if (!type || !RECEIPT_TYPES.includes(type)) throw new HttpError(400, "file_type");
+    const topUp = await createReceiptTopUp(db, storage, userId, amount, { name: file.originalname, data: file.buffer });
+    // Adminlarga Telegramda xabar: javobni kutdirmaymiz, xato foydalanuvchiga tegmaydi.
+    void bot?.notifyTopUp(topUp.id).catch((e: Error) => console.error("telegram topup:", e.name));
+    res.status(201).json(toTopUpDto(topUp));
+  });
 
-    const receiptPath = await storage.save(path.posix.join("receipts", userId), type, file.buffer);
-    const receiptHash = createHash("sha256").update(file.buffer).digest("hex");
-    try {
-      const topUp = await db.$transaction(async (tx) => {
-        await lockUser(tx, userId);
-        const pending = await tx.topUpRequest.count({ where: { userId, status: "PENDING" } });
-        if (pending >= TOPUP_LIMITS.maxPending) throw new HttpError(409, "too_many_pending");
-        return tx.topUpRequest.create({ data: { userId, amount, receiptPath, receiptHash } });
-      });
-      // Adminlarga Telegramda xabar: javobni kutdirmaymiz, xato foydalanuvchiga tegmaydi.
-      void bot?.notifyTopUp(topUp.id).catch((e: Error) => console.error("telegram topup:", e.name));
-      res.status(201).json(toTopUpDto(topUp));
-    } catch (error) {
-      await storage.remove(receiptPath).catch(() => {});
-      throw error;
+  // "Chekni botga yuborish": toʻlov chek kelganda yaratiladi. Kod 30 daqiqa, bir marta, faqat shu Telegram akkaunti uchun.
+  router.post("/topups/intent", requireAuth, limiter, async (req, res) => {
+    if (!cardInfo(env).cardNumber) throw new HttpError(503, "topup_unavailable");
+    if (!bot || !env.TELEGRAM_BOT_USERNAME) throw new HttpError(503, "telegram_not_configured");
+    const { amount, chat } = parse(intentBody, req.body);
+    const { intent, code } = await createIntent(db, req.user!.id, amount);
+    // Mini App: foydalanuvchi allaqachon botda, soʻrov toʻgʻridan-toʻgʻri chatga boradi.
+    let sent = false;
+    if (chat) {
+      const result = await bot.sendReceiptPrompt(intent.telegramId, amount);
+      if (result !== "sent") {
+        await db.topUpIntent.delete({ where: { id: intent.id } });
+        throw new HttpError(409, result === "not_started" ? "telegram_not_started" : "telegram_failed");
+      }
+      sent = true;
     }
+    res.status(201).json({
+      id: intent.id,
+      amount,
+      expiresAt: intent.expiresAt.toISOString(),
+      url: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=pay_${code}`,
+      sent,
+    });
+  });
+
+  router.get("/topups/intent/:id", requireAuth, async (req, res) => {
+    res.json(await intentStatus(db, req.user!.id, String(req.params.id)));
   });
 
   router.post("/promo/redeem", requireAuth, limiter, async (req, res) => {

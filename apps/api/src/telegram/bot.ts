@@ -4,13 +4,14 @@ import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
 import { randomBytes } from "node:crypto";
 import { isLoginToken, LOGIN_TOKEN_TTL_MS, sha256 } from "../auth/login-token.js";
+import { hasReceiptFile, receiptTelegram, type ReceiptMessage } from "./receipts.js";
 import { topUpTelegram, type TgUser } from "./topups.js";
 
 export type SendResult = "sent" | "not_started" | "failed";
 
 interface Update {
   update_id: number;
-  message?: { text?: string; chat: { id: number; type: string }; from?: TgUser };
+  message?: ReceiptMessage & { text?: string };
   callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number } } };
 }
 
@@ -23,6 +24,11 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
   const storage = createStorage(env.FILES_DIR);
+  // Telegram web_app tugmasi faqat https manzilni qabul qiladi (lokalda oddiy matn).
+  const miniAppReady = env.WEB_URL.startsWith("https://");
+  /** Botdagi "saytga oʻting" oʻrniga Mini App ochadigan tugma. */
+  const openApp = (path = "", text = "🚀 Ochish") =>
+    miniAppReady ? { inline_keyboard: [[{ text, web_app: { url: `${env.WEB_URL}${path}` } }]] } : undefined;
 
   async function call(method: string, body: FormData | object, timeoutMs = 60_000) {
     const form = body instanceof FormData;
@@ -36,9 +42,11 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     return { ...data, status: res.status };
   }
 
-  async function sendDocument(chatId: string, name: string, data: Buffer): Promise<SendResult> {
+  async function sendDocument(chatId: string, name: string, data: Buffer, extra: { caption?: string; markup?: object } = {}): Promise<SendResult> {
     const form = new FormData();
     form.append("chat_id", chatId);
+    if (extra.caption) form.append("caption", extra.caption);
+    if (extra.markup) form.append("reply_markup", JSON.stringify(extra.markup));
     form.append("document", new Blob([new Uint8Array(data)]), name);
     try {
       const res = await call("sendDocument", form);
@@ -55,19 +63,24 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   }
 
   /** Ish fayllarini egasining Telegramiga yuboradi. */
-  async function sendJob(job: Pick<Job, "id" | "userId">): Promise<SendResult | "not_linked"> {
+  async function sendJob(job: Pick<Job, "id" | "userId" | "title">): Promise<SendResult | "not_linked"> {
     const account = await db.authAccount.findFirst({ where: { userId: job.userId, provider: "TELEGRAM" } });
     if (!account) return "not_linked";
     const files = await db.generatedFile.findMany({ where: { jobId: job.id, userId: job.userId } });
     let result: SendResult = "failed";
-    for (const file of files) {
-      result = await sendDocument(account.providerUserId, file.name, await storage.read(file.storagePath));
+    for (const [index, file] of files.entries()) {
+      // "✅ Tayyor" xabari birinchi faylga, Mini App da ochish tugmasi oxirgisiga yoziladi.
+      result = await sendDocument(account.providerUserId, file.name, await storage.read(file.storagePath), {
+        caption: index === 0 ? `✅ Tayyor: ${job.title ?? file.name}`.slice(0, 1000) : undefined,
+        markup: index === files.length - 1 ? openApp(`/tasks/${job.id}`, "📂 Ochish") : undefined,
+      });
       if (result !== "sent") return result;
     }
     return result;
   }
 
   const topUps = topUpTelegram(db, env, call, storage);
+  const receipts = receiptTelegram(db, env, call, storage, fetcher, topUps.notifyTopUp);
 
   const reply = (chatId: number, text: string, markup?: object) =>
     call("sendMessage", { chat_id: chatId, text, ...(markup ? { reply_markup: markup } : {}) });
@@ -158,6 +171,9 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
       if (/^\/pending(?:@\w+)?$/.test(message.text.trim())) return void (await topUps.handlePending(message.from, message.chat.id));
       if (await topUps.handleReasonText(message.from, message.chat.id, message.text)) return;
     }
+    if (message && hasReceiptFile(message) && message.chat.type === "private") return receipts.handleReceipt(message);
+    const pay = message?.text?.match(/^\/start(?:@\w+)?\s+pay_([A-Za-z0-9_-]+)$/)?.[1];
+    if (pay && message?.chat.type === "private" && message.from) return receipts.handleStart(pay, message.chat.id, message.from);
     const login = message?.text?.match(/^\/start(?:@\w+)?\s+login_([A-Za-z0-9_-]+)$/)?.[1];
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
@@ -170,13 +186,25 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     const known = await db.botUser.findUnique({ where: { telegramId } });
     if (!known) await db.botUser.create({ data: { telegramId, referrerId: referrer?.id } });
 
+    // Sayt oʻrniga Mini App: tugma bot ichida ochadi. Taklif BotUser da saqlangan, kirishda hisobga olinadi.
+    const markup = openApp();
     const url = referrer ? `${env.WEB_URL}/login?ref=${referrer.id}` : env.WEB_URL;
     const sent = await call("sendMessage", {
       chat_id: message.chat.id,
-      text: `Assalomu alaykum! Men AkademBot yordamchisiman. Tayyor fayllaringizni shu yerga yuboraman.\n\nSayt: ${url}`,
+      text: `Assalomu alaykum! Men AkademBot yordamchisiman. Tayyor fayllaringizni shu yerga yuboraman.${markup ? "" : `
+
+Sayt: ${url}`}`,
+      ...(markup ? { reply_markup: markup } : {}),
     });
     // Foydalanuvchi ID si logga yozilmaydi.
     console.log(sent.ok ? "telegram: /start ga javob yuborildi" : `telegram: /start javobi ketmadi (${sent.status})`);
+  }
+
+  /** Chatdagi menyu tugmasi "📚 AkademBot" Mini App ni ochadi. */
+  async function setupMenu() {
+    if (!miniAppReady) return;
+    const res = await call("setChatMenuButton", { menu_button: { type: "web_app", text: "📚 AkademBot", web_app: { url: env.WEB_URL } } }).catch(() => null);
+    console.log(res?.ok ? "telegram: menyu tugmasi oʻrnatildi" : `telegram: menyu tugmasi oʻrnatilmadi (${res?.description ?? "xato"})`);
   }
 
   /** Long polling. Webhook shart emas, bitta server nusxasi uchun yetarli. */
@@ -184,6 +212,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     let offset = 0;
     let stopped = false;
     console.log("telegram: bot xabarlarni tinglayapti");
+    void setupMenu();
     void (async () => {
       while (!stopped) {
         try {
@@ -208,7 +237,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     };
   }
 
-  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, setupMenu, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

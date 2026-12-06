@@ -1,3 +1,5 @@
+import { authHeaders } from "./telegram";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,7 +12,7 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init?: { method?: string; body?: unknown; form?: FormData }): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: init?.method ?? "GET",
-    headers: init?.body ? { "content-type": "application/json" } : undefined,
+    headers: { ...authHeaders(), ...(init?.body ? { "content-type": "application/json" } : {}) },
     body: init?.form ?? (init?.body ? JSON.stringify(init.body) : undefined),
   });
   const data = await res.json().catch(() => null);

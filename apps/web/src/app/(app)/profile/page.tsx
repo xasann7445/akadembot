@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
 import { Referral } from "@/components/referral";
 import { Avatar } from "@/components/shell/avatar";
+import { useMiniApp } from "@/components/mini-app";
 import { TelegramLogin } from "@/components/telegram-login";
 import { PageTitle } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -14,6 +15,7 @@ const LANGUAGE_NAMES: Record<Locale, string> = { uz: "Oʻzbekcha", ru: "Русс
 
 export default function ProfilePage() {
   const { me, logout, saveLocale, saveTheme } = useAuth();
+  const miniApp = useMiniApp().active;
   const { t, locale, theme } = usePreferences();
   const [config, setConfig] = useState<PublicConfigDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,7 @@ export default function ProfilePage() {
             <span className="text-sm text-muted">{t.profile.notConfigured}</span>
           )}
         </div>
+        {!miniApp && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="font-medium">Google</span>
           {me.linked.google ? (
@@ -84,18 +87,21 @@ export default function ProfilePage() {
             <span className="text-sm text-muted">{t.profile.notConfigured}</span>
           )}
         </div>
+        )}
       </section>
 
       <Referral />
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={() => void logout()} className="btn border border-line">
-          {t.profile.logout}
-        </button>
-        <button type="button" onClick={() => void logout(true)} className="btn border border-line text-accent">
-          {t.profile.logoutAll}
-        </button>
-      </div>
+      {!miniApp && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => void logout()} className="btn border border-line">
+            {t.profile.logout}
+          </button>
+          <button type="button" onClick={() => void logout(true)} className="btn border border-line text-accent">
+            {t.profile.logoutAll}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

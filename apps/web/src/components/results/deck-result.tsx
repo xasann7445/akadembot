@@ -5,13 +5,36 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { findDeckTheme, type DeckData } from "@akadembot/shared";
 import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
+import { getBearer, authHeaders } from "@/lib/telegram";
 import { SlideView } from "../slide-view";
 
 export function DeckView({ jobId, deck }: { jobId: string; deck: DeckData }) {
   const { t } = usePreferences();
   const [open, setOpen] = useState<number | null>(null);
   const theme = findDeckTheme(deck.theme);
-  const imageUrl = (image?: string | null) => (image ? `/api/jobs/${jobId}/images/${image}` : null);
+  // Mini App: rasm cookie siz, Bearer bilan yuklanib blob manzilga aylantiriladi.
+  const [blobs, setBlobs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!getBearer()) return;
+    let stop = false;
+    const urls: string[] = [];
+    for (const image of new Set(deck.slides.map((s) => s.image).filter((i): i is string => Boolean(i)))) {
+      fetch(`/api/jobs/${jobId}/images/${image}`, { headers: authHeaders() })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((blob) => {
+          if (!blob || stop) return;
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          setBlobs((current) => ({ ...current, [image]: url }));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      stop = true;
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [jobId, deck.slides]);
+  const imageUrl = (image?: string | null) => (image ? (getBearer() ? (blobs[image] ?? null) : `/api/jobs/${jobId}/images/${image}`) : null);
   const move = (by: number) => setOpen((i) => (i === null ? i : Math.min(deck.slides.length - 1, Math.max(0, i + by))));
 
   useEffect(() => {

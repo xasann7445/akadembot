@@ -25,7 +25,7 @@ export function TabBar() {
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[calc(env(safe-area-inset-bottom)+var(--tg-bottom,0px))] lg:hidden">
         <ul className="grid grid-cols-5">
           {MAIN_NAV.map(({ href, key, icon: Icon }) => {
             const active = isActive(pathname, href);

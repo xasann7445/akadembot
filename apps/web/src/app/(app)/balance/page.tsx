@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
-import { CreditCard, Smartphone } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { formatSom, type LedgerDto, type Settings, type TopUpDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { CardTopUp } from "@/components/balance/card-topup";
 import { usePreferences } from "@/components/preferences";
-import { ErrorNote, PageTitle, SkeletonList, SoonBadge, Spinner } from "@/components/ui";
+import { ErrorNote, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 import { api, errorCode } from "@/lib/api";
 import { fill } from "@/lib/i18n";
 import { useLoad } from "@/lib/use-load";
@@ -124,12 +124,6 @@ export default function BalancePage() {
     { label: t.balance.real, value: me.realBalance, id: "real" },
     { label: t.balance.bonus, value: me.bonusBalance, id: "bonus" },
   ];
-  const methods = [
-    { name: t.topup.card, icon: CreditCard, soon: false },
-    { name: "Click", icon: Smartphone, soon: true },
-    { name: "Payme", icon: Smartphone, soon: true },
-    { name: "Uzum", icon: Smartphone, soon: true },
-  ];
 
   return (
     <div className="space-y-6">
@@ -147,15 +141,14 @@ export default function BalancePage() {
 
       <section>
         <h2 className="mb-3 text-lg font-bold">{t.topup.title}</h2>
-        <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {methods.map(({ name, icon: Icon, soon }) => (
-            <li key={name} aria-disabled={soon} className={`rounded-2xl border p-4 ${soon ? "border-line opacity-60" : "border-brand bg-brand-soft"}`}>
-              <Icon className="mb-2 size-5 text-brand" aria-hidden="true" />
-              <span className="block font-semibold">{name}</span>
-              {soon ? <SoonBadge /> : <span className="text-xs text-muted">{t.topup.cardHint}</span>}
-            </li>
-          ))}
-        </ul>
+        {/* Faqat ishlaydigan usul: "Tez orada" belgili Click/Payme/Uzum kartalari olib tashlandi. */}
+        <div className="mb-3 flex items-center gap-3 rounded-2xl border border-brand bg-brand-soft p-4">
+          <CreditCard className="size-5 shrink-0 text-brand" aria-hidden="true" />
+          <span>
+            <span className="block font-semibold">{t.topup.card}</span>
+            <span className="text-xs text-muted">{t.topup.cardHint}</span>
+          </span>
+        </div>
         <CardTopUp onSent={changed} />
       </section>
 

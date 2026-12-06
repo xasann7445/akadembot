@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Upload } from "lucide-react";
+import { Camera, ClipboardPaste, Upload } from "lucide-react";
+import { useMiniApp } from "./mini-app";
 import { usePreferences } from "./preferences";
 import { Spinner } from "./ui";
 
@@ -28,8 +29,15 @@ export function Dropzone({
   const { t } = usePreferences();
   const [over, setOver] = useState(false);
   const [webview, setWebview] = useState(false);
+  const [ios, setIos] = useState(false);
+  const [clipboard, setClipboard] = useState(false);
+  const [pasteNote, setPasteNote] = useState(false);
   const [externalUrl, setExternalUrl] = useState("");
+  const miniApp = useMiniApp().active;
   useEffect(() => {
+    setClipboard(typeof navigator.clipboard?.read === "function");
+    // iPadOS Safari "Macintosh" deb tanishtiradi, lekin sensorli ekran bor.
+    setIos(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     // Telegram ichki brauzeri: fayl tanlash baʼzan ochilmaydi.
     const inTelegram = /Telegram/i.test(navigator.userAgent) || "TelegramWebviewProxy" in window || "TelegramWebview" in window;
     setWebview(inTelegram);
@@ -52,6 +60,22 @@ export function Dropzone({
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, [paste, blocked]);
+
+  /** Galereyadan nusxalangan rasmni buferdan oladi. */
+  const pasteImage = async () => {
+    setPasteNote(false);
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((x) => x.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        return onFiles([new File([blob], `pasted.${type.split("/")[1] === "jpeg" ? "jpg" : (type.split("/")[1] ?? "png")}`, { type })]);
+      }
+    } catch {
+      // Ruxsat berilmadi yoki bufer oʻqilmadi
+    }
+    setPasteNote(true);
+  };
 
   const take = (list: FileList | null) => {
     if (list?.length && !blocked) onFiles(Array.from(list));
@@ -91,6 +115,12 @@ export function Dropzone({
             }}
           />
         </label>
+        {paste && clipboard && (
+          <button type="button" onClick={() => void pasteImage()} disabled={blocked} data-testid="paste-image" className="btn border border-line">
+            <ClipboardPaste className="size-4" aria-hidden="true" />
+            {t.wizard.paste}
+          </button>
+        )}
         {camera && (
           <label className={`btn relative cursor-pointer overflow-hidden border border-line ${blocked ? "pointer-events-none opacity-60" : ""}`}>
             <Camera className="size-4" aria-hidden="true" />
@@ -110,12 +140,21 @@ export function Dropzone({
           </label>
         )}
       </div>
-      {webview && (
+      {pasteNote && <p role="status" className="text-xs text-muted">{t.wizard.pasteEmpty}</p>}
+      {webview && !miniApp && (
         <p className="text-xs text-muted" data-testid="webview-note">
-          {t.wizard.externalNote}.{" "}
-          <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
-            {t.wizard.openExternal}
-          </a>
+          {t.wizard.externalNote}
+          {ios ? (
+            // iOS da "Brauzerda ochish" havolasi Telegram ichida yana Telegram brauzerini ochadi: faqat matn.
+            <>, {t.wizard.externalIos}.</>
+          ) : (
+            <>
+              .{" "}
+              <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
+                {t.wizard.openExternal}
+              </a>
+            </>
+          )}
         </p>
       )}
     </div>
