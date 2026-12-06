@@ -1,5 +1,5 @@
 import request from "supertest";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createBot } from "../src/telegram/bot.js";
 import { pdfFile } from "./fixtures.js";
@@ -13,6 +13,8 @@ const env = testEnv({
   TELEGRAM_BOT_USERNAME: "akadem_test_bot",
   ADMIN_TELEGRAM_IDS: "1001,1002",
 });
+// Fonda ketadigan bot ishlari (adminlarga xabar) keyingi testning bazasini buzmasin
+afterEach(() => new Promise((r) => setTimeout(r, 200)));
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
 

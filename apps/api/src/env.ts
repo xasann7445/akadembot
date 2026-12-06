@@ -35,7 +35,9 @@ const schema = z.object({
   GROQ_API_KEY: optional,
   GROQ_MODEL: withDefault("openai/gpt-oss-120b"),
   AI_MOCK_DELAY_MS: blankAsUnset(z.coerce.number().int().min(0).default(25)),
+  IMAGE_PROVIDER: withDefault("pexels").pipe(z.enum(["pexels", "pixabay", "none"])),
   PEXELS_API_KEY: optional,
+  PIXABAY_API_KEY: optional,
 
   CARD_NUMBER: optional,
   CARD_HOLDER: optional,

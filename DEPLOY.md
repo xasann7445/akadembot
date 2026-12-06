@@ -66,7 +66,9 @@ Sozlamalar servisning oʻzida turadi.
 | `SOFFICE_PATH` | `/usr/bin/soffice`: taqdimotni PDF qilish. LibreOffice api Dockerfile da oʻrnatiladi |
 | `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL` | generatsiya. Productionda kalitsiz yangi ish qabul qilinmaydi |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `AI_PROVIDER=anthropic` boʻlganda |
-| `PEXELS_API_KEY` | ixtiyoriy: slaydlarga rasm |
+| `IMAGE_PROVIDER` | ixtiyoriy: `pexels` (standart), `pixabay` yoki `none` |
+| `PEXELS_API_KEY` | ixtiyoriy: Pexels rasmlari |
+| `PIXABAY_API_KEY` | ixtiyoriy: Pixabay rasmlari |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | kirish va fayllarni botga yuborish (username `@` siz) |
 | `TELEGRAM_BOT_POLLING` | `true`. Faqat bitta nusxada: lokal `.env` da `false` |
 | `ADMIN_TELEGRAM_IDS` | admin panel |

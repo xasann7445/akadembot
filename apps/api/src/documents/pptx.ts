@@ -12,6 +12,24 @@ export interface SlideImage {
   type: "png" | "jpeg";
 }
 
+/** PNG yoki JPEG piksel oʻlchami; oʻqib boʻlmasa null. */
+export function imageSize(buf: Buffer): { w: number; h: number } | null {
+  if (buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47) return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1]!;
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const h = buf.readUInt16BE(i + 5);
+      const w = buf.readUInt16BE(i + 7);
+      return w > 0 && h > 0 ? { w, h } : null;
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
 function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
   const box = { x: el.x, y: el.y, w: el.w, h: el.h };
   switch (el.kind) {
@@ -27,7 +45,18 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
       break;
     }
     case "image":
-      if (image) slide.addImage({ ...box, data: `image/${image.type};base64,${image.data.toString("base64")}` });
+      if (image) {
+        const data = `image/${image.type};base64,${image.data.toString("base64")}`;
+        const size = imageSize(image.data);
+        if (!size) slide.addImage({ ...box, data });
+        else {
+          // Rasm qutini toʻldiradi (cover): nisbati buzilmaydi, ortiqchasi markazdan kesiladi.
+          const scale = Math.max(el.w / size.w, el.h / size.h);
+          const w = size.w * scale;
+          const h = size.h * scale;
+          slide.addImage({ x: el.x, y: el.y, w, h, data, sizing: { type: "crop", x: (w - el.w) / 2, y: (h - el.h) / 2, w: el.w, h: el.h } });
+        }
+      }
       break;
     case "text":
       slide.addText(

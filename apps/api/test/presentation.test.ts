@@ -2,8 +2,10 @@ import JSZip from "jszip";
 import { DECK_THEMES, SAMPLE_SLIDES, layoutSlide } from "@akadembot/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
-import { buildPptx } from "../src/documents/pptx.js";
+import { buildPptx, imageSize } from "../src/documents/pptx.js";
 import { pexelsImage } from "../src/images/pexels.js";
+import { pixabayImage } from "../src/images/pixabay.js";
+import { stockImage } from "../src/images/provider.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
@@ -101,5 +103,56 @@ describe("taqdimot", () => {
     expect(await pexelsImage("k", "water", 0, fail)).toBeNull();
     const foreign = (async () => Response.json({ photos: [{ src: { original: "https://evil.example/x.jpg" } }] })) as typeof fetch;
     expect(await pexelsImage("k", "water", 0, foreign)).toBeNull();
+  });
+
+  describe("Pixabay", () => {
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
+    const search = (hit: object) =>
+      (async (url: string | URL | Request) => {
+        const u = String(url);
+        if (u.startsWith("https://pixabay.com/api/")) return Response.json({ hits: [hit] });
+        return new Response(new Uint8Array(JPG));
+      }) as typeof fetch;
+
+    it("soʻrovda photo/safesearch/horizontal bor, rasm yuklab olinadi", async () => {
+      const urls: string[] = [];
+      const fetcher = (async (url: string | URL | Request) => {
+        urls.push(String(url));
+        return String(url).startsWith("https://pixabay.com/api/")
+          ? Response.json({ hits: [{ largeImageURL: "https://pixabay.com/get/a_1280.jpg" }] })
+          : new Response(new Uint8Array(JPG));
+      }) as typeof fetch;
+      const buf = await pixabayImage("KALIT", "water cycle", 0, fetcher);
+      expect(buf?.equals(JPG)).toBe(true);
+      const q = new URL(urls[0]!).searchParams;
+      expect([q.get("image_type"), q.get("safesearch"), q.get("orientation"), q.get("q")]).toEqual(["photo", "true", "horizontal", "water cycle"]);
+      expect(urls[1]).toBe("https://pixabay.com/get/a_1280.jpg");
+    });
+    it("xato, begona manzil va JPEG boʻlmagan fayl uchun null", async () => {
+      expect(await pixabayImage("k", "x", 0, (async () => new Response("no", { status: 429 })) as typeof fetch)).toBeNull();
+      expect(await pixabayImage("k", "x", 0, search({ largeImageURL: "https://evil.example/a.jpg" }))).toBeNull();
+      expect(await pixabayImage("k", "x", 0, search({ largeImageURL: "https://notpixabay.com/a.jpg" }))).toBeNull();
+      const notJpeg = (async (url: string | URL | Request) =>
+        String(url).includes("/api/") ? Response.json({ hits: [{ webformatURL: "https://cdn.pixabay.com/a.png" }] }) : new Response("matn")) as typeof fetch;
+      expect(await pixabayImage("k", "x", 0, notJpeg)).toBeNull();
+      expect(await pixabayImage("k", "x", 0, (async () => { throw new Error("tarmoq"); }) as typeof fetch)).toBeNull();
+    });
+    it("provayder tanlovi: kalit yoʻq yoki none boʻlsa null", async () => {
+      const ok = search({ largeImageURL: "https://pixabay.com/get/a.jpg" });
+      const env = (extra: Record<string, string>) => testEnv(extra);
+      expect(await stockImage(env({ IMAGE_PROVIDER: "pixabay", PIXABAY_API_KEY: "k" }), "q", 0, ok)).not.toBeNull();
+      expect(await stockImage(env({ IMAGE_PROVIDER: "pixabay" }), "q", 0, ok)).toBeNull();
+      expect(await stockImage(env({ IMAGE_PROVIDER: "none", PIXABAY_API_KEY: "k" }), "q", 0, ok)).toBeNull();
+    });
+    it("imageSize JPEG va PNG oʻlchamini oʻqiydi", () => {
+      const png = Buffer.alloc(24);
+      png.writeUInt32BE(0x89504e47, 0);
+      png.writeUInt32BE(300, 16);
+      png.writeUInt32BE(200, 20);
+      expect(imageSize(png)).toEqual({ w: 300, h: 200 });
+      const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0, 0, 0, 0, 0]);
+      expect(imageSize(jpg)).toEqual({ w: 600, h: 400 });
+      expect(imageSize(Buffer.from("matn"))).toBeNull();
+    });
   });
 });

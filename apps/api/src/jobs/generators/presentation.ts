@@ -8,7 +8,7 @@ import { systemPrompt } from "../../ai/prompts.js";
 import { DECK_LABELS } from "../../documents/labels.js";
 import { buildPptx, type SlideImage } from "../../documents/pptx.js";
 import { safeName } from "../../files/storage.js";
-import { pexelsImage } from "../../images/pexels.js";
+import { stockImage } from "../../images/provider.js";
 import { placeholderImage } from "../../images/placeholder.js";
 import type { Generator } from "../types.js";
 
@@ -129,7 +129,7 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   const images = new Map<number, SlideImage>();
   const withImages = all.map((slide, index) => ({ slide, index })).filter(({ slide }) => slide.layout === "imageText");
   for (const [n, { slide, index }] of withImages.entries()) {
-    const photo = env.PEXELS_API_KEY ? await pexelsImage(env.PEXELS_API_KEY, slide.imageQuery || topic, n) : null;
+    const photo = await stockImage(env, slide.imageQuery || topic, n);
     const image: SlideImage = photo ? { data: photo, type: "jpeg" } : { data: placeholderImage(theme.accent, theme.accent2, n), type: "png" };
     images.set(index, image);
     const saved = await storage.save(path.posix.join(folder, "images"), image.type === "jpeg" ? "jpg" : "png", image.data);

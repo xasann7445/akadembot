@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from "node:zlib";
 
-/** Pexels boʻlmaganda ishlatiladigan mahalliy rasm: mavzu ranglarida manzara. */
+/** Rasm provayderi boʻlmaganda ishlatiladigan mahalliy rasm: mavzu ranglarida manzara. */
 function png(width: number, height: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
   const raw = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y++) {
