@@ -24,10 +24,10 @@ describe("narx formulasi", () => {
   ])("insho %i soʻz = %i soʻm", (words, expected) => {
     expect(price("essay", { words })).toBe(expected);
   });
-  it("referat 15 betgacha 3000, keyin har bet +200", () => {
-    expect(price("referat", { pages: 5 })).toBe(3000);
-    expect(price("referat", { pages: 15 })).toBe(3000);
-    expect(price("referat", { pages: 20 })).toBe(4000);
+  it("referat 15 betgacha 4000, keyin har bet +200", () => {
+    expect(price("referat", { pages: 5 })).toBe(4000);
+    expect(price("referat", { pages: 15 })).toBe(4000);
+    expect(price("referat", { pages: 20 })).toBe(5000);
   });
   it("taqdimot 3000", () => expect(price("presentation", {})).toBe(3000));
 });

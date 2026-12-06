@@ -21,6 +21,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
   return {
     id: "anthropic",
     model,
+    withModel: (next) => anthropicProvider(apiKey, next, client),
 
     async text({ system, prompt, maxTokens, onDelta }) {
       const stream = client.messages.stream({

@@ -56,6 +56,8 @@ export class AiError extends Error {
 export interface AiProvider {
   id: ProviderId;
   model: string;
+  /** Xuddi shu provayder, boshqa model bilan (admin xizmat boshiga model tanlaydi) */
+  withModel?(model: string): AiProvider;
   text(request: TextRequest): Promise<AiResult<string>>;
   json<T>(request: JsonRequest<T>): Promise<AiResult<T>>;
 }

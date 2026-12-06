@@ -49,3 +49,18 @@ export async function finishJob(page: Page) {
 }
 
 export const done = (page: Page) => expect(page.locator('[data-status="done"]')).toBeVisible({ timeout: 90_000 });
+
+/** Admin foydalanuvchi balansiga pul qoʻshadi (narx bonusdan koʻp boʻlgan xizmatlar uchun). */
+export async function topUp(page: Page, browser: import("@playwright/test").Browser, delta: number) {
+  const id = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id as string);
+  const context = await browser.newContext({ baseURL: "http://localhost:3200" });
+  const admin = await context.newPage();
+  await login(admin);
+  const status = await admin.evaluate(
+    async ({ id, delta }) =>
+      (await fetch(`/api/admin/users/${id}/balance`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ balance: "real", delta, reason: "e2e", requestKey: `e2e-${Date.now()}` }) })).status,
+    { id, delta },
+  );
+  expect(status).toBe(200);
+  await context.close();
+}

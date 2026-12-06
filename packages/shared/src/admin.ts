@@ -13,6 +13,19 @@ export interface AdminTotals {
   profit: number;
 }
 
+/** Xizmat boʻyicha oʻrtacha unit-iqtisod (oxirgi 30 kun, yakunlangan va haqi olingan ishlar). */
+export interface AdminServiceStatDto {
+  /** Masalan "essay", "presentation_premium" */
+  key: string;
+  jobs: number;
+  /** Oʻrtacha narx, soʻm */
+  avgPrice: number;
+  /** Oʻrtacha AI xarajati, soʻm */
+  avgAiCost: number;
+  /** (narx − xarajat) / narx, foizda; ish yoʻq boʻlsa null */
+  marginPercent: number | null;
+}
+
 export interface AdminStatsDto {
   generationAvailable: boolean;
   today: AdminTotals;
@@ -21,6 +34,7 @@ export interface AdminStatsDto {
   /** Oxirgi 30 kun, eskidan yangiga (Toshkent vaqti) */
   days: (AdminTotals & { date: string })[];
   pending: { topups: number; support: number; failedJobs: number };
+  services: AdminServiceStatDto[];
 }
 
 export interface AdminUserDto {

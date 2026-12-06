@@ -141,7 +141,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   await done(user);
   await expect(user.getByTestId("toc")).toContainText("Mundarija");
   const left = await balance(user);
-  expect(left).toBe(afterEssay + 25_000 - 3000 - 3000);
+  expect(left).toBe(afterEssay + 25_000 - 3000 - 4000);
 
   // Referal: birinchi ish uchun 1 500 va toʻlovning 20% i
   await inviter.goto("/profile");

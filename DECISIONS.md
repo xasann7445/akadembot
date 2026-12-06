@@ -136,3 +136,11 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
   Ish bor boʻlsa: baza yozuvi oʻchadi (roʻyxat va wizarddan yoʻqoladi), `assets/` qoladi (eski taqdimot pptx/koʻrinishi buzilmasin), `source.pptx` va previewlar oʻchadi.
   Ish yoʻq boʻlsa: butun papka oʻchadi. Admin oynasi «N ta ishda ishlatilgan» deb ogohlantiradi.
 - Cheklov: bir xil slug bilan qayta yuklansa, eski ishlar yangi shablon hisobiga ham qoʻshiladi (faqat ogohlantirish soni).
+
+## Claude API va xizmat boshiga AI modeli (2026-12-11)
+- Provayder: `AI_PROVIDER=anthropic`, `ANTHROPIC_MODEL=claude-haiku-5-5` (lokal `.env` va Railway `@akadembot/api`). Kalit faqat env da; kodda, logda, gitda yoʻq.
+- Xizmat boshiga model: `Setting` jadvalida `ai.model.<slot>` (butun son: 0 Haiku, 1 Sonnet, 2 Opus; sukut 0). Yangi jadval/migratsiya kerak boʻlmadi, mavjud admin sozlamalari mexanizmi ishlatiladi. Slotlar: essay, referat, independent_work, presentation_standard, presentation_premium, summary, topic_suggest, chat.
+- `trackedAi` har chaqiruvda sozlamani oʻqiydi (`aiModelKey`) va `provider.withModel()` bilan model almashtiradi, shuning uchun admin oʻzgartirsa deploy kerak emas. `ApiUsage.model` haqiqiy ishlatilgan modelni yozadi.
+- Narxlar (1M token): Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 (cost.ts; Haiku uchun 100K+ kirishli soʻrovlarga eski qimmatroq tarif saqlangan). Fikrlash: `effort: low` (matn), JSON da majburiy tool (fikrlashsiz).
+- Referat va mustaqil ish: asosiy narx 4 000 (migratsiya admin oldin saqlagan qiymatni ham yangilaydi). Yangi foydalanuvchi bonusi 3 000 < 4 000, shuning uchun e2e da balans toʻldiriladi.
+- Dashboard: xizmat boshiga oʻrtacha narx, AI xarajati (soʻm) va foyda foizi (oxirgi 30 kun, haqi olingan ishlar; AI xarajati `ApiUsage` ni ishga bogʻlab hisoblanadi).

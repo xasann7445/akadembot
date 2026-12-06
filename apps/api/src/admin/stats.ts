@@ -1,7 +1,8 @@
-import type { AdminStatsDto, AdminTotals } from "@akadembot/shared";
+import type { AdminServiceStatDto, AdminStatsDto, AdminTotals } from "@akadembot/shared";
 import type { Db } from "../db.js";
 import { getSetting } from "../lib/settings.js";
 
+const SERVICE_KEYS = ["essay", "referat", "independent_work", "presentation_standard", "presentation_premium", "summary"];
 const DAY = 86_400_000;
 /** Toshkent vaqti: UTC+5, yozgi vaqt yoʻq. */
 const OFFSET = 5 * 3_600_000;
@@ -28,6 +29,19 @@ export async function adminStats(db: Db, now = Date.now()): Promise<Omit<AdminSt
     db.job.count({ where: { status: "FAILED", createdAt: { gte: new Date(now - 7 * DAY) } } }),
   ]);
 
+  const unit = await db.$queryRaw<{ key: string; jobs: number; price: number; cost: number }[]>`
+    SELECT CASE WHEN j."service" = 'presentation' THEN 'presentation_' || CASE WHEN j."input"->>'tier' = 'premium' THEN 'premium' ELSE 'standard' END
+                WHEN j."service" = 'independent' THEN 'independent_work' ELSE j."service" END AS key,
+           count(*)::float8 AS jobs, avg(j."price")::float8 AS price,
+           avg(COALESCE((SELECT sum(u."costUsd") FROM "ApiUsage" u WHERE u."jobId" = j."id"), 0))::float8 AS cost
+    FROM "Job" j WHERE j."chargeState" = 'CAPTURED' AND j."finishedAt" >= ${from} GROUP BY 1`;
+  const services: AdminServiceStatDto[] = SERVICE_KEYS.map((key) => {
+    const row = unit.find((r) => r.key === key);
+    if (!row) return { key, jobs: 0, avgPrice: 0, avgAiCost: 0, marginPercent: null };
+    const avgAiCost = row.cost * fx;
+    return { key, jobs: row.jobs, avgPrice: Math.round(row.price), avgAiCost: Math.round(avgAiCost), marginPercent: row.price > 0 ? Math.round(((row.price - avgAiCost) / row.price) * 1000) / 10 : null };
+  });
+
   const byDay = new Map(dates.map((date) => [date, { ...empty(), date }]));
   const add = (rows: Row[], key: keyof AdminTotals, factor = 1) => {
     for (const row of rows) {
@@ -51,5 +65,5 @@ export async function adminStats(db: Db, now = Date.now()): Promise<Omit<AdminSt
   };
 
   // "Hafta" – oxirgi 7 kun, "oy" – oxirgi 30 kun.
-  return { today: total(1), week: total(7), month: total(30), days, pending: { topups, support, failedJobs } };
+  return { today: total(1), week: total(7), month: total(30), days, pending: { topups, support, failedJobs }, services };
 }

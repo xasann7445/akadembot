@@ -25,3 +25,4 @@ Yakuniy hisobot: `REPORT.md`.
 - Tekshiruv: `npm run check` (typecheck, lint, test, build). Baza: `docker compose up -d --wait`.
 - 3000/4000 portlar band bo'lsa, tegmang: 3100/4100 ishlating (`PORT`, `WEB_URL`, `API_URL`).
 - 2026-12-06: 17 shablon qayta import qilindi; ishlatilgan shablon oʻchirilganda bezak rasmlari saqlanadi, admin oynasida «N ta ishda ishlatilgan» ogohlantirishi.
+- 2026-12-11: Claude API ulandi (Haiku 5.5), admin “AI modellari” sahifasi, referat/mustaqil ish 4 000, dashboardda xizmat boshiga xarajat va foyda.

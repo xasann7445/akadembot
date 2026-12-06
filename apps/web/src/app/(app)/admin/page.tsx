@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatSom, type AdminStatsDto, type AdminTotals } from "@akadembot/shared";
+import { AI_MODEL_SLOTS, formatSom, type AdminStatsDto, type AdminTotals } from "@akadembot/shared";
 import { BarChart } from "@/components/admin/bar-chart";
 import { som, Tabs } from "@/components/admin/common";
 import { LoadError, PageTitle, SkeletonList } from "@/components/ui";
@@ -71,6 +71,34 @@ export default function AdminDashboard() {
           <BarChart key={m.key} title={m.label} total={format(m.money)(data.month[m.key])} format={format(m.money)} data={data.days.map((d) => ({ date: d.date, value: d[m.key] }))} />
         ))}
       </div>
+
+      <section className="card p-4" data-testid="service-stats">
+        <h2 className="font-semibold">Xizmatlar boʻyicha oʻrtacha (30 kun)</h2>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-sm tabular-nums">
+            <thead>
+              <tr className="text-left text-muted">
+                <th className="py-1 pr-3 font-medium">Xizmat</th>
+                <th className="py-1 pr-3 text-right font-medium">Ishlar</th>
+                <th className="py-1 pr-3 text-right font-medium">Oʻrtacha narx</th>
+                <th className="py-1 pr-3 text-right font-medium">AI xarajati</th>
+                <th className="py-1 text-right font-medium">Foyda</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.services.map((s) => (
+                <tr key={s.key} className="border-t border-line">
+                  <td className="py-1 pr-3">{AI_MODEL_SLOTS.find(([k]) => k === s.key)?.[1] ?? s.key}</td>
+                  <td className="py-1 pr-3 text-right">{s.jobs}</td>
+                  <td className="py-1 pr-3 text-right">{s.jobs ? som(s.avgPrice) : "—"}</td>
+                  <td className="py-1 pr-3 text-right">{s.jobs ? som(s.avgAiCost) : "—"}</td>
+                  <td className="py-1 text-right font-semibold">{s.marginPercent === null ? "—" : `${s.marginPercent}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <details className="card p-4">
         <summary className="cursor-pointer font-semibold">Jadval koʻrinishida (30 kun)</summary>

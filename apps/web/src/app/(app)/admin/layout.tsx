@@ -13,6 +13,7 @@ const SECTIONS = [
   ["topups", "Toʻlov soʻrovlari"],
   ["jobs", "Ishlar"],
   ["prices", "Narxlar"],
+  ["ai", "AI modellari"],
   ["subscription", "Majburiy obuna"],
   ["templates", "Shablonlar"],
   ["promos", "Promokodlar"],

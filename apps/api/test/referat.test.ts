@@ -102,7 +102,7 @@ describe("referat", () => {
     };
 
     const job = (await me.post("/api/jobs", { service: "referat", answers: answers({ sources: [source] }), requestKey: "ref-key-00002" }).expect(201)).body;
-    expect(job.price).toBe(3000);
+    expect(job.price).toBe(4000);
     await run(spy);
     const done = (await me.get(`/api/jobs/${job.id}`).expect(200)).body;
     expect(done.status).toBe("done");
@@ -141,7 +141,7 @@ describe("referat", () => {
     const job = (
       await me.post("/api/jobs", { service: "independent", answers: answers({ pages: 20, planMode: "manual", planText: "1. Sabablar\n2. Oqibatlar", template: "frame" }), requestKey: "ref-key-00003" }).expect(201)
     ).body;
-    expect(job.price).toBe(4000);
+    expect(job.price).toBe(5000);
     await run();
     const done = (await me.get(`/api/jobs/${job.id}`).expect(200)).body;
     expect(done.result.sections.map((s: { title: string }) => s.title)).toEqual(["Kirish", "1. Sabablar", "2. Oqibatlar", "Xulosa"]);

@@ -1,5 +1,7 @@
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
+import { getSetting } from "../lib/settings.js";
+import { AI_MODELS, aiModelKey } from "@akadembot/shared";
 import { anthropicProvider } from "./anthropic.js";
 import { costUsd } from "./cost.js";
 import { groqProvider } from "./groq.js";
@@ -21,11 +23,26 @@ export interface AiContext {
   userId: string;
   jobId?: string;
   service?: string;
+  /** Taqdimot darajasi (standard | premium): model sozlamasini tanlaydi */
+  tier?: unknown;
+}
+
+/** Admin shu xizmat uchun tanlagan model (deploysiz oʻzgaradi). */
+async function providerFor(db: Db, provider: AiProvider, context: AiContext, purpose: string): Promise<AiProvider> {
+  if (!provider.withModel) return provider;
+  try {
+    const key = aiModelKey(context.service, purpose, context.tier);
+    const index = await getSetting(db, key);
+    const model = AI_MODELS[index];
+    return model && model !== provider.model ? provider.withModel(model) : provider;
+  } catch {
+    return provider;
+  }
 }
 
 /** Har bir chaqiruvni ApiUsage ga yozadigan oʻram. */
-export function trackedAi(db: Db, provider: AiProvider, context: AiContext) {
-  const record = async (purpose: string, usage: Usage) => {
+export function trackedAi(db: Db, base: AiProvider, context: AiContext) {
+  const record = async (provider: AiProvider, purpose: string, usage: Usage) => {
     await db.apiUsage.create({
       data: {
         ...usage,
@@ -39,20 +56,21 @@ export function trackedAi(db: Db, provider: AiProvider, context: AiContext) {
       },
     });
   };
-  const run = async <T>(purpose: string, call: () => Promise<AiResult<T>>): Promise<T> => {
+  const run = async <T>(purpose: string, call: (p: AiProvider) => Promise<AiResult<T>>): Promise<T> => {
+    const p = await providerFor(db, base, context, purpose);
     try {
-      const result = await call();
-      await record(purpose, result.usage);
+      const result = await call(p);
+      await record(p, purpose, result.usage);
       return result.value;
     } catch (error) {
-      if (error instanceof AiError) await record(purpose, error.usage);
+      if (error instanceof AiError) await record(p, purpose, error.usage);
       throw error;
     }
   };
   return {
-    provider: provider.id,
-    text: (purpose: string, request: TextRequest) => run(purpose, () => provider.text(request)),
-    json: <T>(purpose: string, request: JsonRequest<T>) => run(purpose, () => provider.json(request)),
+    provider: base.id,
+    text: (purpose: string, request: TextRequest) => run(purpose, (p) => p.text(request)),
+    json: <T>(purpose: string, request: JsonRequest<T>) => run(purpose, (p) => p.json(request)),
   };
 }
 

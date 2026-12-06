@@ -7,6 +7,7 @@ import {
   type AdminAnnouncementDto,
   type AdminAuditDto,
   type AdminJobDto,
+  AI_MODELS,
   type AdminPromoDto,
   type AdminSupportThreadDto,
   type AdminTopUpDto,
@@ -63,6 +64,7 @@ const LIMITS: Partial<Record<SettingKey, [number, number]>> = {
   "referral.percent": [0, 100],
   "referral.months": [0, 120],
   "fx.usdUzs": [1, 1_000_000],
+  ...Object.fromEntries(SETTING_KEYS.filter((k) => k.startsWith("ai.model.")).map((k) => [k, [0, AI_MODELS.length - 1]])),
 };
 
 const STATUS: Record<string, JobStatusDto> = { QUEUED: "queued", PROCESSING: "processing", DONE: "done", FAILED: "failed" };
