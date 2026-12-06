@@ -63,13 +63,14 @@ const temp = await mkdtemp(path.join(tmpdir(), "akadembot-samples-"));
 const rows: string[] = [];
 const errors: string[] = [];
 
-for (const sample of SAMPLES) {
+for (const sample of SAMPLES.filter((s) => !process.env.ONLY || s.id.startsWith(process.env.ONLY))) {
   const checked = validateAnswers(findWizard(sample.service)!, sample.answers);
   if (!checked.ok) throw new Error(`${sample.id}: ${JSON.stringify(checked.errors)}`);
 
   const usage: { inputTokens: number; outputTokens: number; costUsd: number }[] = [];
   // Sarf bazaga emas, xotiraga yoziladi.
-  const memory = { apiUsage: { create: async ({ data }: { data: (typeof usage)[number] }) => usage.push(data) } } as unknown as Db;
+  const none = { findUnique: async () => null };
+  const memory = { apiUsage: { create: async ({ data }: { data: (typeof usage)[number] }) => usage.push(data) }, setting: none, template: none } as unknown as Db;
   const title = String(checked.answers.topic);
   const start = Date.now();
   let seconds = "";

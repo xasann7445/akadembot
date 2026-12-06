@@ -2,8 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { toJsonSchema } from "./schema.js";
 import { AiError, addUsage, noUsage, type AiProvider, type Usage } from "./types.js";
 
-/** Fikrlash tokenlari max_tokens ichida sanaladi, shuning uchun zaxira qoldiramiz. */
-const THINKING_HEADROOM = 2000;
+/** Fikrlash oʻchirilgan (arzon va tez); kichik zaxira — oʻzbekcha matn koʻp token oladi. */
+const THINKING_HEADROOM = 500;
 
 const toUsage = (u: Anthropic.Usage): Usage => ({
   inputTokens: u.input_tokens,
@@ -27,6 +27,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
       const stream = client.messages.stream({
         model,
         max_tokens: maxTokens + THINKING_HEADROOM,
+        thinking: { type: "disabled" },
         output_config: { effort: "low" },
         system,
         messages: [{ role: "user", content: prompt }],
@@ -49,6 +50,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
           .stream({
             model,
             max_tokens: maxTokens + THINKING_HEADROOM,
+            thinking: { type: "disabled" },
             system,
             messages: [{ role: "user", content: problem ? `${prompt}\n\nPrevious attempt was invalid: ${problem}` : prompt }],
             tools: [
