@@ -185,6 +185,67 @@ test("Mini App: eskirgan initData rad etiladi", async ({ page }) => {
   await expect(page.getByText("Telegram orqali kirib boʻlmadi")).toBeVisible();
 });
 
+const channels = [
+  { id: "c1", title: "Birinchi kanal", url: "https://t.me/birinchi" },
+  { id: "c2", title: "Yopiq kanal", url: "https://t.me/+PRIVATE" },
+];
+
+test("Majburiy obuna: Mini App ga kirgan zahoti oyna chiqadi, Tekshirish bilan yopiladi", async ({ page }) => {
+  let checks = 0;
+  await page.route("**/api/subscription", (route) => route.fulfill({ json: { required: true, needsTelegram: false, channels } }));
+  await page.route("**/api/subscription/check", (route) => {
+    checks += 1;
+    // Birinchi marta hali obuna boʻlinmagan, ikkinchisida boʻlingan
+    return route.fulfill({ json: checks === 1 ? { required: true, needsTelegram: false, channels: [channels[1]] } : { required: false, needsTelegram: false, channels: [] } });
+  });
+  await mockTelegram(page, initData(880010, "Obuna"));
+  await page.goto("/");
+  const modal = page.getByTestId("subscription-modal");
+  await expect(modal).toBeVisible();
+  await expect(modal.getByText("Birinchi kanal")).toBeVisible();
+  await expect(modal.getByRole("link", { name: "Obuna boʻlish" })).toHaveCount(2);
+  // Obuna tugmasi Telegram orqali ochiladi
+  await modal.getByRole("link", { name: "Obuna boʻlish" }).first().dispatchEvent("click");
+  expect(await calls(page)).toContain("openTelegramLink:https://t.me/birinchi");
+  await modal.getByRole("button", { name: /Tekshirish/ }).click();
+  await expect(modal.getByText("Hali hamma kanalga obuna boʻlmagansiz.")).toBeVisible();
+  await expect(modal.getByText("Birinchi kanal")).toHaveCount(0);
+  await modal.getByRole("button", { name: /Tekshirish/ }).click();
+  await expect(modal).toHaveCount(0);
+});
+
+test("Majburiy obuna: API 403 qaytarsa oyna chiqadi (oddiy brauzer ham)", async ({ page }) => {
+  await page.goto("/login");
+  await page.evaluate(() => fetch("/api/auth/dev", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: "obunasiz" }) }));
+  await page.route("**/api/topups/intent", (route) => route.fulfill({ status: 403, json: { error: "subscription_required", code: "SUBSCRIPTION_REQUIRED", channels } }));
+  await page.goto("/balance");
+  await page.getByTestId("bot-send").click();
+  await expect(page.getByTestId("subscription-modal").getByText("Yopiq kanal")).toBeVisible();
+});
+
+test("Majburiy obuna: Telegram ulanmagan foydalanuvchiga 'Telegramni ulash' tugmasi", async ({ page }) => {
+  await mockTelegram(page, initData(880011, "Ulanmagan"));
+  await page.route("**/api/subscription", (route) => route.fulfill({ json: { required: true, needsTelegram: true, channels } }));
+  await page.goto("/");
+  const modal = page.getByTestId("subscription-modal");
+  await expect(modal.getByRole("link", { name: "Telegramni ulash" })).toBeVisible();
+  await expect(modal.getByRole("link", { name: "Obuna boʻlish" })).toHaveCount(0);
+});
+
+test("oddiy brauzerda obuna oynasi oldindan chiqmaydi", async ({ page }) => {
+  let asked = false;
+  await page.route("**/api/subscription", (route) => {
+    asked = true;
+    return route.fulfill({ json: { required: true, needsTelegram: false, channels } });
+  });
+  await page.goto("/login");
+  await page.evaluate(() => fetch("/api/auth/dev", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: "oddiy" }) }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByTestId("subscription-modal")).toHaveCount(0);
+  expect(asked).toBe(false);
+});
+
 test.describe("oddiy brauzer", () => {
   test("Telegram obyekti boʻlmasa sayt avvalgidek: login sahifasi, Mini App belgilari yoʻq", async ({ page }) => {
     await page.goto("/login");

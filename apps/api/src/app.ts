@@ -17,6 +17,8 @@ import { uploadRoutes } from "./routes/uploads.js";
 import { billingRoutes } from "./routes/billing.js";
 import { chatRoutes } from "./routes/chat.js";
 import { socialRoutes } from "./routes/social.js";
+import { subscriptionRoutes } from "./routes/subscription.js";
+import { requireSubscription } from "./subscription/middleware.js";
 import { adminRoutes } from "./routes/admin.js";
 import { requireAdmin } from "./auth/admin.js";
 import { createBot, type Bot } from "./telegram/bot.js";
@@ -74,6 +76,14 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));
   }
+  // Majburiy obuna: generatsiya, toʻlov va AI yoʻllari. Toʻlov va generatsiya oldidan keshsiz tekshiriladi.
+  const subs = bot?.subscriptions ?? null;
+  app.post(["/api/jobs", "/api/topups", "/api/topups/intent", "/api/chat/threads/:id/confirm"], requireSubscription(subs, env, true));
+  app.post(
+    ["/api/uploads/source", "/api/ai/suggest-topic", "/api/chat/threads", "/api/chat/threads/:id/messages", "/api/chat/threads/:id/service", "/api/chat/threads/:id/answer", "/api/chat/threads/:id/edit"],
+    requireSubscription(subs, env, false),
+  );
+  app.use("/api", subscriptionRoutes(env, subs));
   app.use("/api", meRoutes(db, env, available));
   app.use("/api", draftRoutes(db));
   app.use("/api", jobRoutes(db, env, onJobCreated, bot, available));

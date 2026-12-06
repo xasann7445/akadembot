@@ -476,3 +476,32 @@ model TopUpIntent {
   @@index([userId, createdAt])
   @@index([telegramId, usedAt])
 }
+
+/// Majburiy obuna kanallari (admin paneldan boshqariladi)
+model RequiredChannel {
+  id         String        @id @default(cuid())
+  /// Telegram chat ID (-100...) yoki @username
+  chatId     String        @unique
+  title      String
+  username   String?
+  inviteLink String
+  position   Int           @default(0)
+  active     Boolean       @default(true)
+  /// "Bot kanalda admin emas" ogohlantirishi adminga yuborilgan payt (qayta yuborilmaydi)
+  alertedAt  DateTime?
+  createdAt  DateTime      @default(now())
+  seen       ChannelSeen[]
+
+  @@index([active, position])
+}
+
+/// Obuna boʻlmagan holda koʻrilgan foydalanuvchi; keyin obuna boʻlsa joinedAt toʻldiriladi (statistika)
+model ChannelSeen {
+  channelId  String
+  channel    RequiredChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  telegramId String
+  joinedAt   DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@id([channelId, telegramId])
+}

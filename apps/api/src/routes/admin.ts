@@ -412,5 +412,65 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     );
   });
 
+  // ---------- Majburiy obuna ----------
+  const subs = () => {
+    if (!bot) throw new HttpError(503, "telegram_not_configured");
+    return bot.subscriptions;
+  };
+  const channelDto = async (c: { id: string; chatId: string; title: string; username: string | null; inviteLink: string; position: number; active: boolean; alertedAt: Date | null }) => ({
+    id: c.id,
+    chatId: c.chatId,
+    title: c.title,
+    username: c.username,
+    inviteLink: c.inviteLink,
+    position: c.position,
+    active: c.active,
+    /** Bot kanalda admin emasligi aniqlangan */
+    problem: c.alertedAt !== null,
+    joined: await db.channelSeen.count({ where: { channelId: c.id, joinedAt: { not: null } } }),
+  });
+
+  router.get("/subscription", async (_req, res) => {
+    const settings = await subs().settings();
+    const rows = await db.requiredChannel.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+    res.json({ ...settings, channels: await Promise.all(rows.map(channelDto)) });
+  });
+
+  router.patch("/subscription", async (req, res) => {
+    const input = parse(z.object({ enabled: z.boolean().optional(), requireWeb: z.boolean().optional() }), req.body);
+    const service = subs();
+    if (input.enabled !== undefined) await service.setSetting(service.KEYS.enabled, input.enabled);
+    if (input.requireWeb !== undefined) await service.setSetting(service.KEYS.requireWeb, input.requireWeb);
+    await audit(db, req.user!.id, "subscription.settings", null, input);
+    res.json(await service.settings());
+  });
+
+  router.post("/subscription/channels", async (req, res) => {
+    const input = parse(z.object({ ref: z.string().trim().min(3).max(200), inviteLink: z.string().trim().max(200).optional() }), req.body);
+    const channel = await subs().addChannel(input.ref, input.inviteLink || undefined);
+    await audit(db, req.user!.id, "subscription.add", channel.id, { chatId: channel.chatId, title: channel.title });
+    res.status(201).json(await channelDto(channel));
+  });
+
+  router.patch("/subscription/channels/:id", async (req, res) => {
+    const input = parse(
+      z.object({ active: z.boolean().optional(), position: z.number().int().min(0).max(1000).optional(), inviteLink: z.string().trim().regex(/^https:\/\/t\.me\/\S+$/).max(200).optional() }),
+      req.body,
+    );
+    const channelId = parse(id, req.params.id);
+    const { count } = await db.requiredChannel.updateMany({ where: { id: channelId }, data: input });
+    if (!count) throw new HttpError(404, "not_found");
+    await audit(db, req.user!.id, "subscription.update", channelId, input);
+    res.json(await channelDto(await db.requiredChannel.findUniqueOrThrow({ where: { id: channelId } })));
+  });
+
+  router.delete("/subscription/channels/:id", async (req, res) => {
+    const channelId = parse(id, req.params.id);
+    const { count } = await db.requiredChannel.deleteMany({ where: { id: channelId } });
+    if (!count) throw new HttpError(404, "not_found");
+    await audit(db, req.user!.id, "subscription.remove", channelId);
+    res.json({ ok: true });
+  });
+
   return router;
 }

@@ -4,6 +4,7 @@ import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
 import { randomBytes } from "node:crypto";
 import { isLoginToken, LOGIN_TOKEN_TTL_MS, sha256 } from "../auth/login-token.js";
+import { createSubscriptions } from "../subscription/index.js";
 import { hasReceiptFile, receiptTelegram, type ReceiptMessage } from "./receipts.js";
 import { topUpTelegram, type TgUser } from "./topups.js";
 
@@ -80,6 +81,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   }
 
   const topUps = topUpTelegram(db, env, call, storage);
+  const subs = createSubscriptions(db, env, call);
   const receipts = receiptTelegram(db, env, call, storage, fetcher, topUps.notifyTopUp);
 
   const reply = (chatId: number, text: string, markup?: object) =>
@@ -161,8 +163,49 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     await call("editMessageText", { chat_id: row.chatId, message_id: row.messageId, text: "✅ Kirish tasdiqlandi", reply_markup: { inline_keyboard: [] } });
   }
 
+  const SUB_TEXT = "📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling:";
+  const subKeyboard = (channels: { title: string; url: string }[]) => ({
+    inline_keyboard: [...channels.map((c) => [{ text: c.title, url: c.url }]), [{ text: "✅ Tekshirish", callback_data: "sub:check" }]],
+  });
+
+  /**
+   * Obuna boʻlmagan foydalanuvchi /start dan boshqa har qanday xabar, buyruq yoki tugmada ogohlantiriladi.
+   * Kirish (lt:) tugmalari va adminlar (✅/❌, chek) ozod. true: yangilanish toʻxtatildi.
+   */
+  async function gate(update: Update): Promise<boolean> {
+    const query = update.callback_query;
+    const message = update.message;
+    const from = query?.from ?? message?.from;
+    const chat = query?.message?.chat.id ?? message?.chat.id;
+    if (!from || !chat || (message && message.chat.type !== "private")) return false;
+    if (query && /^(sub|lt|tp):/.test(query.data ?? "")) return false;
+    if (message?.text && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text)) return false;
+    const channels = await subs.missing(String(from.id)).catch(() => []);
+    if (!channels.length) return false;
+    if (query) await call("answerCallbackQuery", { callback_query_id: query.id });
+    await reply(chat, SUB_TEXT, subKeyboard(channels));
+    return true;
+  }
+
+  async function handleSubCheck(query: NonNullable<Update["callback_query"]>) {
+    const chat = query.message?.chat.id;
+    if (!chat) return;
+    const channels = await subs.missing(String(query.from.id), { fresh: true });
+    if (channels.length) {
+      const names = channels.map((c) => `• ${c.title}`).join("\n").slice(0, 150);
+      await call("answerCallbackQuery", { callback_query_id: query.id, show_alert: true, text: `Hali obuna boʻlmagansiz:\n${names}` });
+      return;
+    }
+    await call("answerCallbackQuery", { callback_query_id: query.id });
+    await call("deleteMessage", { chat_id: chat, message_id: query.message!.message_id });
+    const menu = openApp();
+    await reply(chat, `✅ Rahmat! Endi botdan foydalanishingiz mumkin.${menu ? "" : `\n\nSayt: ${env.WEB_URL}`}`, menu);
+  }
+
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
+    if (await gate(update)) return;
+    if (update.callback_query?.data === "sub:check") return handleSubCheck(update.callback_query);
     if (update.callback_query) {
       return update.callback_query.data?.startsWith("tp:") ? topUps.handleButton(update.callback_query) : handleLoginButton(update.callback_query);
     }
@@ -237,7 +280,7 @@ Sayt: ${url}`}`,
     };
   }
 
-  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, setupMenu, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

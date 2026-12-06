@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthProvider } from "@/components/auth";
 import { Logo } from "@/components/logo";
+import { SubscriptionGate } from "@/components/subscription-gate";
 import { ServiceNotice } from "@/components/service-notice";
 import { Menu } from "@/components/shell/menu";
 import { TabBar } from "@/components/shell/tab-bar";
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <TabBar />
+      <SubscriptionGate />
     </AuthProvider>
   );
 }
