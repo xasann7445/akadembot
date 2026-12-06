@@ -144,3 +144,9 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Narxlar (1M token): Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20 (cost.ts; Haiku uchun 100K+ kirishli soʻrovlarga eski qimmatroq tarif saqlangan). Fikrlash: `effort: low` (matn), JSON da majburiy tool (fikrlashsiz).
 - Referat va mustaqil ish: asosiy narx 4 000 (migratsiya admin oldin saqlagan qiymatni ham yangilaydi). Yangi foydalanuvchi bonusi 3 000 < 4 000, shuning uchun e2e da balans toʻldiriladi.
 - Dashboard: xizmat boshiga oʻrtacha narx, AI xarajati (soʻm) va foyda foizi (oxirgi 30 kun, haqi olingan ishlar; AI xarajati `ApiUsage` ni ishga bogʻlab hisoblanadi).
+
+## AI koʻrsatmalari (2026-12-12)
+- Yangi jadval `AiInstruction(slot, text)` (migratsiya `20261212100000`): matn xizmat boshiga, 2000 belgigacha. Slotlar model slotlari bilan bir xil (8 ta, konspekt ham).
+- Qoʻshish nuqtasi `trackedAi`: har AI chaqiruvida slot (`aiSlot`) boʻyicha matn oʻqiladi va `system` oxiriga "\n\nQo'shimcha qoidalar:\n<matn>" qoʻshiladi (JSON sxemasi va promptlar tegmaydi; boʻsh boʻlsa hech narsa). Bazadan har safar oʻqiladi, shuning uchun deploy kerak emas.
+- "Asosiy promptni koʻrish": `baseSystemPrompt(slot)` (oʻzbekcha til bilan system prompt; foydalanuvchi prompti ish ma'lumotiga bogʻliq, koʻrsatilmaydi). Rollar `ROLES` ga chiqarildi, generatorlar shuni ishlatadi.
+- Audit: `ai.instructions` (oʻzgargan slotlar, eski/yangi matn 300 belgigacha).

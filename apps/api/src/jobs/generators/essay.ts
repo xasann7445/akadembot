@@ -2,7 +2,7 @@ import { cleanItem } from "../../ai/clean.js";
 import { orthography } from "../../ai/orthography.js";
 import { toScript } from "../../ai/script.js";
 import { CLOSING, fillTopic, OPENING, paragraphs } from "../../ai/mock-content/text.js";
-import { systemPrompt } from "../../ai/prompts.js";
+import { ROLES, systemPrompt } from "../../ai/prompts.js";
 import { toParagraphs } from "../../documents/common.js";
 import { essayDocx } from "../../documents/essay.js";
 import { DECK_LABELS } from "../../documents/labels.js";
@@ -45,7 +45,7 @@ export const essayGenerator: Generator = async ({ ai, answers, job, stream, prog
   await progress(5);
   let written = 0;
   let reported = 5;
-  const system = systemPrompt("You are an experienced writing tutor who writes original essays.", language);
+  const system = systemPrompt(ROLES.essay, language);
   const prompt = [
       `Write ${TYPES[String(answers.type)] ?? TYPES.free}.`,
       `Topic: "${topic}"`,

@@ -3,7 +3,7 @@ import type { FileRef, SummaryResult } from "@akadembot/shared";
 import { cleanItem } from "../../ai/clean.js";
 import { orthography } from "../../ai/orthography.js";
 import { toScript } from "../../ai/script.js";
-import { systemPrompt } from "../../ai/prompts.js";
+import { GROUNDING, ROLES, systemPrompt } from "../../ai/prompts.js";
 import { summaryDocx } from "../../documents/summary.js";
 import { countWords } from "../../documents/words.js";
 import { safeName } from "../../files/storage.js";
@@ -36,15 +36,6 @@ const LABELS: Record<string, { terms: string; conclusion: string }> = {
   ru: { terms: "Важные термины и определения", conclusion: "Вывод" },
   en: { terms: "Key terms and definitions", conclusion: "Conclusion" },
 };
-
-/** Manbaga sodiqlik qoidasi: system promptga va bosqichlarga qoʻshiladi. */
-const GROUNDING = [
-  "STRICT RULES: use ONLY information that is explicitly in the source material. Never add facts, numbers, percentages, dates, names or examples that are not in the source, and never use your own background knowledge.",
-  "Copy every number, percentage, date and name EXACTLY as written in the source (same digits, same unit). Never round, convert, estimate or recalculate them.",
-  "If you are not sure that a statement, number or definition is supported by the source, leave that part out. A shorter, correct result is better than a longer one with a guess.",
-  "Include a term only if the source itself defines or explains it.",
-  "Output a JSON object.",
-].join("\n");
 
 const text = (max: number) => z.string().min(1).max(max);
 const sectionsShape = {
@@ -137,7 +128,7 @@ export const summaryGenerator: Generator = async (context) => {
   if (source.length < 100) throw new Error("source_unreadable");
 
   await progress(5);
-  const system = `${systemPrompt("You are a careful study assistant who writes clear lecture notes (konspekt) from the material the user gives you.", language)}\n${GROUNDING}`;
+  const system = `${systemPrompt(ROLES.summary, language)}\n${GROUNDING}`;
   const chunks = splitText(source, limit);
 
   const partialPrompt = (body: string, index?: number) =>

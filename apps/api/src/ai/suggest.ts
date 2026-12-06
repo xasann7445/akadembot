@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { systemPrompt } from "./prompts.js";
+import { ROLES, systemPrompt } from "./prompts.js";
 import { toScript } from "./script.js";
 import type { TrackedAi } from "./index.js";
 
@@ -16,7 +16,7 @@ function mockSuggestion(topic: string, language: string): string {
 
 export function suggestTopic(ai: TrackedAi, input: { topic: string; language: string; subject?: string; service: string }) {
   return ai.json("topic.suggest", {
-    system: systemPrompt("You help students phrase precise topics for their academic work.", input.language),
+    system: systemPrompt(ROLES.topic, input.language),
     prompt: [
       `Work type: ${input.service}.`,
       input.subject ? `School subject: ${input.subject}.` : "",

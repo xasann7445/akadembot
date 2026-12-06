@@ -4,7 +4,7 @@ import { cleanItem, cleanItems } from "../../ai/clean.js";
 import { orthography } from "../../ai/orthography.js";
 import { toScript } from "../../ai/script.js";
 import { paragraphs } from "../../ai/mock-content/text.js";
-import { systemPrompt } from "../../ai/prompts.js";
+import { ROLES, systemPrompt } from "../../ai/prompts.js";
 import { toParagraphs } from "../../documents/common.js";
 import { referatDocx, type ReferatLabels } from "../../documents/referat.js";
 import { accessDate, candidateSources, gostEntry, MAX_SOURCES, MIN_SOURCES, pickSources, sourcesNote } from "../../documents/sources.js";
@@ -88,7 +88,7 @@ export const referatGenerator: Generator = async (context) => {
 
   await progress(5);
   const source = await sourceContext(context);
-  const system = systemPrompt("You are an academic writing assistant for students.", language);
+  const system = systemPrompt(ROLES.referat, language);
 
   const candidates = candidateSources(subject, topic);
   const outline = await ai.json("referat.outline", {

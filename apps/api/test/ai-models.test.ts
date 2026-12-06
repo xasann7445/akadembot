@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { AI_MODELS, aiModelKey } from "@akadembot/shared";
-import { trackedAi, type AiProvider } from "../src/ai/index.js";
+import { trackedAi, withInstruction, type AiProvider } from "../src/ai/index.js";
 import { costUsd } from "../src/ai/cost.js";
 import { client, db, resetDb, testEnv } from "./helpers.js";
 
@@ -74,5 +74,42 @@ describe("AI modellari", () => {
     const essay = stats.services.find((s) => s.key === "essay")!;
     expect(essay).toMatchObject({ jobs: 1, avgPrice: 2000, avgAiCost: 320, marginPercent: 84 });
     expect(stats.services.find((s) => s.key === "referat")).toMatchObject({ jobs: 0, marginPercent: null });
+  });
+
+  it("AI koʻrsatmalari: system promptning oxiriga qoʻshiladi, boʻsh boʻlsa qoʻshilmaydi, audit va admin tekshiruvi", async () => {
+    expect(withInstruction("BASE", "")).toBe("BASE");
+    expect(withInstruction("BASE", "  ")).toBe("BASE");
+    expect(withInstruction("BASE", " qoida ")).toBe("BASE\n\nQo'shimcha qoidalar:\nqoida");
+
+    const admin = await client(env);
+    const systems: string[] = [];
+    const spy = (): AiProvider => ({ ...fake(), text: async (r) => (systems.push(r.system), { value: "ok", usage }) , json: async (r) => (systems.push(r.system), { value: {} as never, usage }) });
+    const ask = (service: string, tier?: string) => trackedAi(db, spy(), { userId: admin.id, service, tier }).text("x", { system: "BASE", prompt: "", maxTokens: 5, mock: () => "" });
+
+    await ask("essay");
+    await admin.put("/api/admin/ai-instructions").send({ values: { essay: "Qisqa yoz", presentation_premium: "Premium qoida" } }).expect(200);
+    await ask("essay");
+    await ask("referat");
+    await ask("presentation", "premium");
+    await ask("presentation", "standard");
+    expect(systems).toEqual(["BASE", "BASE\n\nQo'shimcha qoidalar:\nQisqa yoz", "BASE", "BASE\n\nQo'shimcha qoidalar:\nPremium qoida", "BASE"]);
+
+    const list = (await admin.get("/api/admin/ai-instructions").expect(200)).body;
+    expect(list.max).toBe(2000);
+    expect(list.items).toHaveLength(8);
+    expect(list.items.find((i: { slot: string }) => i.slot === "essay").text).toBe("Qisqa yoz");
+    // boʻsh matn qoidani oʻchiradi
+    await admin.put("/api/admin/ai-instructions").send({ values: { essay: "  " } }).expect(200);
+    await ask("essay");
+    expect(systems.at(-1)).toBe("BASE");
+    expect((await db.auditLog.findMany()).filter((a) => a.action === "ai.instructions")).toHaveLength(2);
+
+    await admin.put("/api/admin/ai-instructions").send({ values: { essay: "x".repeat(2001) } }).expect(400);
+    await admin.put("/api/admin/ai-instructions").send({ values: { nomalum: "x" } }).expect(400);
+    const prompt = (await admin.get("/api/admin/ai-instructions/essay/prompt").expect(200)).body.prompt as string;
+    expect(prompt).toContain("experienced writing tutor");
+    await admin.get("/api/admin/ai-instructions/yoq/prompt").expect(404);
+    const user = await client(env, "oddiy");
+    await user.put("/api/admin/ai-instructions").send({ values: { essay: "hack" } }).expect(404);
   });
 });

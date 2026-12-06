@@ -25,3 +25,22 @@ test("admin AI modelini tanlaydi (saqlanadi), dashboardda xizmatlar jadvali bor"
   await expect(table).toContainText("Taqdimot: Premium");
   expect(errors).toEqual([]);
 });
+
+test("admin AI koʻrsatmasini yozadi, saqlaydi va asosiy promptni koʻradi", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await login(page);
+  await page.goto("/admin/ai-instructions");
+  await page.getByTestId("ins-essay").fill("Har bir xatboshi 3 ta gapdan oshmasin.");
+  await page.getByTestId("prompt-toggle-essay").click();
+  await expect(page.getByTestId("prompt-essay")).toContainText("experienced writing tutor");
+  await page.getByRole("button", { name: "Saqlash" }).click();
+  await expect(page.getByRole("status")).toContainText("Saqlandi");
+  await page.reload();
+  await expect(page.getByTestId("ins-essay")).toHaveValue("Har bir xatboshi 3 ta gapdan oshmasin.");
+  // keyingi testlar uchun tozalanadi
+  await page.getByTestId("ins-essay").fill("");
+  await page.getByRole("button", { name: "Saqlash" }).click();
+  await expect(page.getByRole("status")).toContainText("Saqlandi");
+  expect(errors).toEqual([]);
+});

@@ -48,16 +48,22 @@ export const AI_MODEL_SLOTS = [
 ] as const;
 export type AiModelSlot = (typeof AI_MODEL_SLOTS)[number][0];
 
-/** Qaysi AI chaqiruvi qaysi model sozlamasidan foydalanadi. */
-export function aiModelKey(service: string | undefined, purpose: string, tier?: unknown): SettingKey {
-  const slot: AiModelSlot =
+/** Admin "AI ko'rsatmalari" sahifasidagi xizmatlar (model slotlari bilan bir xil) va matn chegarasi. */
+export const AI_INSTRUCTION_MAX = 2000;
+
+/** Qaysi AI chaqiruvi qaysi xizmat (slot) ga tegishli. */
+export function aiSlot(service: string | undefined, purpose: string, tier?: unknown): AiModelSlot {
+  return (
     purpose.startsWith("topic.") ? "topic_suggest"
     : service === "presentation" ? (tier === "premium" ? "presentation_premium" : "presentation_standard")
     : service === "independent" ? "independent_work"
     : service === "essay" || service === "referat" || service === "summary" ? service
-    : "chat";
-  return `ai.model.${slot}`;
+    : "chat"
+  );
 }
+
+/** Qaysi AI chaqiruvi qaysi model sozlamasidan foydalanadi. */
+export const aiModelKey = (service: string | undefined, purpose: string, tier?: unknown): SettingKey => `ai.model.${aiSlot(service, purpose, tier)}`;
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
 export type Settings = Record<SettingKey, number>;

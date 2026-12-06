@@ -1,7 +1,7 @@
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { getSetting } from "../lib/settings.js";
-import { AI_MODELS, aiModelKey } from "@akadembot/shared";
+import { AI_MODELS, aiModelKey, aiSlot } from "@akadembot/shared";
 import { anthropicProvider } from "./anthropic.js";
 import { costUsd } from "./cost.js";
 import { groqProvider } from "./groq.js";
@@ -17,6 +17,23 @@ export function createProvider(env: Env): AiProvider {
   if (env.AI_PROVIDER === "groq" && env.GROQ_API_KEY) return groqProvider(env.GROQ_API_KEY, env.GROQ_MODEL);
   if (env.AI_PROVIDER !== "mock") console.warn(`${env.AI_PROVIDER} uchun kalit yoʻq, mock ishlatiladi.`);
   return mockProvider(env.AI_MOCK_DELAY_MS);
+}
+
+/** Admin yozgan qoʻshimcha qoidalar: system promptning oxiriga qoʻshiladi (boʻsh boʻlsa hech narsa). */
+export const withInstruction = (system: string, extra: string | undefined): string => {
+  const text = extra?.trim();
+  return text ? `${system}
+
+Qo'shimcha qoidalar:
+${text}` : system;
+};
+
+async function instructionFor(db: Db, context: AiContext, purpose: string): Promise<string | undefined> {
+  try {
+    return (await db.aiInstruction.findUnique({ where: { slot: aiSlot(context.service, purpose, context.tier) } }))?.text;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface AiContext {
@@ -56,10 +73,10 @@ export function trackedAi(db: Db, base: AiProvider, context: AiContext) {
       },
     });
   };
-  const run = async <T>(purpose: string, call: (p: AiProvider) => Promise<AiResult<T>>): Promise<T> => {
+  const run = async <T>(purpose: string, call: (p: AiProvider, extra: string | undefined) => Promise<AiResult<T>>): Promise<T> => {
     const p = await providerFor(db, base, context, purpose);
     try {
-      const result = await call(p);
+      const result = await call(p, await instructionFor(db, context, purpose));
       await record(p, purpose, result.usage);
       return result.value;
     } catch (error) {
@@ -69,8 +86,8 @@ export function trackedAi(db: Db, base: AiProvider, context: AiContext) {
   };
   return {
     provider: base.id,
-    text: (purpose: string, request: TextRequest) => run(purpose, (p) => p.text(request)),
-    json: <T>(purpose: string, request: JsonRequest<T>) => run(purpose, (p) => p.json(request)),
+    text: (purpose: string, request: TextRequest) => run(purpose, (p, extra) => p.text({ ...request, system: withInstruction(request.system, extra) })),
+    json: <T>(purpose: string, request: JsonRequest<T>) => run(purpose, (p, extra) => p.json({ ...request, system: withInstruction(request.system, extra) })),
   };
 }
 

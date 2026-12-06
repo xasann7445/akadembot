@@ -7,7 +7,9 @@ import {
   type AdminAnnouncementDto,
   type AdminAuditDto,
   type AdminJobDto,
+  AI_INSTRUCTION_MAX,
   AI_MODELS,
+  AI_MODEL_SLOTS,
   type AdminPromoDto,
   type AdminSupportThreadDto,
   type AdminTopUpDto,
@@ -18,6 +20,7 @@ import {
   type SettingKey,
 } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
+import { baseSystemPrompt } from "../ai/prompts.js";
 import { adminStats } from "../admin/stats.js";
 import { adminIds, isAdmin } from "../auth/admin.js";
 import { lockUser, refundCharge } from "../billing/ledger.js";
@@ -44,6 +47,7 @@ const balanceBody = z.object({
   reason,
   requestKey: z.string().min(8).max(100),
 });
+const instructionsBody = z.object({ values: z.record(z.string(), z.string().max(AI_INSTRUCTION_MAX)) });
 const blockBody = z.object({ blocked: z.boolean(), reason });
 const settingsBody = z.object({ values: z.record(z.string(), z.number().int().min(0).max(100_000_000)) });
 const promoBody = z
@@ -282,6 +286,38 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
       if (Object.keys(changed).length) await audit(tx, req.user!.id, "settings.update", null, changed);
     });
     res.json(await getSettings(db));
+  });
+
+  // ---------- AI qoʻshimcha koʻrsatmalari ----------
+  router.get("/ai-instructions", async (_req, res) => {
+    const rows = await db.aiInstruction.findMany();
+    const saved = new Map(rows.map((r) => [r.slot, r.text]));
+    res.json({ max: AI_INSTRUCTION_MAX, items: AI_MODEL_SLOTS.map(([slot, label]) => ({ slot, label, text: saved.get(slot) ?? "" })) });
+  });
+
+  router.get("/ai-instructions/:slot/prompt", (req, res) => {
+    const slot = AI_MODEL_SLOTS.find(([s]) => s === req.params.slot)?.[0];
+    if (!slot) throw new HttpError(404, "not_found");
+    res.json({ prompt: baseSystemPrompt(slot) });
+  });
+
+  router.put("/ai-instructions", async (req, res) => {
+    const { values } = parse(instructionsBody, req.body);
+    const slots = AI_MODEL_SLOTS.map(([s]) => s) as string[];
+    if (Object.keys(values).some((k) => !slots.includes(k))) throw new HttpError(400, "invalid_input");
+    const before = new Map((await db.aiInstruction.findMany()).map((r) => [r.slot, r.text]));
+    const changed: Record<string, { from: string; to: string }> = {};
+    await db.$transaction(async (tx) => {
+      for (const [slot, raw] of Object.entries(values)) {
+        const text = raw.trim();
+        if ((before.get(slot) ?? "") === text) continue;
+        changed[slot] = { from: (before.get(slot) ?? "").slice(0, 300), to: text.slice(0, 300) };
+        if (text) await tx.aiInstruction.upsert({ where: { slot }, create: { slot, text }, update: { text } });
+        else await tx.aiInstruction.deleteMany({ where: { slot } });
+      }
+      if (Object.keys(changed).length) await audit(tx, req.user!.id, "ai.instructions", null, changed);
+    });
+    res.json({ ok: true });
   });
 
   // ---------- Promokodlar ----------

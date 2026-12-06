@@ -5,7 +5,7 @@ import { PREMIUM_LAYOUTS, type DeckData, type SlideData } from "@akadembot/share
 import { cleanItem, cleanItems, normalizeText } from "../../ai/clean.js";
 import { orthography } from "../../ai/orthography.js";
 import { mockDeck } from "../../ai/mock-content/deck.js";
-import { systemPrompt } from "../../ai/prompts.js";
+import { ROLES, systemPrompt } from "../../ai/prompts.js";
 import { DECK_LABELS } from "../../documents/labels.js";
 import { buildPptx, type SlideImage } from "../../documents/pptx.js";
 import { safeName } from "../../files/storage.js";
@@ -130,7 +130,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, env, s
 
   const request = (need: number, covered: string[], last: boolean) =>
     ai.json("presentation.deck", {
-      system: systemPrompt("You are an expert presentation designer for students and teachers.", language),
+      system: systemPrompt(ROLES.presentation, language),
       prompt: [
         `Create the content of a presentation about: "${topic}".`,
         answers.subject ? `School subject: ${String(answers.subject)}.` : "",

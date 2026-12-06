@@ -323,6 +323,13 @@ model PromoRedemption {
   @@unique([promoId, userId])
 }
 
+/// Admin yozgan qoʻshimcha AI qoidalari (xizmat boshiga), system promptning oxiriga qoʻshiladi
+model AiInstruction {
+  slot      String   @id
+  text      String
+  updatedAt DateTime @updatedAt
+}
+
 model Setting {
   key       String   @id
   value     Int
