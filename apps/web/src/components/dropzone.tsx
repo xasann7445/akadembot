@@ -26,9 +26,17 @@ export function Dropzone({
   onFiles: (files: File[]) => void;
 }) {
   const { t } = usePreferences();
-  const input = useRef<HTMLInputElement>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const [webview, setWebview] = useState(false);
+  const [externalUrl, setExternalUrl] = useState("");
+  useEffect(() => {
+    // Telegram ichki brauzeri: fayl tanlash baʼzan ochilmaydi.
+    const inTelegram = /Telegram/i.test(navigator.userAgent) || "TelegramWebviewProxy" in window || "TelegramWebview" in window;
+    setWebview(inTelegram);
+    const url = new URL(window.location.href);
+    // Androidda intent havola odatiy brauzerni ochadi; boshqa tizimlarda oddiy havola.
+    setExternalUrl(/Android/i.test(navigator.userAgent) ? `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.replace(":", "")};end` : url.href);
+  }, []);
   const callback = useRef(onFiles);
   callback.current = onFiles;
   const blocked = busy || disabled;
@@ -66,41 +74,49 @@ export function Dropzone({
       <Upload className="size-7 text-brand" aria-hidden="true" />
       <p className="text-sm text-muted">{hint ?? t.wizard.dropFiles}</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" onClick={() => input.current?.click()} disabled={blocked} className="btn border border-line">
+        {/* Input vizual yashirin (opacity-0), display:none emas: baʼzi mobil webviewlarda u ishlamaydi. */}
+        <label className={`btn relative cursor-pointer overflow-hidden border border-line ${blocked ? "pointer-events-none opacity-60" : ""}`}>
           {busy && <Spinner />}
-          {busy ? t.wizard.uploading : t.wizard.chooseFiles}
-        </button>
+          {busy ? t.wizard.uploading : camera ? t.wizard.gallery : t.wizard.chooseFiles}
+          <input
+            type="file"
+            data-testid="file-input"
+            multiple={multiple}
+            accept={accept}
+            disabled={blocked}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onChange={(e) => {
+              take(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
         {camera && (
-          <button type="button" onClick={() => cameraInput.current?.click()} disabled={blocked} className="btn border border-line sm:hidden">
+          <label className={`btn relative cursor-pointer overflow-hidden border border-line ${blocked ? "pointer-events-none opacity-60" : ""}`}>
             <Camera className="size-4" aria-hidden="true" />
             {t.wizard.camera}
-          </button>
+            <input
+              type="file"
+              data-testid="camera-input"
+              accept="image/*"
+              capture="environment"
+              disabled={blocked}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              onChange={(e) => {
+                take(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
         )}
       </div>
-      <input
-        ref={input}
-        type="file"
-        data-testid="file-input"
-        multiple={multiple}
-        accept={accept}
-        className="hidden"
-        onChange={(e) => {
-          take(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      {camera && (
-        <input
-          ref={cameraInput}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => {
-            take(e.target.files);
-            e.target.value = "";
-          }}
-        />
+      {webview && (
+        <p className="text-xs text-muted" data-testid="webview-note">
+          {t.wizard.externalNote}.{" "}
+          <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
+            {t.wizard.openExternal}
+          </a>
+        </p>
       )}
     </div>
   );

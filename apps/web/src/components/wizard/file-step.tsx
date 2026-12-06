@@ -8,6 +8,12 @@ import { Dropzone } from "../dropzone";
 import { usePreferences } from "../preferences";
 import { ErrorNote } from "../ui";
 
+const DOCUMENT_ACCEPT =
+  ".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Mobil brauzerlar uchun sodda accept: kengaytma va MIME turi birga. */
+const acceptFor = (accept?: string[]) => (accept?.length ? DOCUMENT_ACCEPT : undefined);
+
 export function FileStep({ step, value, onChange }: { step: WizardStep; value: FileRef[]; onChange: (value: FileRef[]) => void }) {
   const { t } = usePreferences();
   const [busy, setBusy] = useState(false);
@@ -46,7 +52,7 @@ export function FileStep({ step, value, onChange }: { step: WizardStep; value: F
 
   return (
     <div className="space-y-3">
-      <Dropzone accept={step.accept?.join(",")} multiple={max > 1} busy={busy} disabled={value.length >= max} onFiles={(f) => void add(f)} />
+      <Dropzone accept={acceptFor(step.accept)} multiple={max > 1} busy={busy} disabled={value.length >= max} onFiles={(f) => void add(f)} />
       <ErrorNote code={error} />
       <ul className="space-y-2">
         {value.map((file) => (

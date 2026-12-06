@@ -122,7 +122,7 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
             </button>
           </div>
         ) : (
-          <Dropzone accept="image/png,image/jpeg,image/webp,application/pdf" paste camera busy={busy} hint={t.topup.receiptHint} onFiles={pick} />
+          <Dropzone accept="image/*,application/pdf" paste camera busy={busy} hint={t.topup.receiptHint} onFiles={pick} />
         )}
       </div>
 
