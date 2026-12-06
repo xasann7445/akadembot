@@ -18,7 +18,7 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [x] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
 
 ## Hozirgi ish
-Admin panel → Shablonlar (yuklash, import, yoqish/yashirish, tartib). Bosqichlar: [x] kutubxona + shrift jadvali, [x] baza va saqlash, [x] API va audit, [x] admin sahifa, [x] testlar, [x] check + e2e, [x] README, [ ] deploy va production tekshiruvi.
+Admin panel → Shablonlar (yuklash, import, yoqish/yashirish, tartib). Bosqichlar: [x] kutubxona + shrift jadvali, [x] baza va saqlash, [x] API va audit, [x] admin sahifa, [x] testlar, [x] check + e2e, [x] README, [x] deploy (api+web SUCCESS), production: /api/health 200, migratsiya qoʻllangan, begona 401.
 Yakuniy hisobot: `REPORT.md`.
 
 ## Eslatmalar
