@@ -95,10 +95,6 @@ export const uz = {
     server_error: "Nimadir xato ketdi. Qayta urinib koʻring.",
   },
   home: {
-    greeting: "Salom, {name}!",
-    question: "Nima yaratamiz?",
-    placeholder: "Masalan: ekologiya mavzusida 12 slaydli taqdimot",
-    go: "Boshlash",
     bonusTitle: "Sizga {amount} soʻm bonus berildi",
     bonusText: "Birinchi ishingizni hoziroq yaratib koʻring.",
     drafts: "Tugallanmagan qoralamalar",

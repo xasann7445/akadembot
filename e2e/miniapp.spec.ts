@@ -55,7 +55,7 @@ test("Mini App: initData bilan avtomatik kirish, cookie siz Bearer bilan ishlayd
   await mockTelegram(page, initData(880001, "Mini"));
   await page.goto("/");
   // Login sahifasi yoʻq: toʻgʻridan-toʻgʻri bosh sahifa
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   await expect(page).not.toHaveURL(/login/);
 
   // Telegram sozlamalari
@@ -70,7 +70,7 @@ test("Mini App: initData bilan avtomatik kirish, cookie siz Bearer bilan ishlayd
   // Cookie ni oʻchiramiz: sessiya faqat Bearer token bilan davom etishi kerak
   await context.clearCookies();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   const me = await page.evaluate(async () => {
     const token = sessionStorage.getItem("ab.bearer");
     const res = await fetch("/api/me", { headers: { authorization: `Bearer ${token}` } });
@@ -85,7 +85,7 @@ test("Mini App: initData bilan avtomatik kirish, cookie siz Bearer bilan ishlayd
 test("Mini App: BackButton ichki sahifada koʻrinadi va router bilan ishlaydi", async ({ page }) => {
   await mockTelegram(page, initData(880002, "Orqaga"));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   await page.goto("/balance");
   await expect(page.getByRole("heading", { name: "Balans", exact: true })).toBeVisible();
   await expect.poll(() => calls(page)).toContain("back.show:");
@@ -97,7 +97,7 @@ test("Mini App: login sahifasi, Chiqish, Google va 'Tez orada' koʻrinmaydi", as
   await mockTelegram(page, initData(880003, "Toza"));
   await page.goto("/login");
   await expect(page).not.toHaveURL(/login/);
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   await expect(page.getByText("Tez orada", { exact: true })).toHaveCount(0);
 
   await page.goto("/tests");
@@ -132,7 +132,7 @@ test("Mini App: chek sahifasida asosiy tugma 'Chekni chatga yuborish', galereya 
 test("Mini App: tashqi havola Telegram orqali ochiladi", async ({ page }) => {
   await mockTelegram(page, initData(880005, "Havola"));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   await page.evaluate(() => {
     for (const href of ["https://example.com/maqola", "https://t.me/OsonDarssBot"]) {
       const a = document.createElement("a");
@@ -152,7 +152,7 @@ test("Mini App: tashqi havola Telegram orqali ochiladi", async ({ page }) => {
 test("Mini App: tayyor ishda 'Telegramga yuborish' asosiy tugma, yuklab olish yoʻq", async ({ page }) => {
   await mockTelegram(page, initData(880006, "Ish"));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   const id = await page.evaluate(async () => {
     const res = await fetch("/api/jobs", {
       method: "POST",
@@ -176,7 +176,7 @@ test("Mini App: imzo notoʻgʻri boʻlsa xato ekrani, kirish berilmaydi", async 
   await mockTelegram(page, initData(880007, "Soxta", { hash: "0".repeat(64) }));
   await page.goto("/");
   await expect(page.getByText("Telegram orqali kirib boʻlmadi")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toHaveCount(0);
 });
 
 test("Mini App: eskirgan initData rad etiladi", async ({ page }) => {
@@ -241,7 +241,7 @@ test("oddiy brauzerda obuna oynasi oldindan chiqmaydi", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(() => fetch("/api/auth/dev", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: "oddiy" }) }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Nima yaratamiz?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
   await expect(page.getByTestId("subscription-modal")).toHaveCount(0);
   expect(asked).toBe(false);
 });

@@ -96,10 +96,6 @@ export const en: Dictionary = {
     server_error: "Something went wrong. Please try again.",
   },
   home: {
-    greeting: "Hi, {name}!",
-    question: "What shall we create?",
-    placeholder: "For example: a 12-slide presentation about ecology",
-    go: "Start",
     bonusTitle: "You received a {amount} UZS bonus",
     bonusText: "Try creating your first piece of work now.",
     drafts: "Unfinished drafts",
