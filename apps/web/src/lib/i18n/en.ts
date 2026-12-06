@@ -38,7 +38,6 @@ export const en: Dictionary = {
   login: {
     title: "Keep more time for actually learning",
     subtitle: "Draft a presentation, report or essay in a few minutes.",
-    bonus: "{amount} UZS bonus for new accounts",
     or: "or",
     google: "Sign in with Google",
     dev: "Test sign-in (development only)",

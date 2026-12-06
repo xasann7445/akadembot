@@ -327,6 +327,33 @@ model BotUser {
   createdAt  DateTime @default(now())
 }
 
+enum LoginTokenStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  USED
+}
+
+/// Bot orqali kirish/bogʻlash uchun bir martalik token. Tokenning oʻzi saqlanmaydi, faqat hash.
+model LoginToken {
+  id           String           @id @default(cuid())
+  tokenHash    String           @unique
+  /// Tokenni yaratgan brauzerga bogʻlovchi sirning hashi (cookie)
+  browserHash  String
+  /// Bogʻlash rejimi: kirgan foydalanuvchi; kirish rejimida null
+  linkUserId   String?
+  referrerId   String?
+  status       LoginTokenStatus @default(PENDING)
+  /// Havolani botda ochgan Telegram foydalanuvchi
+  telegramId   String?
+  telegramName String?
+  telegramUser String?
+  createdAt    DateTime         @default(now())
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   adminId   String

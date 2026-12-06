@@ -17,6 +17,16 @@ const uz = {
   shareText: "AkademBot: taqdimot, referat va insho tayyorlaydigan yordamchi.",
   invited: "Taklif qilinganlar",
   earned: "Ishlangan bonus",
+  tgLogin: "Telegram orqali kirish",
+  tgLink: "Telegramni ulash",
+  tgWaiting: "Telegramda tasdiqlashni kutyapmiz…",
+  tgStarted: "Telegramda “Tasdiqlash” tugmasini bosing.",
+  tgOpen: "Telegramni ochish",
+  tgScan: "Yoki telefoningiz bilan QR kodni skanerlang",
+  tgCancel: "Bekor qilish",
+  tgRetry: "Qayta urinish",
+  tgExpired: "Havola muddati tugadi.",
+  tgCancelled: "Kirish bekor qilindi.",
 };
 
 export type SocialStrings = typeof uz;
@@ -40,6 +50,16 @@ const ru: SocialStrings = {
   shareText: "AkademBot — помощник для презентаций, рефератов и эссе.",
   invited: "Приглашено",
   earned: "Получено бонусов",
+  tgLogin: "Войти через Telegram",
+  tgLink: "Привязать Telegram",
+  tgWaiting: "Ждём подтверждения в Telegram…",
+  tgStarted: "Нажмите «Подтвердить» в Telegram.",
+  tgOpen: "Открыть Telegram",
+  tgScan: "Или отсканируйте QR-код телефоном",
+  tgCancel: "Отмена",
+  tgRetry: "Повторить",
+  tgExpired: "Срок ссылки истёк.",
+  tgCancelled: "Вход отменён.",
 };
 
 const en: SocialStrings = {
@@ -61,6 +81,16 @@ const en: SocialStrings = {
   shareText: "AkademBot: a helper for presentations, reports and essays.",
   invited: "Invited",
   earned: "Bonus earned",
+  tgLogin: "Sign in with Telegram",
+  tgLink: "Link Telegram",
+  tgWaiting: "Waiting for confirmation in Telegram…",
+  tgStarted: "Tap “Confirm” in Telegram.",
+  tgOpen: "Open Telegram",
+  tgScan: "Or scan the QR code with your phone",
+  tgCancel: "Cancel",
+  tgRetry: "Try again",
+  tgExpired: "The link has expired.",
+  tgCancelled: "Sign-in was cancelled.",
 };
 
 export const social = { uz, ru, en };

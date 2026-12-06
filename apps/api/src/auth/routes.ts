@@ -7,7 +7,6 @@ import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { getSetting } from "../lib/settings.js";
 import { signInWith } from "./accounts.js";
-import { telegramPayload, verifyTelegramAuth } from "./telegram.js";
 import { cookieOptions, endSession, requireAuth, startSession } from "./session.js";
 
 const STATE_COOKIE = "ab_oauth_state";
@@ -37,30 +36,6 @@ export function authRoutes(db: Db, env: Env) {
       supportUrl: env.SUPPORT_TELEGRAM_URL ?? null,
     };
     res.json(config);
-  });
-
-  // Kirgan foydalanuvchi uchun bu soʻrov hisobni bogʻlaydi.
-  router.post("/telegram", async (req, res) => {
-    if (!env.TELEGRAM_BOT_TOKEN) throw new HttpError(503, "telegram_not_configured");
-    const parsed = telegramPayload.safeParse(req.body);
-    if (!parsed.success || !verifyTelegramAuth(req.body, env.TELEGRAM_BOT_TOKEN)) {
-      throw new HttpError(401, "invalid_signature");
-    }
-    const data = parsed.data;
-    const userId = await signInWith(
-      db,
-      {
-        provider: "TELEGRAM",
-        providerUserId: data.id,
-        name: [data.first_name, data.last_name].filter(Boolean).join(" "),
-        username: data.username,
-        avatarUrl: data.photo_url,
-      },
-      req.user?.id,
-      referrerFrom(req),
-    );
-    if (!req.user) await startSession(db, env, req, res, userId);
-    res.json({ ok: true });
   });
 
   router.get("/google", (_req, res) => {

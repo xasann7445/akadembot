@@ -6,9 +6,9 @@ import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
 import { Referral } from "@/components/referral";
 import { Avatar } from "@/components/shell/avatar";
-import { TelegramButton } from "@/components/telegram-button";
+import { TelegramLogin } from "@/components/telegram-login";
 import { PageTitle } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 
 const LANGUAGE_NAMES: Record<Locale, string> = { uz: "Oʻzbekcha", ru: "Русский", en: "English" };
 
@@ -22,15 +22,6 @@ export default function ProfilePage() {
     api<PublicConfigDto>("/auth/config").then(setConfig, () => {});
     setError(new URLSearchParams(window.location.search).get("error"));
   }, []);
-
-  const linkTelegram = async (user: Record<string, unknown>) => {
-    try {
-      await api("/auth/telegram", { method: "POST", body: user });
-      window.location.assign("/profile");
-    } catch (e) {
-      setError(e instanceof ApiError ? e.code : "server_error");
-    }
-  };
 
   const choice = (active: boolean) =>
     `btn border ${active ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`;
@@ -78,7 +69,7 @@ export default function ProfilePage() {
           {me.linked.telegram ? (
             <span className="text-sm text-brand">{t.profile.linked}</span>
           ) : config?.telegramBotUsername ? (
-            <TelegramButton botUsername={config.telegramBotUsername} onAuth={linkTelegram} />
+            <div className="w-full sm:w-72"><TelegramLogin mode="link" onDone={() => window.location.assign("/profile")} onError={setError} /></div>
           ) : (
             <span className="text-sm text-muted">{t.profile.notConfigured}</span>
           )}

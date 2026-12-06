@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_SETTINGS, formatSom, LOCALES, type PublicConfigDto } from "@akadembot/shared";
+import { LOCALES, type PublicConfigDto } from "@akadembot/shared";
 import { Logo } from "@/components/logo";
 import { usePreferences } from "@/components/preferences";
-import { TelegramButton } from "@/components/telegram-button";
+import { TelegramLogin } from "@/components/telegram-login";
 import { LoadError, Loading } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { fill } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -45,9 +44,6 @@ export default function LoginPage() {
         <Logo />
         <h1 className="mt-6 text-2xl font-bold tracking-tight">{t.login.title}</h1>
         <p className="mt-2 text-muted">{t.login.subtitle}</p>
-        <p className="mx-auto mt-4 inline-block rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent">
-          {fill(t.login.bonus, { amount: formatSom(config?.signupBonus ?? DEFAULT_SETTINGS["signup.bonus"]) })}
-        </p>
 
         {error && (
           <p role="alert" className="mt-4 rounded-xl bg-accent-soft p-3 text-sm">
@@ -59,7 +55,7 @@ export default function LoginPage() {
           {failed && <LoadError onRetry={load} />}
           {!config && !failed && <Loading />}
           {config?.telegramBotUsername && (
-            <TelegramButton botUsername={config.telegramBotUsername} onAuth={(u) => void signIn("/auth/telegram", u)} />
+            <TelegramLogin onDone={() => router.replace("/")} onError={setError} />
           )}
           {config?.telegramBotUsername && config.googleEnabled && <p className="text-sm text-muted">{t.login.or}</p>}
           {config?.googleEnabled && (

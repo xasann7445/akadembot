@@ -7,6 +7,7 @@ import type { Env } from "./env.js";
 import type { Db } from "./db.js";
 import { loadSession } from "./auth/session.js";
 import { authRoutes } from "./auth/routes.js";
+import { telegramLoginRoutes } from "./auth/telegram-login.js";
 import { devAuthRoutes } from "./auth/dev.js";
 import { meRoutes } from "./routes/me.js";
 import { draftRoutes } from "./routes/drafts.js";
@@ -67,6 +68,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
     });
 
   app.use("/api", limiter(240), sameOrigin(env), loadSession(db));
+  // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
+  app.use("/api/auth/telegram", telegramLoginRoutes(db, env));
   app.use("/api/auth", limiter(40), authRoutes(db, env));
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));

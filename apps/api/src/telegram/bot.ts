@@ -2,13 +2,26 @@ import type { Job } from "@prisma/client";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
+import { isLoginToken, sha256 } from "../auth/login-token.js";
 
 export type SendResult = "sent" | "not_started" | "failed";
 
 interface Update {
   update_id: number;
-  message?: { text?: string; chat: { id: number; type: string }; from?: { id: number } };
+  message?: { text?: string; chat: { id: number; type: string }; from?: TgUser };
+  callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number } } };
 }
+
+interface TgUser {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}
+
+const CONFIRM_TEXT =
+  "Saytga kirishni tasdiqlaysizmi?\n\nAgar hozir oʻzingiz saytda kirish tugmasini bosmagan boʻlsangiz, tasdiqlamang.";
+const STALE_TEXT = "Bu havola eskirgan yoki allaqachon ishlatilgan. Saytga qaytib, kirish tugmasini qayta bosing.";
 
 /** Token boʻlmasa null: sayt botsiz ham toʻliq ishlaydi. */
 export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
@@ -59,9 +72,72 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     return result;
   }
 
-  /** /start [ref_ID]: referalni eslab qoladi va salomlashadi. */
+  const reply = (chatId: number, text: string, markup?: object) =>
+    call("sendMessage", { chat_id: chatId, text, ...(markup ? { reply_markup: markup } : {}) });
+
+  /** /start login_TOKEN: tokenni shu Telegram foydalanuvchiga bogʻlab, tasdiq soʻraydi. */
+  async function handleLoginStart(token: string, chatId: number, from: TgUser) {
+    const row = isLoginToken(token) ? await db.loginToken.findUnique({ where: { tokenHash: sha256(token) } }) : null;
+    const telegramId = String(from.id);
+    const usable = row && row.status === "PENDING" && row.expiresAt > new Date() && (!row.telegramId || row.telegramId === telegramId);
+    if (!row || !usable) {
+      await reply(chatId, STALE_TEXT);
+      return;
+    }
+    const name = [from.first_name, from.last_name].filter(Boolean).join(" ") || from.username || "Telegram";
+    const claimed = await db.loginToken.updateMany({
+      where: { id: row.id, status: "PENDING", OR: [{ telegramId: null }, { telegramId }] },
+      data: { telegramId, telegramName: name, telegramUser: from.username ?? null },
+    });
+    if (claimed.count === 0) {
+      await reply(chatId, STALE_TEXT);
+      return;
+    }
+    await reply(chatId, CONFIRM_TEXT, {
+      inline_keyboard: [[
+        { text: "✅ Tasdiqlash", callback_data: `lt:ok:${row.id}` },
+        { text: "❌ Bekor qilish", callback_data: `lt:no:${row.id}` },
+      ]],
+    });
+  }
+
+  /** Tasdiqlash yoki bekor qilish tugmasi. Faqat havolani ochgan foydalanuvchi bosa oladi. */
+  async function handleLoginButton(query: NonNullable<Update["callback_query"]>) {
+    const match = query.data?.match(/^lt:(ok|no):([a-z0-9]{20,40})$/);
+    const chat = query.message?.chat.id;
+    if (!match || !chat) return;
+    const [, action, id] = match;
+    const where = { id, status: "PENDING" as const, telegramId: String(query.from.id), expiresAt: { gt: new Date() } };
+    const changed = await db.loginToken.updateMany({ where, data: { status: action === "ok" ? "CONFIRMED" : "CANCELLED" } });
+    if (changed.count === 0) {
+      await call("answerCallbackQuery", { callback_query_id: query.id, text: "Havola eskirgan yoki ishlatilgan." });
+      await call("editMessageText", { chat_id: chat, message_id: query.message!.message_id, text: STALE_TEXT });
+      return;
+    }
+    await call("answerCallbackQuery", { callback_query_id: query.id });
+    const edit = (text: string, markup?: object) =>
+      call("editMessageText", { chat_id: chat, message_id: query.message!.message_id, text, ...(markup ? { reply_markup: markup } : {}) });
+    if (action === "no") {
+      await edit("Kirish bekor qilindi.");
+      return;
+    }
+    // Havolada token yoʻq: sayt oʻzi tasdiqni tekshiradi.
+    const back = { inline_keyboard: [[{ text: "Saytga qaytish", url: `${env.WEB_URL}/login` }]] };
+    const done = "Kirish tasdiqlandi, saytga qayting.";
+    const res = await edit(done, back);
+    // Tugma URL ini Telegram rad etsa (masalan lokal manzil), matn baribir yangilanadi.
+    if (!res.ok) await edit(done);
+    console.log("telegram: kirish tasdiqlandi");
+  }
+
+  /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
+    if (update.callback_query) return handleLoginButton(update.callback_query);
     const message = update.message;
+    const login = message?.text?.match(/^\/start(?:@\w+)?\s+login_([A-Za-z0-9_-]+)$/)?.[1];
+    if (login && message?.chat.type === "private" && message.from) {
+      return handleLoginStart(login, message.chat.id, message.from);
+    }
     if (!message?.text?.startsWith("/start") || message.chat.type !== "private" || !message.from) return;
     const telegramId = String(message.from.id);
     const ref = message.text.match(/^\/start\s+ref_([a-z0-9]{10,40})$/i)?.[1];
@@ -87,7 +163,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     void (async () => {
       while (!stopped) {
         try {
-          const res = await call("getUpdates", { offset, timeout: 30, allowed_updates: ["message"] }, 40_000);
+          const res = await call("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query"] }, 40_000);
           if (!res.ok) {
             console.error("telegram getUpdates:", res.description);
             await new Promise((r) => setTimeout(r, 15_000));

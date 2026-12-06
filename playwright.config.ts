@@ -24,6 +24,13 @@ export default defineConfig({
         WEB_URL: WEB,
         DATABASE_URL: "postgresql://akadem:akadem_local@localhost:5439/akadembot_e2e",
         AI_PROVIDER: "mock",
+        // Soxta token: bot polling yoqilmagan, faqat havola yasaladi.
+        TELEGRAM_BOT_TOKEN: "123456:e2e-token",
+        TELEGRAM_BOT_USERNAME: "akadem_e2e_bot",
+        TELEGRAM_BOT_POLLING: "false",
+        // Lokal .env dagi haqiqiy admin ID si test adminini yopib qoʻymasin.
+        ADMIN_TELEGRAM_IDS: "",
+        ADMIN_TELEGRAM_ID: "",
         AI_MOCK_DELAY_MS: "30",
         FILES_DIR: path.resolve("test-results/files"),
         CARD_NUMBER: "8600 1234 5678 9012",

@@ -37,7 +37,6 @@ export const uz = {
   login: {
     title: "Oʻqishga koʻproq vaqt qolsin",
     subtitle: "Taqdimot, referat va insho qoralamasini bir necha daqiqada tayyorlang.",
-    bonus: "Yangi hisobga {amount} soʻm bonus",
     or: "yoki",
     google: "Google orqali kirish",
     dev: "Test kirish (faqat development)",
