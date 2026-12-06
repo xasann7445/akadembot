@@ -12,7 +12,7 @@ import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
 import { LIMITS } from "../templates/import.js";
 import type { Templates } from "../templates/service.js";
-import { ensureBuiltins, themeOf, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
+import { ensureBuiltins, themeOf, templateUsage, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
 
 const id = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 const tier = z.enum(["standard", "premium"]);
@@ -68,7 +68,8 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   admin.get("/", async (_req, res) => {
     await ensureBuiltins(db);
     const rows = await db.template.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
-    res.json({ items: rows.map(toAdminDto), limits: { maxMb: LIMITS.maxBytes / 1024 / 1024 } });
+    const items = await Promise.all(rows.map(async (r) => toAdminDto(r, r.builtin ? 0 : await templateUsage(db, r.slug))));
+    res.json({ items, limits: { maxMb: LIMITS.maxBytes / 1024 / 1024 } });
   });
 
   admin.post("/", singleFile(LIMITS.maxBytes), async (req, res) => {
@@ -131,10 +132,12 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const row = await find(req.params.id);
     if (row.builtin) throw new HttpError(400, "template_builtin");
     if (row.status === "processing") throw new HttpError(409, "template_busy");
+    // Ishlar bor boʻlsa: shablon roʻyxatdan va wizarddan yoʻqoladi, bezak rasmlari qoladi (eski taqdimotlar buzilmasin).
+    const usedBy = await templateUsage(db, row.slug);
     await db.template.delete({ where: { id: row.id } });
-    await templates.remove(row.id);
-    await audit(db, req.user!.id, "template.delete", row.id, { slug: row.slug, name: row.name });
-    res.json({ ok: true });
+    await templates.remove(row.id, usedBy > 0);
+    await audit(db, req.user!.id, "template.delete", row.id, { slug: row.slug, name: row.name, usedBy });
+    res.json({ ok: true, usedBy, filesKept: usedBy > 0 });
   });
 
   router.use("/admin/templates", admin);

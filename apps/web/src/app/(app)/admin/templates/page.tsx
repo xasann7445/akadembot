@@ -134,7 +134,13 @@ export default function TemplatesAdmin() {
 
       <EditModal template={edit} busy={busy} onClose={() => setEdit(null)} onSave={(body) => void run(() => api(`/admin/templates/${edit!.id}`, { method: "PATCH", body })).then((ok) => ok && setEdit(null))} />
       <Modal open={remove !== null} title="Shablonni oʻchirish" onClose={() => setRemove(null)}>
-        <p className="mb-4">«{remove?.name}» shabloni va uning fayllari butunlay oʻchiriladi. Bu amalni qaytarib boʻlmaydi. Oldin yaratilgan taqdimotlar saqlanadi.</p>
+        {remove && remove.usedBy > 0 ? (
+          <p className="mb-4">
+            <b>«{remove.name}» shabloni {remove.usedBy} ta ishda ishlatilgan.</b> Shablon roʻyxatdan va wizarddan olib tashlanadi, lekin bezak rasmlari saqlanadi — oldin yaratilgan taqdimotlar buzilmaydi.
+          </p>
+        ) : (
+          <p className="mb-4">«{remove?.name}» shabloni va uning fayllari butunlay oʻchiriladi (hech qaysi ishda ishlatilmagan). Bu amalni qaytarib boʻlmaydi.</p>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn border border-line" onClick={() => setRemove(null)}>
             Bekor qilish

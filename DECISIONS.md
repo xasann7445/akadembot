@@ -129,3 +129,10 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Xavfsiz XML** → `<!DOCTYPE`/`<!ENTITY` boʻlsa rad etiladi, parser `processEntities: false`.
 - **sharp va fast-xml-parser** → `devDependencies` dan `dependencies` ga koʻchirildi: endi ish vaqtida kerak (Docker `npm ci --include=dev` boʻlgani uchun ham ishlagan, lekin toʻgʻrisi shu).
 - **Docker sinovi** → mahalliy `docker build` bu kompyuterda `npm ci` bosqichida toʻxtaydi: Docker Desktop tarmogʻida TLS sertifikat tekshiruvi buziladi (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, npm "Exit handler never called"), bu loyiha kodiga bogʻliq emas. TLS tekshiruvini oʻchirib aylanib oʻtilmadi. Muqobil: Dockerfile oʻzgarishsiz (Debian bookworm, glibc: sharp tayyor binar fayli ishlaydi; SVG previewlar uchun fonts-dejavu/liberation bor; `sharp` va `fast-xml-parser` endi `dependencies` da, `npm ci --include=dev` ikkalasini ham oʻrnatadi). Tekshiruv Railway build va `/api/health` orqali: API ishga tushganda `sharp` import qilinadi, yuklanmasa server ishga tushmasdi.
+
+## Shablon oʻchirish va qayta import (2026-12-06)
+- Git dagi 17 shablon yangi shrift jadvali bilan qayta import qilindi (`npm run templates:import`); previewlar tekshirildi.
+- Oʻchirish: shablon bilan yaratilgan (oʻchirilmagan) taqdimot ishlari soni `Job.input.template = slug` boʻyicha sanaladi (`templateUsage`).
+  Ish bor boʻlsa: baza yozuvi oʻchadi (roʻyxat va wizarddan yoʻqoladi), `assets/` qoladi (eski taqdimot pptx/koʻrinishi buzilmasin), `source.pptx` va previewlar oʻchadi.
+  Ish yoʻq boʻlsa: butun papka oʻchadi. Admin oynasi «N ta ishda ishlatilgan» deb ogohlantiradi.
+- Cheklov: bir xil slug bilan qayta yuklansa, eski ishlar yangi shablon hisobiga ham qoʻshiladi (faqat ogohlantirish soni).

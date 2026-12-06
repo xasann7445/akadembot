@@ -16,8 +16,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "437935",
   "accent2": "7F59CB",
   "onAccent": "FFFFFF",
-  "headFont": "Bobby Jones Soft",
-  "bodyFont": "Bobby Jones Soft",
+  "headFont": "Comic Sans MS",
+  "bodyFont": "Comic Sans MS",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -375,8 +375,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "62410F",
   "accent2": "998463",
   "onAccent": "FFFFFF",
-  "headFont": "Vintage Goods",
-  "bodyFont": "Della Respira",
+  "headFont": "Trebuchet MS",
+  "bodyFont": "Calibri",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -630,8 +630,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "000000",
   "accent2": "000000",
   "onAccent": "FFFFFF",
-  "headFont": "Trochut",
-  "bodyFont": "TT Drugs",
+  "headFont": "Georgia",
+  "bodyFont": "Trebuchet MS",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -857,8 +857,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "FA632A",
   "accent2": "A3401B",
   "onAccent": "FFFFFF",
-  "headFont": "Public Sans",
-  "bodyFont": "Public Sans",
+  "headFont": "Segoe UI",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -951,8 +951,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "000000",
   "accent2": "595959",
   "onAccent": "FFFFFF",
-  "headFont": "League Spartan",
-  "bodyFont": "Poppins",
+  "headFont": "Century Gothic",
+  "bodyFont": "Century Gothic",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -1110,8 +1110,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "000000",
   "accent2": "595959",
   "onAccent": "FFFFFF",
-  "headFont": "Prachason Neue Mon SemiCondensed",
-  "bodyFont": "TT Rounds Neue",
+  "headFont": "Trebuchet MS",
+  "bodyFont": "Trebuchet MS",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -1445,8 +1445,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "090603",
   "accent2": "5F5D5B",
   "onAccent": "FFFFFF",
-  "headFont": "Agrandir Grand",
-  "bodyFont": "Arial Unicode",
+  "headFont": "Arial Black",
+  "bodyFont": "Arial",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -1648,8 +1648,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "DBC6B9",
   "accent2": "8E8178",
   "onAccent": "111111",
-  "headFont": "Perandory SemiCondensed",
-  "bodyFont": "Canva Sans",
+  "headFont": "Trebuchet MS",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -1863,8 +1863,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "344E41",
   "accent2": "A3B18A",
   "onAccent": "FFFFFF",
-  "headFont": "Prata",
-  "bodyFont": "Raleway",
+  "headFont": "Georgia",
+  "bodyFont": "Century Gothic",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -1957,8 +1957,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "0F1015",
   "accent2": "636467",
   "onAccent": "FFFFFF",
-  "headFont": "Lazydog",
-  "bodyFont": "Dreaming Outloud Sans",
+  "headFont": "Comic Sans MS",
+  "bodyFont": "Comic Sans MS",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -2260,8 +2260,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "D9AF52",
   "accent2": "E6E7D7",
   "onAccent": "111111",
-  "headFont": "Playfair Display",
-  "bodyFont": "Canva Sans",
+  "headFont": "Georgia",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -2427,8 +2427,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "000000",
   "accent2": "595959",
   "onAccent": "FFFFFF",
-  "headFont": "Poppins",
-  "bodyFont": "Glacial Indifference",
+  "headFont": "Century Gothic",
+  "bodyFont": "Century Gothic",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -2562,8 +2562,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "323232",
   "accent2": "7A7A7A",
   "onAccent": "FFFFFF",
-  "headFont": "Calistoga",
-  "bodyFont": "Public Sans",
+  "headFont": "Georgia",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -2695,8 +2695,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "000000",
   "accent2": "595959",
   "onAccent": "FFFFFF",
-  "headFont": "Maiden Orange",
-  "bodyFont": "Nourd",
+  "headFont": "Georgia",
+  "bodyFont": "Trebuchet MS",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -2910,8 +2910,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "014F8E",
   "accent2": "5A8DB6",
   "onAccent": "FFFFFF",
-  "headFont": "League Spartan",
-  "bodyFont": "Roboto",
+  "headFont": "Century Gothic",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -3245,8 +3245,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "956C8C",
   "accent2": "BA9FB4",
   "onAccent": "FFFFFF",
-  "headFont": "Brusher",
-  "bodyFont": "Glacial Indifference",
+  "headFont": "Impact",
+  "bodyFont": "Century Gothic",
   "decor": "premium",
   "premium": {
    "cover": {
@@ -3516,8 +3516,8 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
   "accent": "8C7753",
   "accent2": "B4A78F",
   "onAccent": "FFFFFF",
-  "headFont": "Open Sauce",
-  "bodyFont": "Open Sauce",
+  "headFont": "Segoe UI",
+  "bodyFont": "Segoe UI",
   "decor": "premium",
   "premium": {
    "cover": {

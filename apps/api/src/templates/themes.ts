@@ -74,7 +74,11 @@ export function toPublicDto(row: Template, theme: DeckTheme): TemplateDto {
   return { id: row.slug, name: theme.name, tier: row.tier as Tier, previews: theme.previews ?? null };
 }
 
-export function toAdminDto(row: Template): AdminTemplateDto {
+/** Shablon bilan yaratilgan (oʻchirilmagan) taqdimot ishlari soni. */
+export const templateUsage = (db: Db, slug: string): Promise<number> =>
+  db.job.count({ where: { service: "presentation", deletedAt: null, input: { path: ["template"], equals: slug } } });
+
+export function toAdminDto(row: Template, usedBy = 0): AdminTemplateDto {
   const theme = themeOf(row);
   return {
     id: row.id,
@@ -89,6 +93,7 @@ export function toAdminDto(row: Template): AdminTemplateDto {
     license: row.license,
     author: row.author,
     position: row.position,
+    usedBy,
     previews: theme?.previews ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

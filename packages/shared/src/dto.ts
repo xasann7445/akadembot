@@ -203,6 +203,8 @@ export interface AdminTemplateDto {
   license: string | null;
   author: string | null;
   position: number;
+  /** Shu shablon bilan yaratilgan ishlar soni */
+  usedBy: number;
   previews: string[] | null;
   createdAt: string;
   updatedAt: string;
