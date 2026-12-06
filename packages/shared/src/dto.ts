@@ -177,3 +177,33 @@ export interface SupportMessageDto {
   body: string;
   createdAt: string;
 }
+
+/** Wizard shablon tanlash ekrani uchun: saytda koʻrinadigan shablonlar. */
+export interface TemplateDto {
+  /** Wizard javobi (slug) */
+  id: string;
+  name: { uz: string; ru: string; en: string };
+  tier: "standard" | "premium";
+  /** Tayyor preview rasmlari; yoʻq boʻlsa (git dagi Standart) brauzer kod bilan chizadi */
+  previews: string[] | null;
+}
+
+export type TemplateStatus = "processing" | "ready" | "failed";
+
+export interface AdminTemplateDto {
+  id: string;
+  slug: string;
+  name: string;
+  tier: "standard" | "premium";
+  status: TemplateStatus;
+  error: string | null;
+  enabled: boolean;
+  builtin: boolean;
+  source: string | null;
+  license: string | null;
+  author: string | null;
+  position: number;
+  previews: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}

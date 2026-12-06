@@ -112,3 +112,20 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Uzun matn** → 115% dan oshsa 2 martagacha qisqartirish soʻraladi, keyin ham uzun boʻlsa abzas oxiridagi gaplar qirqiladi.
 - **Referat beti** → norma 240 soʻz/bet (20 betdan keyin +20 soʻz). Word da mock matn bilan oʻlchangan: 5–40 bet, ±1.
 - **Qisqa matn** → butunlay qayta yozdirilmaydi, faqat davomi soʻralib yakuniy abzasdan oldin qoʻshiladi (Groq qayta yozishda ~400 soʻzdan oshmagan edi).
+
+## Admin panel: Shablonlar
+
+- **Import mantiqi qayerda?** → `apps/api/src/templates/import.ts` (kutubxona: `.pptx` bufer → theme JSON, bezak rasmlari, 3 preview). `npm run templates:import` va admin yuklash bitta funksiyani (`importTemplate`) ishlatadi. → Ikki xil kod boʻlmasin.
+- **Bir vaqtda bitta import** → kutubxonadagi promis zanjiri (navbat), har biriga 5 daqiqa chegarasi. Server qayta ishga tushsa `processing` qolganlar davom ettiriladi. → Alohida ish jadvali shart emas.
+- **Shrift moslashtirish** → `templates/fonts.ts` jadvali: nostandart shriftlar Windows/PowerPoint shriftlariga (Poppins/Montserrat → Century Gothic, Open Sans → Segoe UI, serif → Georgia/Cambria va h.k.). Funksiya ichida qoʻllanadi, shuning uchun git dagi shablonlar ham qayta importda yangilanadi. Hozirgi git shablonlari qayta import qilinmadi (ularning natijasi oʻzgarmadi).
+- **Ichki shablonlar** → kodda qoladi; bazadagi `Template` jadvaliga (`builtin=true`) birinchi soʻrovda yoziladi: yoqish/oʻchirish va tartib uchun. Oʻchirib boʻlmaydi.
+- **Yuklangan shablon ichida dizayn** → `Template.theme` (JSON). Taqdimot yaratilganda `DeckData.themeData` ga nusxalanadi: shablon keyin oʻchirilsa ham eski taqdimot koʻrinadi. Bezak rasmlari faylda qoladi, shuning uchun shablon oʻchirilsa eski taqdimotda bezak rasmi yoʻqoladi (matn va ranglar qoladi). Qabul qildik.
+- **Rasm havolasi** → `@<id>/<fayl>` (git dagilar `<slug>/<fayl>`). Veb `/api/templates/<id>/asset/<fayl>` orqali oladi, `Cache-Control: max-age=86400`. Fayl nomi regex bilan tekshiriladi, yoʻl chiqib ketmaydi.
+- **403 va 404** → boshqa admin yoʻllari begonaga 404 qaytaradi (yoʻl yoʻqdek). Shablon yoʻllari topshiriq boʻyicha 403 (kirmagan 401) qaytaradi, shuning uchun umumiy `requireAdmin` dan oldin ulangan.
+- **60 MB yuklash** → API: faqat shu yoʻlda multer 60 MB (boshqa yoʻllar oʻzgarmagan, JSON 200 KB). Veb: Next proksi chegarasi (25 MB) global, shuning uchun yuklash `/api/admin/template-upload` route handler orqali oqim sifatida API ga uzatiladi; boshqa `/api` yoʻllari proksi chegarasi oʻzgarmadi.
+- **Standart shablonlar** → admin yuklagan shablon Standart darajaga ham qoʻyilishi mumkin; u Premium kabi dizayn bilan chiziladi, lekin narx Standart boʻyicha.
+- **Yashirilgan shablon bilan yaratilgan ish** → ish yaratishda shablon yoqilgan va tayyor boʻlishi shart (400). Ish navbatda turganda yashirilsa, ish baribir shu shablon bilan tugaydi.
+- **ZIP-bomba** → ochilgan hajm ZIP katalogidagi eʼlon qilingan oʻlchamdan ochmasdan hisoblanadi (300 MB, 3000 fayl), alohida XML 20 MB, rasm 30 MB; haqiqiy ochilgan hajm ham tekshiriladi. Sinovda chegara vaqtincha pasaytiriladi (300 MB ni xotirada yaratmaslik uchun).
+- **Xavfsiz XML** → `<!DOCTYPE`/`<!ENTITY` boʻlsa rad etiladi, parser `processEntities: false`.
+- **sharp va fast-xml-parser** → `devDependencies` dan `dependencies` ga koʻchirildi: endi ish vaqtida kerak (Docker `npm ci --include=dev` boʻlgani uchun ham ishlagan, lekin toʻgʻrisi shu).
+- **Docker sinovi** → mahalliy `docker build` bu kompyuterda `npm ci` bosqichida toʻxtaydi: Docker Desktop tarmogʻida TLS sertifikat tekshiruvi buziladi (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, npm "Exit handler never called"), bu loyiha kodiga bogʻliq emas. TLS tekshiruvini oʻchirib aylanib oʻtilmadi. Muqobil: Dockerfile oʻzgarishsiz (Debian bookworm, glibc: sharp tayyor binar fayli ishlaydi; SVG previewlar uchun fonts-dejavu/liberation bor; `sharp` va `fast-xml-parser` endi `dependencies` da, `npm ci --include=dev` ikkalasini ham oʻrnatadi). Tekshiruv Railway build va `/api/health` orqali: API ishga tushganda `sharp` import qilinadi, yuklanmasa server ishga tushmasdi.

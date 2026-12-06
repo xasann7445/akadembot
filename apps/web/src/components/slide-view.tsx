@@ -5,6 +5,13 @@ import { layoutSlide, SLIDE_H, SLIDE_W, type DeckTheme, type SlideData } from "@
 const K = 72; // duym -> punkt; viewBox birligi = 1 punkt
 
 /** Serverdagi .pptx bilan bir xil maketni SVG da chizadi. */
+/** Git dagi shablon rasmi /premium da, admin yuklaganniki ("@<id>/<fayl>") API orqali. */
+const assetUrl = (asset: string) => {
+  if (!asset.startsWith("@")) return `/premium/${asset}`;
+  const [id, file] = asset.slice(1).split("/");
+  return `/api/templates/${id}/asset/${file}`;
+};
+
 export function SlideView({
   slide,
   theme,
@@ -33,7 +40,7 @@ export function SlideView({
           );
         }
         if (el.kind === "picture") {
-          return <image key={i} {...box} href={`/premium/${el.asset}`} preserveAspectRatio="none" />;
+          return <image key={i} {...box} href={assetUrl(el.asset)} preserveAspectRatio="none" />;
         }
         if (el.kind === "image") {
           return imageUrl ? (

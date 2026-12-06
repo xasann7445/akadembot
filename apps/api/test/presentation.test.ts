@@ -236,9 +236,8 @@ describe("Premium daraja", () => {
     const pick = PREMIUM_THEMES[1]!.id;
     const { me, job: created } = await rich({ premiumTemplate: pick });
     expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: pick });
-    void me;
-    expect(validateAnswers(presentationWizard, premium({ premiumTemplate: "zumrad" })).errors.premiumTemplate).toBe("invalid");
-    expect(validateAnswers(presentationWizard, answers({ template: PREMIUM_THEMES[0]!.id })).errors.template).toBe("invalid");
+    await me.post("/api/jobs").send({ service: "presentation", answers: premium({ premiumTemplate: "zumrad" }), requestKey: "premium-key-009" }).expect(400);
+    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: PREMIUM_THEMES[0]!.id }), requestKey: "premium-key-010" }).expect(400);
   });
 
   it("Standartda yangi slayd turlari chiqmaydi", async () => {

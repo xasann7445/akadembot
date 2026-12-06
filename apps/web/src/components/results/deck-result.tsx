@@ -11,7 +11,7 @@ import { SlideView } from "../slide-view";
 export function DeckView({ jobId, deck }: { jobId: string; deck: DeckData }) {
   const { t } = usePreferences();
   const [open, setOpen] = useState<number | null>(null);
-  const theme = findDeckTheme(deck.theme);
+  const theme = deck.themeData ?? findDeckTheme(deck.theme);
   // Mini App: rasm cookie siz, Bearer bilan yuklanib blob manzilga aylantiriladi.
   const [blobs, setBlobs] = useState<Record<string, string>>({});
   useEffect(() => {

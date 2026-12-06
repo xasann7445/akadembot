@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Search, Shuffle } from "lucide-react";
 import {
   formatSom,
   CONTENT_LANGUAGES,
   DECK_THEMES,
   DOC_THEMES,
-  PREMIUM_THEMES,
+  findDeckTheme,
   RANDOM_TEMPLATE,
   SAMPLE_SLIDES,
   type DocTheme,
+  type TemplateDto,
   type Settings,
   type SettingKey,
   type WizardStep,
 } from "@akadembot/shared";
+import { api } from "@/lib/api";
 import { usePreferences } from "../preferences";
 import { SlideView } from "../slide-view";
 import { SoonBadge } from "../ui";
@@ -146,7 +148,7 @@ function DocPreview({ theme }: { theme: DocTheme }) {
 }
 
 export function Templates({ step, value, onChange }: { step: WizardStep; value: string; onChange: (value: string) => void }) {
-  const { t, locale } = usePreferences();
+  const { locale } = usePreferences();
 
   if (step.templates === "document") {
     return (
@@ -162,7 +164,23 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
     );
   }
 
+  return <DeckTemplates step={step} value={value} onChange={onChange} />;
+}
+
+/** Taqdimot shablonlari serverdan: faqat tayyor va yoqilgan (git dagi va admin yuklagan). */
+function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: string; onChange: (value: string) => void }) {
+  const { t, locale } = usePreferences();
   const premium = step.templates === "premium";
+  const [items, setItems] = useState<TemplateDto[] | null>(null);
+  useEffect(() => {
+    let stop = false;
+    api<{ items: TemplateDto[] }>(`/templates?tier=${premium ? "premium" : "standard"}`)
+      .then((r) => !stop && setItems(r.items))
+      .catch(() => !stop && setItems([]));
+    return () => {
+      stop = true;
+    };
+  }, [premium]);
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
       <button
@@ -178,8 +196,10 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
           <span className="block text-sm text-muted">{t.wizard.randomText}</span>
         </span>
       </button>
-      {(premium ? PREMIUM_THEMES : DECK_THEMES).map((theme) => (
-        <button key={theme.id} type="button" role="radio" aria-checked={value === theme.id} aria-label={theme.name[locale]} onClick={() => onChange(theme.id)} className={`${tile(value === theme.id)} p-2`}>
+      {(items ?? []).map((item) => {
+        const theme = { ...(item.previews ? DECK_THEMES[0]! : findDeckTheme(item.id)), name: item.name, previews: item.previews ?? undefined };
+        return (
+        <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} onClick={() => onChange(item.id)} className={`${tile(value === item.id)} p-2`}>
           <span className="grid grid-cols-3 gap-1">
             {theme.previews
               ? theme.previews.map((src) => (
@@ -196,7 +216,8 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
           </span>
           <span className="mt-2 block text-sm font-semibold">{theme.name[locale]}</span>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 }

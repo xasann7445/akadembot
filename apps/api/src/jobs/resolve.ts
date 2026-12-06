@@ -1,6 +1,7 @@
-import { DECK_THEMES, PREMIUM_THEMES, RANDOM_TEMPLATE, type Answers, type FileRef, type WizardConfig } from "@akadembot/shared";
+import { RANDOM_TEMPLATE, type Answers, type FileRef, type WizardConfig } from "@akadembot/shared";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
+import { pickTemplate } from "../templates/themes.js";
 
 /** Ish yaratishdan oldin serverda aniqlanadigan qiymatlar. */
 export async function resolveAnswers(db: Db, userId: string, wizard: WizardConfig, answers: Answers): Promise<Answers> {
@@ -8,10 +9,11 @@ export async function resolveAnswers(db: Db, userId: string, wizard: WizardConfi
   if (wizard.service === "presentation") {
     // Standart va Premium shablonlari alohida qadamlarda; generator bitta `template` oʻqiydi.
     const premium = resolved.tier === "premium";
-    if (premium && PREMIUM_THEMES.length === 0) throw new HttpError(400, "service_unavailable");
-    const pool = premium ? PREMIUM_THEMES : DECK_THEMES;
     const picked = premium ? resolved.premiumTemplate : resolved.template;
-    resolved.template = !picked || picked === RANDOM_TEMPLATE ? pool[Math.floor(Math.random() * pool.length)]!.id : String(picked);
+    // Faqat tayyor va saytda yoqilgan shablonlar (git dagi va admin yuklaganlar).
+    const slug = await pickTemplate(db, premium ? "premium" : "standard", !picked || picked === RANDOM_TEMPLATE ? undefined : String(picked));
+    if (!slug) throw new HttpError(400, premium && !picked ? "service_unavailable" : "invalid_input");
+    resolved.template = slug;
     delete resolved.premiumTemplate;
   }
   // Fayl javoblari faqat shu foydalanuvchining yuklamalariga ishora qila oladi.

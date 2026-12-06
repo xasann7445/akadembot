@@ -47,9 +47,9 @@ describe("npm run templates:import", () => {
     expect(theme.premium.content.bg).toBe("FFF8E7");
     expect(theme.premium.cover.title).toBe("FFFFFF");
     expect(theme.premium.content.title).toBe("1B1B1B");
-    // Shrift nomidagi vazn qoʻshimchasi olib tashlanadi
-    expect(theme.headFont).toBe("Poppins");
-    expect(theme.bodyFont).toBe("Montserrat");
+    // Nostandart shriftlar (Poppins, Montserrat) standart shriftga moslanadi
+    expect(theme.headFont).toBe("Century Gothic");
+    expect(theme.bodyFont).toBe("Century Gothic");
     // Rasmli bezak assetga aylanadi, oddiy rangli shakl esa toʻgʻridan-toʻgʻri
     expect(theme.premium.cover.deco.some((e: { kind: string }) => e.kind === "picture")).toBe(true);
     expect(theme.premium.content.deco.some((e: { kind: string; fill?: string }) => e.kind === "rect" && e.fill === "D1495B")).toBe(true);

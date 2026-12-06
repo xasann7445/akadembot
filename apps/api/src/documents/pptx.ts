@@ -14,12 +14,27 @@ const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ??
 export const PREMIUM_ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "premium");
 const assetCache = new Map<string, string>();
 
+/** Admin yuklagan shablonlar: FILES_DIR/templates (havola: "@<id>/<fayl>" → <id>/assets/<fayl>). */
+let uploadedRoot: string | null = null;
+export const setUploadedTemplatesRoot = (root: string) => {
+  uploadedRoot = root;
+};
+
 function assetData(asset: string): string | null {
   const cached = assetCache.get(asset);
   if (cached) return cached;
-  const file = path.resolve(PREMIUM_ASSETS, asset);
-  // Faqat assets/premium ichidagi fayl oʻqiladi.
-  if (!file.startsWith(PREMIUM_ASSETS + path.sep)) return null;
+  let file: string;
+  if (asset.startsWith("@")) {
+    const m = /^@([A-Za-z0-9]+)\/([\w.-]+)$/.exec(asset);
+    if (!m || !uploadedRoot) return null;
+    const base = path.resolve(uploadedRoot);
+    file = path.resolve(base, m[1]!, "assets", m[2]!);
+    if (!file.startsWith(base + path.sep)) return null;
+  } else {
+    file = path.resolve(PREMIUM_ASSETS, asset);
+    // Faqat assets/premium ichidagi fayl oʻqiladi.
+    if (!file.startsWith(PREMIUM_ASSETS + path.sep)) return null;
+  }
   try {
     const type = file.endsWith(".png") ? "png" : "jpeg";
     const data = `image/${type};base64,${readFileSync(file).toString("base64")}`;
@@ -118,7 +133,7 @@ export async function buildPptx(deck: DeckData, images: Map<number, SlideImage>)
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.title;
   pptx.company = "AkademBot";
-  const theme = findDeckTheme(deck.theme);
+  const theme = deck.themeData ?? findDeckTheme(deck.theme);
 
   deck.slides.forEach((data, index) => {
     const slide = pptx.addSlide();

@@ -1,3 +1,6 @@
+import { templateRoutes } from "./routes/templates.js";
+import { createTemplates } from "./templates/service.js";
+import { setUploadedTemplatesRoot } from "./documents/pptx.js";
 import cors from "cors";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import cookieParser from "cookie-parser";
@@ -47,6 +50,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const ai = options.ai ?? createProvider(env);
   const available = generationAvailable(env, ai);
   const onJobCreated = options.onJobCreated ?? (() => {});
+  const templates = createTemplates(db, env);
+  setUploadedTemplatesRoot(templates.root);
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
@@ -72,7 +77,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", limiter(240), sameOrigin(env), loadSession(db));
   // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
   app.use("/api/auth/telegram", telegramLoginRoutes(db, env, bot));
-  app.use("/api/auth", limiter(40), authRoutes(db, env));
+  app.use("/api/auth", limiter(env.NODE_ENV === "development" ? 400 : 40), authRoutes(db, env)); // development: e2e bir daqiqada koʻp test kirish qiladi
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));
   }
@@ -92,6 +97,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", billingRoutes(db, env, bot));
   app.use("/api", chatRoutes(db, ai, onJobCreated, available));
   app.use("/api", socialRoutes(db, env));
+  // Shablonlar: oʻz tekshiruvi (admin boʻlmaganga 403), shuning uchun umumiy requireAdmin dan oldin.
+  app.use("/api", templateRoutes(db, env, templates));
   app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available, bot));
 
   app.use("/api", () => {

@@ -14,6 +14,7 @@ const SECTIONS = [
   ["jobs", "Ishlar"],
   ["prices", "Narxlar"],
   ["subscription", "Majburiy obuna"],
+  ["templates", "Shablonlar"],
   ["promos", "Promokodlar"],
   ["announcements", "Eʼlonlar"],
   ["support", "Yordam xabarlari"],

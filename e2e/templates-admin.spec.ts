@@ -1,0 +1,103 @@
+import { expect, test } from "@playwright/test";
+import pptxModule from "pptxgenjs";
+import { choose, done, finishJob, login, next, skip, stepIs, type } from "./helpers";
+
+type PptxClass = typeof pptxModule.default;
+const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
+
+async function makePptx(): Promise<Buffer> {
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  for (const [i, bg] of ["1B3A57", "FFF4E0", "1B3A57"].entries()) {
+    const s = pptx.addSlide();
+    s.background = { color: bg };
+    s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.333, h: 0.4, fill: { color: "E4572E" } });
+    s.addText(i === 1 ? "Sarlavha" : "Mavzu", { x: 0.7, y: 0.8, w: 10, h: 1, fontSize: 32, bold: true, color: i === 1 ? "1B1B1B" : "FFFFFF", fontFace: "Montserrat" });
+    s.addText("Asosiy matn", { x: 0.7, y: 2.6, w: 8, h: 2, fontSize: 18, color: i === 1 ? "333333" : "DDDDDD" });
+  }
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+}
+
+/** Lazy rasmlar koʻrinishga olib kelinadi va yuklangani kutiladi. */
+const unloaded = async (imgs: import("@playwright/test").Locator) => {
+  await imgs.evaluateAll((list) => list.forEach((i) => i.scrollIntoView({ block: "center" })));
+  return imgs.evaluateAll((list) => (list as HTMLImageElement[]).filter((i) => !i.complete || i.naturalWidth === 0).length);
+};
+
+test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi → taqdimot yaratiladi", async ({ page, browser }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  // 1. Admin .pptx yuklaydi
+  await login(page);
+  await page.goto("/admin/templates");
+  await expect(page.getByRole("heading", { name: "Shablonlar" })).toBeVisible();
+  await page.getByTestId("template-file").setInputFiles({ name: "E2E Shablon.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await makePptx() });
+  await expect(page.getByLabel("Nomi")).toHaveValue("E2E Shablon");
+  await page.getByLabel("Daraja").first().selectOption("standard");
+  await page.getByLabel("Litsenziya").first().fill("CC0");
+  await page.getByRole("button", { name: "Yuklash", exact: true }).click();
+
+  // 2. Holat avtomatik yangilanadi: processing → ready, 3 ta preview
+  const row = page.getByTestId("template-row").filter({ hasText: "E2E Shablon" });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Tayyor", { timeout: 60_000 });
+  await expect(row).toContainText("Yashirin");
+  await expect(row).toContainText("Litsenziya: CC0");
+  const imgs = row.locator("img");
+  await expect(imgs).toHaveCount(3);
+  await expect.poll(() => unloaded(imgs)).toBe(0);
+
+  // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin "Saytda koʻrsatish" ni bosadi
+  const names = () => page.evaluate(async () => ((await (await fetch("/api/templates?tier=standard")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
+  expect(await names()).not.toContain("E2E Shablon");
+  await row.getByRole("button", { name: "Saytda koʻrsatish" }).click();
+  await expect(row).toContainText("Saytda koʻrinadi");
+  expect(await names()).toContain("E2E Shablon");
+
+  // 4. Oddiy foydalanuvchi wizardda shablonni koʻradi va taqdimot yaratadi
+  const userCtx = await browser.newContext({ baseURL: "http://localhost:3200" });
+  const user = await userCtx.newPage();
+  user.on("pageerror", (e) => errors.push(e.message));
+  await login(user, "shablon-mijoz");
+  await user.goto("/admin/templates");
+  await expect(user.getByTestId("template-row")).toHaveCount(0);
+  await user.goto("/create/presentation");
+  await choose(user, "language", "Oʻzbekcha (lotin)");
+  await type(user, "topic", "Suv resurslarini tejash");
+  await stepIs(user, "refine");
+  await next(user);
+  await user.getByRole("button", { name: "Oʻzimniki qolsin" }).click();
+  await type(user, "subject", "Ekologiya");
+  await stepIs(user, "author");
+  await next(user);
+  await stepIs(user, "teacher");
+  await skip(user);
+  await choose(user, "planMode", /AI tuzsin/);
+  await stepIs(user, "tier");
+  await next(user);
+  await stepIs(user, "chapters");
+  await next(user);
+  await choose(user, "density", /^Qisqa/);
+  await stepIs(user, "template");
+  const tile = user.getByRole("radio", { name: "E2E Shablon" });
+  await expect(tile).toBeVisible();
+  await expect.poll(() => unloaded(tile.locator("img"))).toBe(0);
+  await choose(user, "template", "E2E Shablon");
+  await stepIs(user, "slides");
+  await next(user);
+  await stepIs(user, "summary");
+  await finishJob(user);
+  await done(user);
+  await expect(user.getByTestId("slide")).toHaveCount(12);
+  const download = user.waitForEvent("download");
+  await user.getByRole("link", { name: "Yuklab olish .pptx" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pptx$/);
+
+  // 5. Admin yashiradi: wizardda yoʻqoladi
+  await row.getByRole("button", { name: "Yashirish" }).click();
+  await expect(row).toContainText("Yashirin");
+  expect(await names()).not.toContain("E2E Shablon");
+  await userCtx.close();
+  expect(errors).toEqual([]);
+});

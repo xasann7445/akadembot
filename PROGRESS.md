@@ -18,7 +18,8 @@ Topshiriq: `TASK.md`. Qarorlar: `DECISIONS.md`. Yangi sessiya shu fayldan davom 
 - [x] 10 Yakunlash (deploy, README, xavfsizlik, e2e, REPORT.md)
 
 ## Hozirgi ish
-Hammasi tugagan. Yakuniy hisobot: `REPORT.md`.
+Admin panel → Shablonlar (yuklash, import, yoqish/yashirish, tartib). Bosqichlar: [x] kutubxona + shrift jadvali, [x] baza va saqlash, [x] API va audit, [x] admin sahifa, [x] testlar, [x] check + e2e, [x] README, [ ] deploy va production tekshiruvi.
+Yakuniy hisobot: `REPORT.md`.
 
 ## Eslatmalar
 - Tekshiruv: `npm run check` (typecheck, lint, test, build). Baza: `docker compose up -d --wait`.

@@ -135,6 +135,8 @@ export function validateStep(step: WizardStep, value: AnswerValue | undefined): 
     case "languages":
       return typeof value === "string" && findLanguage(value) ? null : "invalid";
     case "templates": {
+      // Taqdimot shablonlari bazada ham boʻlishi mumkin: serverda `resolveAnswers` roʻyxat bilan solishtiradi.
+      if (step.templates !== "document") return typeof value === "string" && (value === RANDOM_TEMPLATE || /^[a-z0-9][a-z0-9-]{0,59}$/.test(value)) ? null : "invalid";
       const ids =
         step.templates === "document"
           ? DOC_THEMES.map((t) => t.id)

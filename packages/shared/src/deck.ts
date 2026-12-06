@@ -46,6 +46,8 @@ export interface SlideData {
 export interface DeckData {
   title: string;
   theme: string;
+  /** Admin yuklagan shablon: dizayn shu yerda saqlanadi (kodda yoʻq) */
+  themeData?: DeckTheme;
   slides: SlideData[];
 }
 

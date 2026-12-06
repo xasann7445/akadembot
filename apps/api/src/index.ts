@@ -4,6 +4,7 @@ import { createApp } from "./app.js";
 import { createProvider } from "./ai/index.js";
 import { generationAvailable } from "./ai/availability.js";
 import { startWorker } from "./jobs/worker.js";
+import { createTemplates } from "./templates/service.js";
 import { createBot } from "./telegram/bot.js";
 
 const env = loadEnv();
@@ -14,6 +15,8 @@ const host = env.NODE_ENV === "development" ? "127.0.0.1" : "::"; // IPv4 va IPv
 if (!generationAvailable(env, ai)) {
   console.warn("DIQQAT: AI sozlanmagan, yangi ishlar qabul qilinmaydi. AI_PROVIDER va kalitni sozlang.");
 }
+// Server qayta ishga tushganda yarim qolgan shablon importlari davom ettiriladi.
+void createTemplates(prisma, env).resume().catch((error) => console.error("templates resume:", (error as Error).message));
 const bot = createBot(prisma, env);
 if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 const worker = env.WORKER_ENABLED

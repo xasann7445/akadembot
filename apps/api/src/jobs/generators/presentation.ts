@@ -1,6 +1,7 @@
+import { findTheme } from "../../templates/themes.js";
 import path from "node:path";
 import { z } from "zod";
-import { findDeckTheme, PREMIUM_LAYOUTS, type DeckData, type SlideData } from "@akadembot/shared";
+import { PREMIUM_LAYOUTS, type DeckData, type SlideData } from "@akadembot/shared";
 import { cleanItem, cleanItems, normalizeText } from "../../ai/clean.js";
 import { orthography } from "../../ai/orthography.js";
 import { mockDeck } from "../../ai/mock-content/deck.js";
@@ -107,7 +108,7 @@ function withMorePhotos(slides: SlideData[]): SlideData[] {
   });
 }
 
-export const presentationGenerator: Generator = async ({ ai, answers, env, storage, folder, job, progress }) => {
+export const presentationGenerator: Generator = async ({ db, ai, answers, env, storage, folder, job, progress }) => {
   const topic = String(answers.topic);
   const language = String(answers.language);
   const total = Number(answers.slides);
@@ -115,7 +116,8 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
   const premium = answers.tier === "premium";
   // Premium: matn kamida "Batafsil" boʻladi.
   const density = premium && ["veryShort", "short"].includes(String(answers.density)) ? "detailed" : String(answers.density);
-  const theme = findDeckTheme(String(answers.template));
+  const found = await findTheme(db, String(answers.template));
+  const theme = found.theme;
   // Reja slaydi faqat "AI tuzsin" yoki "Oʻzim yozaman" da boʻladi; "Rejasiz"da tuzilmani AI belgilaydi.
   const withAgenda = answers.planMode === "ai" || answers.planMode === "manual";
   const plan = String(answers.planMode === "manual" ? (answers.planText ?? "") : "")
@@ -220,7 +222,7 @@ export const presentationGenerator: Generator = async ({ ai, answers, env, stora
     if (slide.stats) slide.stats = slide.stats.map((s) => ({ value: spell(s.value), label: spell(s.label) }));
     if (slide.notes) slide.notes = spell(slide.notes);
   }
-  const data: DeckData = { title: spell(title), theme: theme.id, slides: all };
+  const data: DeckData = { title: spell(title), theme: theme.id, ...(found.dynamic ? { themeData: theme } : {}), slides: all };
   const pptx = await buildPptx(data, images);
 
   return {

@@ -507,3 +507,32 @@ model ChannelSeen {
 
   @@id([channelId, telegramId])
 }
+
+/// Taqdimot shablonlari: git dagi (builtin) va admin yuklaganlar bitta roʻyxatda.
+model Template {
+  id           String   @id @default(cuid())
+  /// Wizard javobida va theme.id da ishlatiladi
+  slug         String   @unique
+  name         String
+  /// standard | premium
+  tier         String   @default("premium")
+  /// processing | ready | failed
+  status       String   @default("processing")
+  error        String?
+  /// Saytda koʻrsatilsin (yangi yuklangan shablon yashirin)
+  enabled      Boolean  @default(false)
+  /// Git dagi shablon: theme kodda, oʻchirib boʻlmaydi
+  builtin      Boolean  @default(false)
+  theme        Json?
+  source       String?
+  license      String?
+  author       String?
+  position     Int      @default(0)
+  /// FILES_DIR ga nisbiy yoʻl (asl .pptx)
+  sourcePath   String?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tier, position])
+}
