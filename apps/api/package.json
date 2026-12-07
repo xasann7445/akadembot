@@ -12,6 +12,7 @@
     "summary:sample": "tsx --env-file-if-exists=.env scripts/summary-sample.ts",
     "ai:samples": "tsx --env-file-if-exists=.env scripts/ai-samples.ts",
     "templates:import": "tsx scripts/import-templates.ts",
+    "slides:check": "tsx scripts/slides-check.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts"
@@ -30,6 +31,7 @@
     "helmet": "^8.3.0",
     "jszip": "^3.10.2",
     "mammoth": "^1.13.0",
+    "mathjax-full": "^3.2.2",
     "multer": "^2.5.0",
     "pptxgenjs": "^4.0.1",
     "sharp": "^0.35.6",

@@ -1,0 +1,68 @@
+/**
+ * Slayd turlarini AI siz tekshirish: har bir tur eng uzun (limitgacha) matn bilan chiziladi.
+ *
+ *   npm run slides:check -- [--out papka] [--theme id,id] [--pdf]
+ *
+ * 1) Har bir tur standart va eng kichik (70%) xavfsiz hududda joylashtiriladi; minimal shriftda ham
+ *    sigʻmagan matn roʻyxatga chiqadi (boʻlsa, chiqish kodi 1).
+ * 2) Har bir shablon uchun ikki .pptx yoziladi: max-<id>.pptx (eng uzun matn) va sample-<id>.pptx (haqiqiy namuna).
+ * 3) --pdf: LibreOffice bilan PDF (SOFFICE_PATH yoki docker image "akadembot-soffice").
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { MIN_SAFE, PREMIUM_THEMES, SLIDE_KINDS, maxSlide, renderTypedSlide, sampleSlides, type DeckTheme, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { attachMath } from "../src/documents/math.js";
+import { findSoffice } from "../src/documents/pdf.js";
+import { buildPptx } from "../src/documents/pptx.js";
+
+const args = process.argv.slice(2);
+const opt = (name: string) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const out = path.resolve(opt("out") ?? "storage/slides-check");
+mkdirSync(out, { recursive: true });
+const themeIds = (opt("theme") ?? "algebra,white,black-and-orange-dark").split(",");
+const themes = themeIds.map((id) => PREMIUM_THEMES.find((t) => t.id === id)).filter((t): t is DeckTheme => Boolean(t));
+
+const kinds = SLIDE_KINDS.filter((k) => k !== "bullets");
+const maxSlides: TypedSlide[] = kinds.map(maxSlide);
+
+let problems = 0;
+const minArea = { x: (100 - MIN_SAFE.w) / 2, y: (100 - MIN_SAFE.h) / 2, w: MIN_SAFE.w, h: MIN_SAFE.h };
+const small = (t: DeckTheme): DeckTheme => ({ ...t, design: { ...t.design, safe: minArea, coverSafe: minArea } });
+
+for (const theme of themes) {
+  for (const [label, t] of [
+    ["standart", theme],
+    ["kichik", small(theme)],
+  ] as const) {
+    const deck = attachMath({ version: 2, title: "max", theme: t.id, themeData: t, slides: maxSlides });
+    for (const [i, slide] of deck.slides.entries()) {
+      const { warnings } = renderTypedSlide(slide, t, i, deck.math);
+      for (const w of warnings) {
+        problems++;
+        console.log(`✗ ${theme.id} [${label}] ${slide.kind}: ${w}`);
+      }
+    }
+  }
+  const write = async (name: string, slides: TypedSlide[]) => {
+    const deck: TypedDeck = attachMath({ version: 2, title: name, theme: theme.id, themeData: theme, slides });
+    writeFileSync(path.join(out, `${name}.pptx`), await buildPptx(deck));
+  };
+  await write(`max-${theme.id}`, maxSlides);
+  await write(`sample-${theme.id}`, sampleSlides());
+  console.log(`✓ ${theme.id}: max-${theme.id}.pptx, sample-${theme.id}.pptx`);
+}
+
+if (args.includes("--pdf")) {
+  const files = readdirSync(out).filter((f) => f.endsWith(".pptx"));
+  const soffice = findSoffice(process.env.SOFFICE_PATH);
+  if (soffice) execFileSync(soffice, ["--headless", "--convert-to", "pdf", "--outdir", out, ...files.map((f) => path.join(out, f))], { stdio: "inherit" });
+  else execFileSync("docker", ["run", "--rm", "-v", `${out}:/work`, "akadembot-soffice", "soffice", "--headless", "--convert-to", "pdf", "--outdir", "/work", ...files.map((f) => `/work/${f}`)], { stdio: "inherit" });
+  console.log(`PDF: ${out}`);
+}
+
+console.log(problems ? `\n${problems} ta matn sigʻmadi` : "\nHamma matn sigʻdi");
+process.exit(problems ? 1 : 0);

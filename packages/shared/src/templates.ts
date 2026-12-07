@@ -20,6 +20,42 @@ export interface DeckTheme {
   premium?: PremiumDesign;
   /** Premium: shablon tanlash ekranidagi 3 ta preview rasm (web/public/premium) */
   previews?: string[];
+  /** Yangi (turli) slaydlar uchun: matn ranglari va xavfsiz hudud. Admin oʻzgartiradi, yoʻq boʻlsa avtomatik. */
+  design?: TemplateDesign;
+}
+
+/** Slaydning foizdagi qismi (0-100): matn faqat shu toʻrtburchak ichida joylashadi. */
+export interface SafeArea {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface TemplateDesign {
+  /** Kontent slaydlarining xavfsiz hududi */
+  safe?: SafeArea;
+  /** Titul (va rahmat) slaydining xavfsiz hududi */
+  coverSafe?: SafeArea;
+  /** Matn, sarlavha va urgʻu ranglari (# siz) */
+  text?: string;
+  title?: string;
+  accent?: string;
+}
+
+export const DEFAULT_SAFE: SafeArea = { x: 5, y: 7, w: 90, h: 86 };
+/** Admin bundan kichik hudud bera olmaydi: limitlar shu oʻlchamda ham sigʻadigan qilib tanlangan. */
+export const MIN_SAFE = { w: 80, h: 76 };
+
+/** Foizlarni chegaralaydi: hudud slayddan chiqmaydi va minimal oʻlchamdan kichik boʻlmaydi. */
+export function clampSafe(input: Partial<SafeArea> | undefined, fallback: SafeArea = DEFAULT_SAFE): SafeArea {
+  const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const w = Math.min(100, Math.max(MIN_SAFE.w, n(input?.w, fallback.w)));
+  const h = Math.min(100, Math.max(MIN_SAFE.h, n(input?.h, fallback.h)));
+  const x = Math.min(100 - w, Math.max(0, n(input?.x, fallback.x)));
+  const y = Math.min(100 - h, Math.max(0, n(input?.y, fallback.y)));
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return { x: r(x), y: r(y), w: r(w), h: r(h) };
 }
 
 /**

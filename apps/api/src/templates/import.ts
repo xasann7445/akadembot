@@ -22,7 +22,7 @@ import path from "node:path";
 import JSZip from "jszip";
 import sharp, { type Sharp } from "sharp";
 import { XMLParser } from "fast-xml-parser";
-import { SAMPLE_SLIDES, SLIDE_H, SLIDE_W, layoutSlide, type DeckElement, type DeckTheme, type PremiumDesign, type PremiumRole } from "@akadembot/shared";
+import { PREVIEW_KINDS, SAMPLE_DATA, SLIDE_H, SLIDE_W, layoutToSvg, renderTypedSlide, type DeckElement, type DeckTheme, type PremiumDesign, type PremiumRole } from "@akadembot/shared";
 import { mapFont } from "./fonts.js";
 
 /** Import chegaralari (xavfsizlik). */
@@ -882,57 +882,17 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
 
 // ---------- preview ----------
 
-function wrap(text: string, width: number, size: number): string[] {
-  const per = Math.max(4, Math.floor((width * 72) / (size * 0.52)));
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    if ((cur + " " + w).trim().length > per && cur) {
-      lines.push(cur);
-      cur = w;
-    } else cur = (cur + " " + w).trim();
-  }
-  if (cur) lines.push(cur);
-  return lines;
-}
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
+/** Shablon tanlash rasmi: yangi maketdagi namuna slayd (titul, kartalar, taqqoslash). */
 async function preview(theme: DeckTheme, slideIndex: number): Promise<Buffer> {
-  const K = 96;
-  const slide = SAMPLE_SLIDES[slideIndex]!;
-  const layout = layoutSlide(slide, theme, slideIndex);
-  const parts: string[] = [`<rect width="100%" height="100%" fill="#${layout.background}"/>`];
-  for (const el of layout.elements) {
-    const x = el.x * K;
-    const y = el.y * K;
-    const w = el.w * K;
-    const h = el.h * K;
-    if (el.kind === "rect") parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${(el.radius ?? 0) * K}" fill="#${el.fill}" opacity="${1 - (el.transparency ?? 0) / 100}"/>`);
-    else if (el.kind === "ellipse") parts.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="#${el.fill}" opacity="${1 - (el.transparency ?? 0) / 100}"/>`);
-    else if (el.kind === "picture") {
-      const buf = readFileSync(run.files.get(el.asset)!);
-      const type = el.asset.endsWith(".png") ? "png" : "jpeg";
-      parts.push(`<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" href="data:image/${type};base64,${buf.toString("base64")}"/>`);
-    } else if (el.kind === "image") {
-      parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#${lum(theme.accent) < 0.12 ? "8A94A6" : theme.accent}" opacity="0.85"/><circle cx="${x + w * 0.7}" cy="${y + h * 0.32}" r="${h * 0.14}" fill="#${theme.accent2}"/><path d="M${x} ${y + h}l${w * 0.36} ${-h * 0.46}l${w * 0.22} ${h * 0.24}l${w * 0.16} ${-h * 0.14}l${w * 0.26} ${h * 0.36}z" fill="#${theme.onAccent}" opacity="0.35"/>`);
-    } else {
-      const size = el.size;
-      const lines = el.lines.flatMap((l) => wrap(l, el.w, size));
-      const lineH = size * 1.22 * (K / 72);
-      const total = lines.length * lineH;
-      const top = el.valign === "middle" ? y + (h - total) / 2 : el.valign === "bottom" ? y + h - total : y;
-      const anchor = el.align === "center" ? "middle" : el.align === "right" ? "end" : "start";
-      const tx = el.align === "center" ? x + w / 2 : el.align === "right" ? x + w : x + 4;
-      parts.push(
-        lines
-          .map((line, n) => `<text x="${tx}" y="${top + lineH * (n + 0.8)}" font-family="${esc(el.font)}, Arial, sans-serif" font-size="${size * (K / 72)}" font-weight="${el.bold ? 700 : 400}" fill="#${el.color}" text-anchor="${anchor}">${el.bullet ? "• " : ""}${esc(line)}</text>`)
-          .join(""),
-      );
-    }
-  }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W * K}" height="${SLIDE_H * K}" viewBox="0 0 ${SLIDE_W * K} ${SLIDE_H * K}">${parts.join("")}</svg>`;
+  const kind = PREVIEW_KINDS[slideIndex]!;
+  const layout = renderTypedSlide({ kind, data: SAMPLE_DATA[kind] }, theme, slideIndex);
+  const svg = layoutToSvg(layout, {
+    scale: 96,
+    asset: (asset) => {
+      const file = run.files.get(asset);
+      if (!file) return null;
+      return `data:image/${asset.endsWith(".png") ? "png" : "jpeg"};base64,${readFileSync(file).toString("base64")}`;
+    },
+  });
   return sharp(Buffer.from(svg)).resize(640, 360).jpeg({ quality: 78 }).toBuffer();
 }
-

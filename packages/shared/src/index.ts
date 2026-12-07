@@ -10,3 +10,4 @@ export * from "./dto.js";
 export * from "./deck.js";
 export * from "./admin.js";
 export * from "./slide-types.js";
+export * from "./slides/index.js";

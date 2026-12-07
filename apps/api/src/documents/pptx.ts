@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pptxModule from "pptxgenjs";
-import { findDeckTheme, layoutSlide, type DeckData, type DeckElement } from "@akadembot/shared";
+import { isTypedDeck, renderDeckSlide, type AnyDeck, type DeckElement, type SlideData } from "@akadembot/shared";
+import { mathPng, texToSvg } from "./math.js";
 
 // Kutubxona tiplari CommonJS shaklida yozilgan, ish vaqtida esa ESM yuklanadi.
 type PptxClass = typeof pptxModule.default;
@@ -68,7 +69,11 @@ export function imageSize(buf: Buffer): { w: number; h: number } | null {
   return null;
 }
 
-function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
+/** Formula rasmi (PNG), chizishdan oldin yasaladi: kalit — tex|rang|kenglik. */
+type MathPngs = Map<string, string>;
+const mathKey = (el: { tex: string; color: string; w: number }) => `${el.tex}|${el.color}|${el.w.toFixed(2)}`;
+
+function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | undefined, math: MathPngs) {
   const box = { x: el.x, y: el.y, w: el.w, h: el.h };
   switch (el.kind) {
     case "rect":
@@ -77,9 +82,64 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
       slide.addShape(shape, {
         ...box,
         fill: { color: el.fill, transparency: el.transparency ?? 0 },
-        line: { type: "none" },
-        ...(el.radius && el.kind === "rect" ? { rectRadius: el.radius } : {}),
+        line: el.stroke ? { color: el.stroke.color, width: el.stroke.width } : { type: "none" },
+        ...(el.radius && el.kind === "rect" ? { rectRadius: Math.min(el.radius, Math.min(el.w, el.h) / 2) } : {}),
       });
+      break;
+    }
+    case "line":
+      slide.addShape(pptx.ShapeType.line, {
+        ...box,
+        ...(el.flipV ? { flipV: true } : {}),
+        line: {
+          color: el.color,
+          width: el.width,
+          ...(el.dash ? { dashType: "dash" as const } : {}),
+          ...(el.arrow === "end" || el.arrow === "both" ? { endArrowType: "triangle" as const } : {}),
+          ...(el.arrow === "start" || el.arrow === "both" ? { beginArrowType: "triangle" as const } : {}),
+        },
+      });
+      break;
+    case "poly":
+      slide.addShape("custGeom" as Parameters<Slide["addShape"]>[0], {
+        ...box,
+        fill: { color: el.fill, transparency: el.transparency ?? 0 },
+        line: { type: "none" },
+        points: [...el.points.map(([px, py]) => ({ x: px * el.w, y: py * el.h })), { close: true as const }],
+      });
+      break;
+    case "math": {
+      const data = math.get(mathKey(el));
+      if (data) slide.addImage({ ...box, data });
+      break;
+    }
+    case "chart": {
+      const c = el.chart;
+      const common = {
+        ...box,
+        chartColors: c.colors,
+        catAxisLabelColor: c.text,
+        valAxisLabelColor: c.text,
+        catAxisLabelFontFace: c.font,
+        valAxisLabelFontFace: c.font,
+        catAxisLabelFontSize: c.size - 1,
+        valAxisLabelFontSize: c.size - 2,
+        dataLabelColor: c.text,
+        dataLabelFontFace: c.font,
+        dataLabelFontSize: c.size - 1,
+        valGridLine: { color: c.grid, size: 0.5 },
+        catGridLine: { style: "none" as const },
+        showValue: true,
+        showLegend: false,
+      };
+      const data = [{ name: c.unit ?? "", labels: c.labels, values: c.values }];
+      if (c.type === "pie") {
+        slide.addChart(pptx.ChartType.pie, data, { ...common, showValue: false, showPercent: true, showLegend: true, legendPos: "r", legendColor: c.text, legendFontFace: c.font, legendFontSize: c.size, dataLabelColor: "FFFFFF", dataLabelPosition: "ctr" });
+      } else if (c.type === "line") {
+        slide.addChart(pptx.ChartType.line, data, { ...common, lineSize: 3, lineDataSymbol: "circle", lineDataSymbolSize: 8, dataLabelPosition: "t" });
+      } else {
+        slide.addChart(pptx.ChartType.bar, data, { ...common, barDir: "col", barGapWidthPct: 60, dataLabelPosition: "outEnd" });
+      }
       break;
     }
     case "image":
@@ -117,6 +177,7 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
           fontFace: el.font,
           color: el.color,
           bold: el.bold ?? false,
+          italic: el.italic ?? false,
           align: el.align ?? "left",
           valign: el.valign ?? "top",
           margin: 2,
@@ -127,20 +188,32 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
   }
 }
 
-/** Brauzer preview bilan bir xil maketdan .pptx yasaydi. */
-export async function buildPptx(deck: DeckData, images: Map<number, SlideImage> = new Map()): Promise<Buffer> {
+/** Brauzer preview bilan bir xil maketdan .pptx yasaydi (eski va yangi taqdimotlar). */
+export async function buildPptx(deck: AnyDeck, images: Map<number, SlideImage> = new Map()): Promise<Buffer> {
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.title;
   pptx.company = "AkademBot";
-  const theme = deck.themeData ?? findDeckTheme(deck.theme);
 
-  deck.slides.forEach((data, index) => {
+  const layouts = deck.slides.map((_, index) => renderDeckSlide(deck, index));
+  // Formulalar oldindan PNG qilinadi (chizish sinxron).
+  const math: MathPngs = new Map();
+  if (isTypedDeck(deck)) {
+    for (const layout of layouts) {
+      for (const el of layout.elements) {
+        if (el.kind !== "math" || math.has(mathKey(el))) continue;
+        const img = deck.math?.[el.tex] ?? texToSvg(el.tex);
+        if (img) math.set(mathKey(el), `image/png;base64,${(await mathPng(img, el.color, el.w)).toString("base64")}`);
+      }
+    }
+  }
+
+  layouts.forEach((layout, index) => {
     const slide = pptx.addSlide();
-    const layout = layoutSlide(data, theme, index);
     slide.background = { color: layout.background };
-    for (const element of layout.elements) draw(pptx, slide, element, images.get(index));
-    if (data.notes) slide.addNotes(data.notes);
+    for (const element of layout.elements) draw(pptx, slide, element, images.get(index), math);
+    const notes = isTypedDeck(deck) ? deck.slides[index]!.notes : (deck.slides[index] as SlideData).notes;
+    if (notes) slide.addNotes(notes);
   });
 
   return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;

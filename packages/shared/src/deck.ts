@@ -65,6 +65,24 @@ interface Shape {
   fill: string;
   transparency?: number;
   radius?: number;
+  /** Hoshiya (yoʻq boʻlsa chizilmaydi) */
+  stroke?: { color: string; width: number };
+}
+
+/** Diagramma: pptx da tahrirlanadigan haqiqiy diagramma, brauzerda shakllar bilan chiziladi. */
+export interface ChartSpec {
+  type: "bar" | "line" | "pie";
+  labels: string[];
+  values: number[];
+  /** Ustun/chiziq rangi (pie: har boʻlakka bittadan) */
+  colors: string[];
+  text: string;
+  grid: string;
+  font: string;
+  /** Yozuvlar shrifti (pt) */
+  size: number;
+  /** Qiymat birligi: "%", "mln" … */
+  unit?: string;
 }
 
 export type DeckElement =
@@ -77,13 +95,21 @@ export type DeckElement =
       color: string;
       font: string;
       bold?: boolean;
+      italic?: boolean;
       bullet?: boolean;
       align?: "left" | "center" | "right";
       valign?: "top" | "middle" | "bottom";
     })
   | (Box & { kind: "image" })
   /** Premium shablon bezagi: assets/premium/<asset> fayli */
-  | (Box & { kind: "picture"; asset: string });
+  | (Box & { kind: "picture"; asset: string })
+  /** Chiziq: (x, y) dan (x+w, y+h) gacha; flipV boʻlsa (x, y+h) dan (x+w, y) gacha */
+  | (Box & { kind: "line"; color: string; width: number; flipV?: boolean; arrow?: "start" | "end" | "both"; dash?: boolean })
+  /** Koʻpburchak: nuqtalar quti ichida 0..1 ulushda */
+  | (Box & { kind: "poly"; points: [number, number][]; fill: string; transparency?: number })
+  /** Formula (LaTeX): rasmi DeckData.math dan olinadi */
+  | (Box & { kind: "math"; tex: string; color: string })
+  | (Box & { kind: "chart"; chart: ChartSpec });
 
 /** Premium shablonning bitta turi (titul, kontent, yakun) uchun ranglar va bezaklar. */
 export interface PremiumRole {

@@ -1,0 +1,152 @@
+import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
+import { DEFAULT_SAFE, clampSafe, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
+import { isHex, mix, readableOn } from "./color.js";
+import { checkField, textsOf, type FieldIssue } from "./fields.js";
+import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
+import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
+
+/** Yangi tizimdagi slayd: tur va maʼlumot (AI yozadi, kod tekshiradi). */
+export interface TypedSlide {
+  kind: SlideKind;
+  data: SlideValues;
+  notes?: string;
+}
+
+/** Formula rasmi: server MathJax bilan yasaydi, brauzer va pptx shu SVG dan foydalanadi. */
+export interface MathImage extends MathSize {
+  svg: string;
+}
+
+/** Yangi taqdimot formati (version: 2). Eski taqdimotlar DeckData koʻrinishida qoladi. */
+export interface TypedDeck {
+  version: 2;
+  title: string;
+  theme: string;
+  themeData?: DeckTheme;
+  slides: TypedSlide[];
+  math?: Record<string, MathImage>;
+}
+
+export type AnyDeck = DeckData | TypedDeck;
+
+export const isTypedDeck = (deck: unknown): deck is TypedDeck => Boolean(deck && typeof deck === "object" && (deck as { version?: unknown }).version === 2);
+
+export const deckTheme = (deck: AnyDeck): DeckTheme => deck.themeData ?? findDeckTheme(deck.theme);
+
+// ---------- dizayn ----------
+
+/** Titul/rahmat yoki kontent slaydi ranglari; admin bergan matn, sarlavha va urgʻu ranglari ustun. */
+export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
+  const role = theme.premium ? (cover ? theme.premium.cover : theme.premium.content) : undefined;
+  const base = role ?? theme;
+  const design = theme.design ?? {};
+  // Panel boʻlsa matn panel ustida oʻqiladi.
+  const bg = !cover && theme.premium?.content.panel ? theme.premium.content.panel.color : base.bg;
+  const text = isHex(design.text) ? design.text.toUpperCase() : base.text;
+  const title = isHex(design.title) ? design.title.toUpperCase() : base.title;
+  const accent = isHex(design.accent) ? design.accent.toUpperCase() : base.accent;
+  return {
+    bg,
+    surface: base.surface,
+    title,
+    text,
+    accent,
+    accent2: base.accent2,
+    onAccent: isHex(design.accent) ? readableOn(accent) : base.onAccent,
+    muted: mix(text, bg, 0.3),
+    line: mix(text, bg, 0.7),
+  };
+}
+
+/**
+ * Shablon fonida katta ichki karta/ramka (rasm yoki shakl) boʻlsa, matn uning ichida turadi.
+ * Slaydning 45% dan koʻprogʻini egallagan, lekin chetgacha yetmagan eng katta bezak shunday hisoblanadi.
+ */
+export function autoSafe(deco: readonly DeckElement[] | undefined): SafeArea | undefined {
+  const frames = (deco ?? [])
+    .filter((e) => (e.kind === "picture" || e.kind === "rect") && e.w * e.h >= SLIDE_W * SLIDE_H * 0.45)
+    .filter((e) => e.x > 0.15 || e.y > 0.15 || e.x + e.w < SLIDE_W - 0.15 || e.y + e.h < SLIDE_H - 0.15)
+    .sort((a, b) => b.w * b.h - a.w * a.h);
+  const f = frames[0];
+  if (!f) return undefined;
+  const x = Math.max(0, f.x) + 0.3;
+  const y = Math.max(0, f.y) + 0.15;
+  const w = Math.min(SLIDE_W, f.x + f.w) - 0.3 - x;
+  const h = Math.min(SLIDE_H, f.y + f.h) - 0.15 - y;
+  return { x: (x / SLIDE_W) * 100, y: (y / SLIDE_H) * 100, w: (w / SLIDE_W) * 100, h: (h / SLIDE_H) * 100 };
+}
+
+/** Admin bergan hudud; boʻlmasa fon ramkasidan avtomatik; boʻlmasa standart. */
+export function safeFor(theme: DeckTheme, cover: boolean): SafeArea {
+  const given = cover ? (theme.design?.coverSafe ?? theme.design?.safe) : theme.design?.safe;
+  if (given) return clampSafe(given, DEFAULT_SAFE);
+  const role = cover ? theme.premium?.cover : theme.premium?.content;
+  return clampSafe(autoSafe(role?.deco) ?? DEFAULT_SAFE, DEFAULT_SAFE);
+}
+
+export interface TypedLayout extends SlideLayout {
+  /** Minimal shriftda ham sigʻmagan matnlar (limitlarni sozlash va testlar uchun) */
+  warnings: string[];
+}
+
+/** Bitta slaydni joylashtiradi: fon va bezaklar shablondan, matn xavfsiz hudud ichida. */
+export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: number, math: Record<string, MathSize> = {}): TypedLayout {
+  const def = SLIDE_DEFS[isSlideKind(slide.kind) ? slide.kind : "bullets"];
+  const cover = Boolean(def.cover);
+  const p = paletteFor(theme, cover);
+  const role = theme.premium ? (cover ? theme.premium.cover : theme.premium.content) : undefined;
+  const area = areaOf(safeFor(theme, cover));
+  const kit = new Kit(p, { head: theme.headFont, body: theme.bodyFont, mono: "Consolas" }, area, (tex) => math[tex]);
+  const elements: DeckElement[] = [...(role?.deco ?? [])];
+  const panel = !cover ? theme.premium?.content.panel : undefined;
+  if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });
+  const coverTitleBox = cover && theme.premium ? theme.premium.cover.titleBox : undefined;
+  def.render(slide.data, kit, coverTitleBox ? { coverTitleBox } : {});
+  // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).
+  const framed = !theme.design?.safe && autoSafe(theme.premium?.content.deco) !== undefined;
+  if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });
+  return { background: role?.bg ?? theme.bg, elements: [...elements, ...kit.elements], warnings: kit.warnings };
+}
+
+/** Eski yoki yangi taqdimotning bitta slaydi. */
+export function renderDeckSlide(deck: AnyDeck, index: number): SlideLayout {
+  const theme = deckTheme(deck);
+  if (isTypedDeck(deck)) return renderTypedSlide(deck.slides[index]!, theme, index, deck.math ?? {});
+  return layoutSlide(deck.slides[index] as SlideData, theme, index);
+}
+
+/** Slayd sarlavhasi (roʻyxat va brauzer uchun). */
+export function slideTitle(deck: AnyDeck, index: number): string {
+  if (!isTypedDeck(deck)) return (deck.slides[index] as SlideData | undefined)?.title ?? "";
+  const s = deck.slides[index];
+  if (!s) return "";
+  const d = s.data;
+  return String(d.title ?? d.question ?? d.author ?? SLIDE_DEFS[s.kind]?.label ?? "");
+}
+
+// ---------- tekshiruv ----------
+
+export interface SlideCheck {
+  value: SlideValues;
+  issues: FieldIssue[];
+}
+
+const LEFTOVER = /\{\{|\}\}|\{%|%\}/;
+const CYRILLIC = /[Ѐ-ӿ]/;
+
+/** Slayd maʼlumotini registry boʻyicha tekshiradi: limitlar, tuzilma, {{...}} qoldigʻi, yozuv (lotin/kirill). */
+export function checkSlide(kind: SlideKind, data: unknown, options: { latin?: boolean } = {}): SlideCheck {
+  const def = SLIDE_DEFS[kind];
+  const r = checkField({ kind: "object", fields: def.fields }, data);
+  const value = (r.value ?? {}) as SlideValues;
+  const issues = [...r.issues];
+  if (r.issues.every((i) => i.code !== "missing" && i.code !== "type")) issues.push(...(def.check?.(value) ?? []));
+  const texts = textsOf(value);
+  if (texts.some((t) => LEFTOVER.test(t))) issues.push({ path: "(text)", code: "type", message: "contains template markers like {{ }}" });
+  // Formula va kod lotincha boʻladi: ular kirillga tekshirilmaydi.
+  if (options.latin && kind !== "code" && texts.some((t) => CYRILLIC.test(t) && !t.startsWith("\\"))) issues.push({ path: "(text)", code: "type", message: "contains Cyrillic letters; write only in the requested Latin script" });
+  return { value, issues };
+}
+
+/** Shrift chegarasi (testlar uchun): matn bundan kichraymaydi. */
+export const TYPED_MIN_FONT = MIN_FONT;
