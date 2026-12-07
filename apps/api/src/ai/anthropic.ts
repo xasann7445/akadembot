@@ -44,7 +44,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
       return { value, usage };
     },
 
-    async json({ system, prompt, maxTokens, name, schema }) {
+    async json({ system, prompt, maxTokens, name, schema, strict = true }) {
       let usage = noUsage();
       let problem = "";
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -60,7 +60,7 @@ export function anthropicProvider(apiKey: string, model: string, client = new An
               {
                 name,
                 description: "Return the result in this exact structure",
-                strict: true,
+                strict,
                 input_schema: toJsonSchema(schema) as Anthropic.Tool.InputSchema,
               },
             ],

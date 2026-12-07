@@ -35,6 +35,8 @@ export interface JsonRequest<T> {
   /** Sxema (tool) nomi */
   name: string;
   schema: z.ZodType<T>;
+  /** false: sxema erkin (masalan ochiq obyekt) — tekshiruvni zod va chaqiruvchi bajaradi. Standart: true */
+  strict?: boolean;
   mock: () => T;
 }
 

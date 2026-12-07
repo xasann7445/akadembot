@@ -14,6 +14,7 @@ const UNSUPPORTED = new Set([
   "default",
   "pattern",
   "format",
+  "propertyNames",
 ]);
 
 function strip(node: unknown, insideProperties = false): unknown {
