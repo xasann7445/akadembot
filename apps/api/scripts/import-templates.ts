@@ -44,7 +44,7 @@ async function main() {
     console.log(`• ${base}`);
     try {
       const names = NAMES[id] ?? [base, base, base];
-      const theme = await importTemplate({
+      const { theme } = await importTemplate({
         pptx: readFileSync(path.join(SOURCE, file)),
         id,
         name: { uz: names[0], ru: names[1], en: names[2] },

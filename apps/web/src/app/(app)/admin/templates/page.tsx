@@ -1,57 +1,55 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, RotateCcw, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import type { AdminTemplateDto } from "@akadembot/shared";
 import { api } from "@/lib/api";
-import { authHeaders } from "@/lib/telegram";
+import { sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
+import { CATEGORY_OPTIONS, StatusBadge, TIER_LABEL, categoryLabel, dateOf } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
 interface Data {
   items: AdminTemplateDto[];
+  total: number;
+  page: number;
+  pageSize: number;
   limits: { maxMb: number };
 }
 
-const STATUS: Record<string, [string, string]> = {
-  processing: ["Import qilinmoqda…", "bg-surface-2 text-muted"],
-  ready: ["Tayyor", "bg-brand-soft text-brand-strong"],
-  failed: ["Xato", "bg-red-100 text-red-700"],
-};
-
+const PAGE_SIZE = 15;
 const baseName = (file: string) => file.replace(/\.pptx$/i, "").replace(/[_-]+/g, " ").trim();
 
-/** Yuklash: XHR (progress uchun). Oqim /api/admin/template-upload orqali API ga boradi. */
-function sendFile(form: FormData, onProgress: (percent: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/admin/template-upload");
-    for (const [k, v] of Object.entries(authHeaders())) xhr.setRequestHeader(k, v);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) return resolve();
-      let code = "server_error";
-      try {
-        code = JSON.parse(xhr.responseText).error ?? code;
-      } catch {
-        // javob JSON emas: umumiy xato
-      }
-      reject(new Error(code));
-    };
-    xhr.onerror = () => reject(new Error("server_error"));
-    xhr.send(form);
-  });
-}
-
-const TIER: Record<string, string> = { standard: "Standart", premium: "Premium", both: "Standart + Premium" };
-
 export default function TemplatesAdmin() {
-  const { data, failed, reload } = useLoad<Data>("/admin/templates");
-  const { busy, error, run } = useAction(reload);
-  const [edit, setEdit] = useState<AdminTemplateDto | null>(null);
+  const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [tier, setTier] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
   const [remove, setRemove] = useState<AdminTemplateDto | null>(null);
+
+  // Qidiruv yozib boʻlingach (300 ms) yuboriladi.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(q.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+  if (search) params.set("q", search);
+  if (category) params.set("category", category);
+  if (tier) params.set("tier", tier);
+  if (status) params.set("status", status);
+  const { data, failed, reload } = useLoad<Data>(`/admin/templates?${params}`);
+  const { busy, error, run } = useAction(reload);
 
   // Import tugaguncha holat avtomatik yangilanadi.
   const processing = data?.items.some((t) => t.status === "processing") ?? false;
@@ -65,80 +63,159 @@ export default function TemplatesAdmin() {
   if (failed) return <LoadError onRetry={refresh} />;
   if (!data) return <SkeletonList rows={4} />;
 
+  const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+  const from = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
+  const filter = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setPage(1);
+  };
+
   return (
-    <div className="max-w-4xl space-y-5">
-      <PageTitle>Shablonlar</PageTitle>
-      <UploadForm maxMb={data.limits.maxMb} onDone={refresh} />
-      <ActionError code={error} />
-      <section className="space-y-3" aria-label="Shablonlar roʻyxati">
-        {data.items.map((t, i) => (
-          <article key={t.id} className="card flex flex-wrap items-center gap-4 p-4" data-testid="template-row" data-slug={t.slug}>
-            <div className="flex w-full max-w-[300px] gap-1 sm:w-[300px]" aria-hidden={t.previews ? undefined : true}>
-              {t.previews ? (
-                t.previews.map((src) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt="" loading="lazy" className="h-auto w-1/3 rounded border border-line" />
-                ))
-              ) : (
-                <span className="flex h-12 w-full items-center justify-center rounded border border-dashed border-line text-xs text-muted">{t.status === "failed" ? "Preview yoʻq" : t.builtin ? "Kod bilan chiziladi" : "Preview tayyorlanmoqda"}</span>
-              )}
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="break-words font-semibold">
-                {t.name} <span className="text-sm font-normal text-muted">({t.slug})</span>
-              </p>
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[t.status]![1]}`}>{STATUS[t.status]![0]}</span>
-                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">{TIER[t.tier]}</span>
-                {t.builtin && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">Ichki</span>}
-                {t.status === "ready" && <span className={t.enabled ? "text-brand-strong" : "text-muted"}>{t.enabled ? "Saytda koʻrinadi" : "Yashirin"}</span>}
-              </p>
-              {(t.source || t.license || t.author) && (
-                <p className="break-words text-sm text-muted">{[t.source && `Manba: ${t.source}`, t.license && `Litsenziya: ${t.license}`, t.author && `Muallif: ${t.author}`].filter(Boolean).join(" · ")}</p>
-              )}
-              {t.status === "failed" && t.error && (
-                <p role="alert" className="text-sm text-red-600">
-                  {t.error}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {t.status === "ready" && (
-                <button type="button" disabled={busy} className="btn border border-line" onClick={() => void run(() => api(`/admin/templates/${t.id}`, { method: "PATCH", body: { enabled: !t.enabled } }))}>
-                  {t.enabled ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
-                  {t.enabled ? "Yashirish" : "Saytda koʻrsatish"}
-                </button>
-              )}
-              {t.status === "failed" && (
-                <button type="button" disabled={busy} className="btn border border-line" onClick={() => void run(() => api(`/admin/templates/${t.id}/retry`, { method: "POST", body: {} }))}>
-                  <RotateCcw className="size-4" aria-hidden="true" /> Qayta urinish
-                </button>
-              )}
-              <button type="button" disabled={busy || i === 0} aria-label="Yuqoriga" className="btn border border-line" onClick={() => void run(() => api(`/admin/templates/${t.id}/move`, { method: "POST", body: { direction: "up" } }))}>
-                <ArrowUp className="size-4" aria-hidden="true" />
-              </button>
-              <button type="button" disabled={busy || i === data.items.length - 1} aria-label="Pastga" className="btn border border-line" onClick={() => void run(() => api(`/admin/templates/${t.id}/move`, { method: "POST", body: { direction: "down" } }))}>
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </button>
-              <button type="button" className="btn border border-line" onClick={() => setEdit(t)}>
-                <Pencil className="size-4" aria-hidden="true" /> Tahrirlash
-              </button>
-              {!t.builtin && (
-                <button type="button" disabled={busy || t.status === "processing"} className="btn border border-line text-red-600" onClick={() => setRemove(t)}>
-                  <Trash2 className="size-4" aria-hidden="true" /> Oʻchirish
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
-        {data.items.length === 0 && <p className="card p-5 text-muted">Hali shablon yoʻq.</p>}
+    <div className="max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>Shablonlar</PageTitle>
+        <button type="button" className="btn bg-brand text-on-brand" onClick={() => setCreating((v) => !v)} aria-expanded={creating} data-testid="new-template">
+          <Plus className="size-4" aria-hidden="true" /> Yangi shablon
+        </button>
+      </div>
+
+      {creating && <CreateForm maxMb={data.limits.maxMb} />}
+
+      <section className="card space-y-3 p-4" aria-label="Filtrlar">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="relative block text-sm">
+            <span className="sr-only">Nom boʻyicha qidirish</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input className="field w-full pl-9" placeholder="Nom boʻyicha qidirish" value={q} onChange={(e) => setQ(e.target.value)} data-testid="template-search" />
+          </label>
+          <select className="field" aria-label="Kategoriya" value={category} onChange={filter(setCategory)} data-testid="filter-category">
+            <option value="">Barcha kategoriyalar</option>
+            {CATEGORY_OPTIONS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <select className="field" aria-label="Daraja" value={tier} onChange={filter(setTier)} data-testid="filter-tier">
+            <option value="">Barcha darajalar</option>
+            <option value="standard">Standart</option>
+            <option value="premium">Premium</option>
+            <option value="both">Standart + Premium</option>
+          </select>
+          <select className="field" aria-label="Holat" value={status} onChange={filter(setStatus)} data-testid="filter-status">
+            <option value="">Barcha holatlar</option>
+            <option value="active">Faol</option>
+            <option value="inactive">Nofaol</option>
+            <option value="processing">Import qilinmoqda</option>
+            <option value="failed">Xato</option>
+          </select>
+        </div>
       </section>
 
-      <EditModal template={edit} busy={busy} onClose={() => setEdit(null)} onSave={(body) => void run(() => api(`/admin/templates/${edit!.id}`, { method: "PATCH", body })).then((ok) => ok && setEdit(null))} />
+      <ActionError code={error} />
+
+      <section className="card overflow-x-auto" aria-label="Shablonlar roʻyxati">
+        <table className="w-full min-w-[860px] text-left text-sm">
+          <thead className="border-b border-line text-xs uppercase text-muted">
+            <tr>
+              <th className="p-3">Preview</th>
+              <th className="p-3">Nomi</th>
+              <th className="p-3">Kategoriya</th>
+              <th className="p-3">Daraja</th>
+              <th className="p-3">Holat</th>
+              <th className="p-3">Yaratilgan</th>
+              <th className="p-3 text-right">Amallar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((t) => (
+              <tr key={t.id} className="border-b border-line last:border-0" data-testid="template-row" data-slug={t.slug}>
+                <td className="p-3">
+                  {t.previews?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={t.previews[0]} alt="" loading="lazy" className="h-14 w-24 rounded border border-line object-cover" />
+                  ) : (
+                    <span className="flex h-14 w-24 items-center justify-center rounded border border-dashed border-line text-xs text-muted">{t.status === "failed" ? "Yoʻq" : "Tayyorlanmoqda"}</span>
+                  )}
+                </td>
+                <td className="max-w-[260px] p-3">
+                  <Link href={`/admin/templates/${t.id}`} className="break-words font-semibold hover:text-brand">
+                    {t.name}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {t.slug}
+                    {t.builtin ? " · ichki" : ""}
+                    {t.usedBy > 0 ? ` · ${t.usedBy} ta ish` : ""}
+                  </p>
+                  {t.status === "failed" && t.error && (
+                    <p role="alert" className="mt-1 text-xs text-red-600">
+                      {t.error}
+                    </p>
+                  )}
+                </td>
+                <td className="p-3">{categoryLabel(t.category)}</td>
+                <td className="p-3">{TIER_LABEL[t.tier]}</td>
+                <td className="p-3">
+                  <StatusBadge template={t} />
+                </td>
+                <td className="p-3 whitespace-nowrap">{dateOf(t.createdAt)}</td>
+                <td className="p-3">
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {t.status === "ready" && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn border border-line"
+                        aria-label={t.enabled ? `${t.name}: nofaol qilish` : `${t.name}: faollashtirish`}
+                        onClick={() => void run(() => api(`/admin/templates/${t.id}`, { method: "PATCH", body: { enabled: !t.enabled } }))}
+                      >
+                        {t.enabled ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                        <span className="hidden xl:inline">{t.enabled ? "Nofaol qilish" : "Faollashtirish"}</span>
+                      </button>
+                    )}
+                    <Link href={`/admin/templates/${t.id}`} className="btn border border-line" aria-label={`${t.name}: koʻrish va tahrirlash`}>
+                      <Pencil className="size-4" aria-hidden="true" /> <span className="hidden xl:inline">Koʻrish / tahrirlash</span>
+                    </Link>
+                    {!t.builtin && (
+                      <button type="button" disabled={busy || t.status === "processing"} className="btn border border-line text-red-600" aria-label={`${t.name}: oʻchirish`} onClick={() => setRemove(t)}>
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {data.items.length === 0 && (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-muted">
+                  Shablon topilmadi.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-3 text-sm">
+          <span className="text-muted" data-testid="template-count">
+            {from}–{Math.min(data.total, data.page * data.pageSize)} / {data.total}
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn border border-line" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Oldingi sahifa">
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </button>
+            <span>
+              {data.page} / {pages}
+            </span>
+            <button type="button" className="btn border border-line" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Keyingi sahifa">
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+
       <Modal open={remove !== null} title="Shablonni oʻchirish" onClose={() => setRemove(null)}>
         {remove && remove.usedBy > 0 ? (
           <p className="mb-4">
-            <b>«{remove.name}» shabloni {remove.usedBy} ta ishda ishlatilgan.</b> Shablon roʻyxatdan va wizarddan olib tashlanadi, lekin bezak rasmlari saqlanadi — oldin yaratilgan taqdimotlar buzilmaydi.
+            <b>«{remove.name}» shabloni {remove.usedBy} ta ishda ishlatilgan.</b> Shablon oʻchirilmaydi, balki nofaol qilinadi: saytda koʻrinmaydi, lekin oldin yaratilgan taqdimotlar buzilmaydi.
           </p>
         ) : (
           <p className="mb-4">«{remove?.name}» shabloni va uning fayllari butunlay oʻchiriladi (hech qaysi ishda ishlatilmagan). Bu amalni qaytarib boʻlmaydi.</p>
@@ -147,9 +224,9 @@ export default function TemplatesAdmin() {
           <button type="button" className="btn border border-line" onClick={() => setRemove(null)}>
             Bekor qilish
           </button>
-          <button type="button" disabled={busy} className="btn bg-red-600 text-white" onClick={() => void run(() => api(`/admin/templates/${remove!.id}`, { method: "DELETE" })).then(() => setRemove(null))}>
+          <button type="button" disabled={busy} className="btn bg-red-600 text-white" data-testid="confirm-delete" onClick={() => void run(() => api(`/admin/templates/${remove!.id}`, { method: "DELETE" })).then(() => setRemove(null))}>
             {busy && <Spinner />}
-            Ha, oʻchirish
+            {remove && remove.usedBy > 0 ? "Nofaol qilish" : "Ha, oʻchirish"}
           </button>
         </div>
       </Modal>
@@ -157,14 +234,15 @@ export default function TemplatesAdmin() {
   );
 }
 
-function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
+/** 1-qadam: fayl va asosiy maʼlumotlar. Yuklangach server tahlil qiladi; turlarni biriktirish shablon sahifasida. */
+function CreateForm({ maxMb }: { maxMb: number }) {
+  const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("minimal");
   const [tier, setTier] = useState("both");
-  const [source, setSource] = useState("");
-  const [license, setLicense] = useState("");
-  const [author, setAuthor] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -175,7 +253,7 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
     if (!/\.pptx$/i.test(f.name)) return setError("template_not_pptx");
     if (f.size > maxMb * 1024 * 1024) return setError("file_too_large");
     setFile(f);
-    setName(baseName(f.name));
+    setName((n) => n || baseName(f.name));
   };
   const drop = (e: DragEvent) => {
     e.preventDefault();
@@ -187,32 +265,24 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
     if (!file) return;
     const form = new FormData();
     form.set("name", name);
+    form.set("description", description);
+    form.set("category", category);
     form.set("tier", tier);
-    form.set("source", source);
-    form.set("license", license);
-    form.set("author", author);
     form.set("file", file);
     setError(null);
     setProgress(0);
     try {
-      await sendFile(form, setProgress);
-      setFile(null);
-      setName("");
-      setSource("");
-      setLicense("");
-      setAuthor("");
-      if (input.current) input.current.value = "";
-      onDone();
+      const created = await sendFile<AdminTemplateDto>("/api/admin/template-upload", "POST", form, setProgress);
+      router.push(`/admin/templates/${created.id}`);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setProgress(null);
     }
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-5" aria-label="Shablon yuklash">
-      <h2 className="font-semibold">Shablon yuklash</h2>
+    <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-5" aria-label="Yangi shablon">
+      <h2 className="font-semibold">1. Fayl va maʼlumotlar</h2>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -235,6 +305,16 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
           <input className="field" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} required />
         </label>
         <label className="space-y-1 text-sm">
+          Kategoriya
+          <select className="field" value={category} onChange={(e) => setCategory(e.target.value)} data-testid="new-category">
+            {CATEGORY_OPTIONS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm">
           Daraja
           <select className="field" value={tier} onChange={(e) => setTier(e.target.value)}>
             <option value="both">Ikkalasi (Standart va Premium)</option>
@@ -243,16 +323,8 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          Manba (havola)
-          <input className="field" value={source} maxLength={300} onChange={(e) => setSource(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm">
-          Litsenziya
-          <input className="field" value={license} maxLength={200} onChange={(e) => setLicense(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm sm:col-span-2">
-          Muallif
-          <input className="field" value={author} maxLength={120} onChange={(e) => setAuthor(e.target.value)} />
+          Tavsif
+          <input className="field" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
         </label>
       </div>
       {progress !== null && (
@@ -261,65 +333,11 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: () => void }) {
         </div>
       )}
       <ErrorNote code={error} />
-      <button type="submit" disabled={!file || !name.trim() || progress !== null} className="btn bg-brand text-on-brand">
+      <button type="submit" disabled={!file || !name.trim() || progress !== null} className="btn bg-brand text-on-brand" data-testid="template-upload">
         {progress !== null && <Spinner />}
-        {progress !== null ? `Yuklanmoqda… ${progress}%` : "Yuklash"}
+        {progress !== null ? `Yuklanmoqda… ${progress}%` : "Yuklash va tahlil qilish"}
       </button>
-      <p className="text-sm text-muted">Yuklangach shablon avtomatik import qilinadi (bir necha soniyadan daqiqagacha). Tayyor boʻlgach u yashirin turadi: previewni koʻrib, «Saytda koʻrsatish» ni bosing.</p>
+      <p className="text-sm text-muted">Server faylni tahlil qiladi: namuna slaydlar, {"{{...}}"} belgilar va slayd turlarini taxmin qiladi, limitlarni hisoblaydi. Keyingi qadamda turlarni biriktirasiz va limitlarni tekshirasiz; shablon yashirin turadi.</p>
     </form>
-  );
-}
-
-function EditModal({ template, busy, onClose, onSave }: { template: AdminTemplateDto | null; busy: boolean; onClose: () => void; onSave: (body: object) => void }) {
-  const [form, setForm] = useState({ name: "", tier: "both", source: "", license: "", author: "" });
-  useEffect(() => {
-    if (template) setForm({ name: template.name, tier: template.tier, source: template.source ?? "", license: template.license ?? "", author: template.author ?? "" });
-  }, [template]);
-  const set = (k: string) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  return (
-    <Modal open={template !== null} title="Shablonni tahrirlash" onClose={onClose}>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave(template?.builtin ? { tier: form.tier, source: form.source || null, license: form.license || null, author: form.author || null } : { ...form, source: form.source || null, license: form.license || null, author: form.author || null });
-        }}
-      >
-        {!template?.builtin && (
-          <label className="block space-y-1 text-sm">
-            Nomi
-            <input className="field" value={form.name} maxLength={80} onChange={set("name")} required />
-          </label>
-        )}
-        <label className="block space-y-1 text-sm">
-          Daraja
-          <select className="field" data-testid="tier-select" value={form.tier} onChange={set("tier")}>
-            <option value="both">Ikkalasi (Standart va Premium)</option>
-            <option value="premium">Premium</option>
-            <option value="standard">Standart</option>
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          Manba
-          <input className="field" value={form.source} maxLength={300} onChange={set("source")} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          Litsenziya
-          <input className="field" value={form.license} maxLength={200} onChange={set("license")} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          Muallif
-          <input className="field" value={form.author} maxLength={120} onChange={set("author")} />
-        </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn border border-line" onClick={onClose}>
-            Bekor qilish
-          </button>
-          <button type="submit" disabled={busy} className="btn bg-brand text-on-brand">
-            Saqlash
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

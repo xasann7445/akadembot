@@ -48,7 +48,7 @@ const upload = (admin: Admin, file: Buffer, filename = "Sinov shablon.pptx", fie
   for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
   return req.attach("file", file, filename);
 };
-const list = async (admin: Admin) => (await admin.get("/api/admin/templates").expect(200)).body.items as AdminTemplateDto[];
+const list = async (admin: Admin) => (await admin.get("/api/admin/templates?pageSize=100").expect(200)).body.items as AdminTemplateDto[];
 async function settle(admin: Admin, id: string) {
   await vi.waitFor(async () => expect((await list(admin)).find((t) => t.id === id)?.status).not.toBe("processing"), { timeout: 60_000, interval: 300 });
   return (await list(admin)).find((t) => t.id === id)!;
@@ -154,7 +154,7 @@ describe("Admin: shablon yuklash", () => {
     expect((await db.auditLog.findMany()).map((x) => x.action)).toEqual(expect.arrayContaining(["template.move", "template.update", "template.delete"]));
   }, 90_000);
 
-  it("ishda ishlatilgan shablon oʻchirilsa bezak rasmlari qoladi; ishlatilmaganniki toʻliq oʻchadi", async () => {
+  it("ishda ishlatilgan shablon oʻchirilsa soft delete (nofaol, fayllar qoladi); ishlatilmaganniki toʻliq oʻchadi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await makePptx()).expect(201);
     await settle(admin, res.body.id);
@@ -171,12 +171,12 @@ describe("Admin: shablon yuklash", () => {
     const pic = (await db.template.findUniqueOrThrow({ where: { id: res.body.id } })).theme as { premium: { cover: { deco: { kind: string; asset?: string }[] } } };
     const file = pic.premium.cover.deco.find((e) => e.kind === "picture")!.asset!.split("/")[1]!;
     const del = (await admin.delete(`/api/admin/templates/${res.body.id}`).expect(200)).body;
-    expect(del).toMatchObject({ usedBy: 1, filesKept: true });
-    // roʻyxatdan va wizarddan yoʻqoladi, rasmlar qoladi
-    expect((await list(admin)).map((t) => t.id)).not.toContain(res.body.id);
+    expect(del).toMatchObject({ usedBy: 1, softDeleted: true });
+    // roʻyxatda nofaol sifatida qoladi, wizarddan yoʻqoladi, fayllar joyida
+    expect((await list(admin)).find((t) => t.id === res.body.id)).toMatchObject({ enabled: false, usedBy: 1 });
     expect((await me.get("/api/templates?tier=premium").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
     expect(existsSync(path.join(folder, "assets", file))).toBe(true);
-    expect(existsSync(path.join(folder, "source.pptx"))).toBe(false);
+    expect(existsSync(path.join(folder, "source.pptx"))).toBe(true);
     await me.get(`/api/templates/${res.body.id}/asset/${file}`).expect(200);
     // eski taqdimot hamon yuklanadi
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${(await me.get(`/api/jobs/${created.id}`).expect(200)).body.files[0].id}`)));
@@ -187,7 +187,8 @@ describe("Admin: shablon yuklash", () => {
     const other = await upload(admin, await makePptx(), "Boshqa shablon.pptx").expect(201);
     await settle(admin, other.body.id);
     const del2 = (await admin.delete(`/api/admin/templates/${other.body.id}`).expect(200)).body;
-    expect(del2).toMatchObject({ usedBy: 0, filesKept: false });
+    expect(del2).toMatchObject({ usedBy: 0, softDeleted: false });
+    expect((await list(admin)).map((t) => t.id)).not.toContain(other.body.id);
     expect(existsSync(path.join(env.FILES_DIR, "templates", other.body.id))).toBe(false);
   }, 120_000);
 

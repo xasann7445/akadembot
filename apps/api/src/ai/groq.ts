@@ -79,7 +79,7 @@ export function groqProvider(apiKey: string, model: string, fetcher: typeof fetc
         }
       }
       if (!value.trim()) throw new AiError("Groq boʻsh javob qaytardi", usage);
-      if (finish === "length") throw new AiError("Groq javobi limitda uzildi", usage);
+      if (finish === "length") throw new AiError("Groq javobi limitda uzildi", usage, "max_tokens");
       return { value, usage };
     },
 

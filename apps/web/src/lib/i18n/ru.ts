@@ -89,6 +89,7 @@ export const ru: Dictionary = {
     template_zip_bomb: "Файл слишком велик после распаковки.",
     template_not_ready: "Шаблон ещё не готов.",
     template_busy: "Шаблон сейчас импортируется.",
+    template_layouts_incomplete: "Не назначены обязательные типы слайдов (титул, заголовок + пункты, вывод).",
     template_builtin: "Встроенный шаблон нельзя удалить, только скрыть.",
     file_type: "Этот тип файла не принимается.",
     telegram_not_configured: "Telegram ещё не настроен.",

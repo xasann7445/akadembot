@@ -9,3 +9,4 @@ export * from "./wizards.js";
 export * from "./dto.js";
 export * from "./deck.js";
 export * from "./admin.js";
+export * from "./slide-types.js";

@@ -1,13 +1,10 @@
 import JSZip from "jszip";
-import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_LAYOUTS, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
+import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
 import { PREMIUM_ASSETS, buildPptx, imageSize } from "../src/documents/pptx.js";
-import { pexelsImage } from "../src/images/pexels.js";
-import { pixabayImage } from "../src/images/pixabay.js";
-import { stockImage } from "../src/images/provider.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
@@ -59,14 +56,16 @@ describe("taqdimot", () => {
     expect(Object.keys(zip.files).some((n) => n.startsWith("ppt/media/"))).toBe(true);
   });
 
-  it("rasmni faqat egasiga beradi, notoʻgʻri nomni rad etadi", async () => {
-    const { me, job } = await generate();
-    const slide = job.result.slides.find((s: { image?: string }) => s.image);
-    const image = await download(me.get(`/api/jobs/${job.id}/images/${slide.image}`));
-    expect(image.subarray(1, 4).toString()).toBe("PNG");
-    await me.get(`/api/jobs/${job.id}/images/..%2F..%2Fsecret.png`).expect(404);
-    const other = await client(env, "begona");
-    await other.get(`/api/jobs/${job.id}/images/${slide.image}`).expect(404);
+  it("taqdimotda rasm yoʻq: slaydlarda rasm maydoni, rasm fayli va rasm shakli boʻlmaydi", async () => {
+    const { me, job } = await generate({ slides: 12 });
+    const slides = job.result.slides as SlideData[];
+    expect(slides.some((x) => x.image || x.imageQuery)).toBe(false);
+    expect(slides.some((x) => x.layout === "imageText")).toBe(false);
+    for (const [i, slide] of slides.entries()) expect(layoutSlide(slide, PREMIUM_THEMES.find((t) => t.id === job.result.theme) ?? FALLBACK_THEME, i).elements.some((e) => e.kind === "image")).toBe(false);
+    const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
+    // Slayd XML laridagi rasmlar faqat shablon bezagi; rasm "nom" va "AI soʻrovi" yoʻq.
+    const xml = (await Promise.all(slideFiles(zip).map((f) => zip.file(f)!.async("string")))).join("");
+    expect(xml).not.toMatch(/{{|}}/);
   });
 
   it("Rejasiz (standart): reja slaydi yoʻq, sahifa soni oʻzgarmaydi", async () => {
@@ -122,62 +121,15 @@ describe("taqdimot", () => {
     }
   });
 
-  it("Pexels xatosi yoki begona manzil boʻlsa null qaytaradi", async () => {
-    const fail = (async () => new Response("no", { status: 500 })) as typeof fetch;
-    expect(await pexelsImage("k", "water", 0, fail)).toBeNull();
-    const foreign = (async () => Response.json({ photos: [{ src: { original: "https://evil.example/x.jpg" } }] })) as typeof fetch;
-    expect(await pexelsImage("k", "water", 0, foreign)).toBeNull();
-  });
-
-  describe("Pixabay", () => {
-    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
-    const search = (hit: object) =>
-      (async (url: string | URL | Request) => {
-        const u = String(url);
-        if (u.startsWith("https://pixabay.com/api/")) return Response.json({ hits: [hit] });
-        return new Response(new Uint8Array(JPG));
-      }) as typeof fetch;
-
-    it("soʻrovda photo/safesearch/horizontal bor, rasm yuklab olinadi", async () => {
-      const urls: string[] = [];
-      const fetcher = (async (url: string | URL | Request) => {
-        urls.push(String(url));
-        return String(url).startsWith("https://pixabay.com/api/")
-          ? Response.json({ hits: [{ largeImageURL: "https://pixabay.com/get/a_1280.jpg" }] })
-          : new Response(new Uint8Array(JPG));
-      }) as typeof fetch;
-      const buf = await pixabayImage("KALIT", "water cycle", 0, fetcher);
-      expect(buf?.equals(JPG)).toBe(true);
-      const q = new URL(urls[0]!).searchParams;
-      expect([q.get("image_type"), q.get("safesearch"), q.get("orientation"), q.get("q")]).toEqual(["photo", "true", "horizontal", "water cycle"]);
-      expect(urls[1]).toBe("https://pixabay.com/get/a_1280.jpg");
-    });
-    it("xato, begona manzil va JPEG boʻlmagan fayl uchun null", async () => {
-      expect(await pixabayImage("k", "x", 0, (async () => new Response("no", { status: 429 })) as typeof fetch)).toBeNull();
-      expect(await pixabayImage("k", "x", 0, search({ largeImageURL: "https://evil.example/a.jpg" }))).toBeNull();
-      expect(await pixabayImage("k", "x", 0, search({ largeImageURL: "https://notpixabay.com/a.jpg" }))).toBeNull();
-      const notJpeg = (async (url: string | URL | Request) =>
-        String(url).includes("/api/") ? Response.json({ hits: [{ webformatURL: "https://cdn.pixabay.com/a.png" }] }) : new Response("matn")) as typeof fetch;
-      expect(await pixabayImage("k", "x", 0, notJpeg)).toBeNull();
-      expect(await pixabayImage("k", "x", 0, (async () => { throw new Error("tarmoq"); }) as typeof fetch)).toBeNull();
-    });
-    it("provayder tanlovi: kalit yoʻq yoki none boʻlsa null", async () => {
-      const ok = search({ largeImageURL: "https://pixabay.com/get/a.jpg" });
-      const env = (extra: Record<string, string>) => testEnv(extra);
-      expect(await stockImage(env({ IMAGE_PROVIDER: "pixabay", PIXABAY_API_KEY: "k" }), "q", 0, ok)).not.toBeNull();
-      expect(await stockImage(env({ IMAGE_PROVIDER: "pixabay" }), "q", 0, ok)).toBeNull();
-      expect(await stockImage(env({ IMAGE_PROVIDER: "none", PIXABAY_API_KEY: "k" }), "q", 0, ok)).toBeNull();
-    });
-    it("imageSize JPEG va PNG oʻlchamini oʻqiydi", () => {
-      const png = Buffer.alloc(24);
-      png.writeUInt32BE(0x89504e47, 0);
-      png.writeUInt32BE(300, 16);
-      png.writeUInt32BE(200, 20);
-      expect(imageSize(png)).toEqual({ w: 300, h: 200 });
-      const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0, 0, 0, 0, 0]);
-      expect(imageSize(jpg)).toEqual({ w: 600, h: 400 });
-      expect(imageSize(Buffer.from("matn"))).toBeNull();
-    });
+  it("imageSize JPEG va PNG oʻlchamini oʻqiydi (eski ishlar uchun)", () => {
+    const png = Buffer.alloc(24);
+    png.writeUInt32BE(0x89504e47, 0);
+    png.writeUInt32BE(300, 16);
+    png.writeUInt32BE(200, 20);
+    expect(imageSize(png)).toEqual({ w: 300, h: 200 });
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(imageSize(jpg)).toEqual({ w: 600, h: 400 });
+    expect(imageSize(Buffer.from("matn"))).toBeNull();
   });
 
 describe("Premium daraja", () => {
@@ -210,7 +162,7 @@ describe("Premium daraja", () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: me.id } })).bonusBalance).toBe(50_000);
   });
 
-  it("Premium shablon, yangi slayd turlari, rasm va izohlar", async () => {
+  it("Premium shablon: turli slayd turlari, rasmsiz, har slaydda izoh", async () => {
     const { me, job: created } = await rich({ slides: 16, density: "short" });
     await processNextJob(deps);
     const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
@@ -218,18 +170,14 @@ describe("Premium daraja", () => {
     const result = job.result as { theme: string; slides: SlideData[] };
     expect(PREMIUM_THEMES.map((t) => t.id)).toContain(result.theme);
     const layouts = result.slides.map((x) => x.layout);
-    for (const layout of PREMIUM_LAYOUTS) expect(layouts).toContain(layout);
+    for (const layout of ["bullets", "twoColumns", "comparison", "quote"] as const) expect(layouts).toContain(layout);
+    expect(result.slides.some((x) => x.image)).toBe(false);
     const body = result.slides.slice(2, -2);
-    const photos = body.filter((x) => x.layout === "imageText" || x.layout === "quote").length;
-    expect(photos / body.length).toBeGreaterThanOrEqual(0.6);
     // Premiumda har slaydda ma'ruzachi izohi bor
     expect(body.every((x) => (x.notes ?? "").length > 20)).toBe(true);
-    for (const x of result.slides.filter((x) => x.layout === "timeline" || x.layout === "process")) expect(x.steps!.length).toBeGreaterThanOrEqual(3);
     for (const x of result.slides.filter((x) => x.layout === "comparison")) expect(x.table!.rows.length).toBeGreaterThanOrEqual(2);
-
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
     expect(slideFiles(zip)).toHaveLength(16);
-    expect(Object.keys(zip.files).filter((n) => /^ppt\/media\/.+/.test(n)).length).toBeGreaterThan(0);
   });
 
   it("Premium shablonni oʻzi tanlaydi; oʻchirilgan shablon nomi qabul qilinmaydi", async () => {
@@ -239,12 +187,6 @@ describe("Premium daraja", () => {
     await me.post("/api/jobs").send({ service: "presentation", answers: premium({ premiumTemplate: "zumrad" }), requestKey: "premium-key-009" }).expect(400);
     // Oʻchirilgan (endi yoʻq) Standart shablon nomi qabul qilinmaydi
     await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "zumrad" }), requestKey: "premium-key-010" }).expect(400);
-  });
-
-  it("Standartda yangi slayd turlari chiqmaydi", async () => {
-    const { job } = await generate({ slides: 16 });
-    const layouts = (job.result.slides as SlideData[]).map((x) => x.layout);
-    for (const layout of PREMIUM_LAYOUTS) expect(layouts).not.toContain(layout);
   });
 
   it("har bir Premium shablon barcha maketlarni chizadi, bezaklar fayli bor", async () => {

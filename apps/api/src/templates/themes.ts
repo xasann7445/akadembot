@@ -1,5 +1,5 @@
 import type { Template } from "@prisma/client";
-import { PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type TemplateDto } from "@akadembot/shared";
+import { PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type TemplateCategory, type TemplateDto } from "@akadembot/shared";
 import type { Db } from "../db.js";
 
 type Tier = "standard" | "premium";
@@ -9,9 +9,33 @@ export type TemplateTier = Tier | "both";
 /** Git dagi (templates/premium/*.pptx dan import qilingan) shablonlar; boshlangʻich daraja "both". */
 const BUILTINS: { theme: DeckTheme; tier: TemplateTier }[] = PREMIUM_THEMES.map((theme) => ({ theme, tier: "both" as const }));
 
+/** Git dagi shablonlarning boshlangʻich kategoriyasi (admin keyin oʻzgartira oladi). */
+const BUILTIN_CATEGORY: Record<string, TemplateCategory> = {
+  algebra: "science",
+  biology: "science",
+  chemistry: "science",
+  physics: "science",
+  geography: "science",
+  history: "education",
+  "history-2": "education",
+  "russian-language": "education",
+  pre: "business",
+  "black-and-orange-dark": "business",
+  "gray-and-black": "business",
+  white: "minimal",
+  "blue-white": "minimal",
+  "green-monochromatic": "minimal",
+  mix: "creative",
+  "peach-and-green": "creative",
+  "beige-and-sage-green": "creative",
+};
+const categoryOf = (slug: string): TemplateCategory => BUILTIN_CATEGORY[slug] ?? "minimal";
+
 /** Git dagi shablonlar bazada qator sifatida turadi: yoqish/oʻchirish va tartiblash uchun. */
 export async function ensureBuiltins(db: Db): Promise<void> {
-  const rows = await db.template.findMany({ where: { builtin: true }, select: { slug: true } });
+  const rows = await db.template.findMany({ where: { builtin: true }, select: { slug: true, category: true } });
+  // Migratsiyadan oldingi qatorlarda kategoriya yoʻq: bir marta toʻldiriladi.
+  for (const row of rows.filter((r) => !r.category)) await db.template.update({ where: { slug: row.slug }, data: { category: categoryOf(row.slug) } });
   // Koddan olib tashlangan shablonlar qatori ham ketadi (eski ishlar fayllari va natijalari qoladi).
   const known = new Set(BUILTINS.map((b) => b.theme.id));
   const stale = rows.filter((t) => !known.has(t.slug)).map((t) => t.slug);
@@ -24,6 +48,7 @@ export async function ensureBuiltins(db: Db): Promise<void> {
     data: missing.map((b, i) => ({
       slug: b.theme.id,
       name: b.theme.name.uz,
+      category: categoryOf(b.theme.id),
       tier: b.tier,
       status: "ready",
       enabled: true,
@@ -76,7 +101,7 @@ export async function findTheme(db: Db, slug: string): Promise<{ theme: DeckThem
 }
 
 export function toPublicDto(row: Template, theme: DeckTheme, tier: Tier): TemplateDto {
-  return { id: row.slug, name: theme.name, tier, previews: theme.previews ?? null };
+  return { id: row.slug, name: theme.name, tier, category: row.category, description: row.description, previews: theme.previews ?? null };
 }
 
 /** Shablon bilan yaratilgan (oʻchirilmagan) taqdimot ishlari soni. */
@@ -90,6 +115,8 @@ export function toAdminDto(row: Template, usedBy = 0): AdminTemplateDto {
     slug: row.slug,
     name: row.name,
     tier: row.tier as TemplateTier,
+    category: row.category,
+    description: row.description,
     status: row.status as AdminTemplateDto["status"],
     error: row.error,
     enabled: row.enabled,

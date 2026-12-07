@@ -8,7 +8,7 @@ test("shablon darajasi: Standart uchun shablon qolmasa daraja 'Tez orada' (tanla
   page.on("pageerror", (e) => errors.push(e.message));
   await login(page);
   await page.goto("/admin/templates");
-  const list = () => page.evaluate(async () => ((await (await fetch("/api/admin/templates")).json()).items as { id: string; tier: string }[]).map((t) => ({ id: t.id, tier: t.tier })));
+  const list = () => page.evaluate(async () => ((await (await fetch("/api/admin/templates?pageSize=100")).json()).items as { id: string; tier: string }[]).map((t) => ({ id: t.id, tier: t.tier })));
   const setTier = (rows: Row[], tier: string) =>
     page.evaluate(
       async ({ rows, tier }) => {
@@ -20,9 +20,9 @@ test("shablon darajasi: Standart uchun shablon qolmasa daraja 'Tez orada' (tanla
   expect(rows.length).toBeGreaterThan(0);
   expect(rows.filter((r) => r.tier === "both").length).toBeGreaterThan(0);
   // Admin interfeysida daraja tanlanadi
-  await page.getByRole("button", { name: "Tahrirlash" }).first().click();
+  await page.getByTestId("template-row").first().getByRole("link").first().click();
   await expect(page.getByTestId("tier-select")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.goto("/admin/templates");
 
   const userCtx = await browser.newContext({ baseURL: "http://localhost:3200" });
   const user = await userCtx.newPage();

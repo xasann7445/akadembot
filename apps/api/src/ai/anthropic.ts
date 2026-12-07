@@ -16,8 +16,8 @@ const toUsage = (u: Anthropic.Usage): Usage => ({
 });
 
 function checkStop(message: Anthropic.Message, usage: Usage) {
-  if (message.stop_reason === "refusal") throw new AiError("Model bu soʻrovni bajarishdan bosh tortdi", usage);
-  if (message.stop_reason === "max_tokens") throw new AiError("Javob token limitida uzildi", usage);
+  if (message.stop_reason === "refusal") throw new AiError("Model bu soʻrovni bajarishdan bosh tortdi", usage, "refusal");
+  if (message.stop_reason === "max_tokens") throw new AiError("Javob token limitida uzildi", usage, "max_tokens");
 }
 
 export function anthropicProvider(apiKey: string, model: string, client = new Anthropic({ apiKey })): AiProvider {

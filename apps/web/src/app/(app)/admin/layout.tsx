@@ -37,7 +37,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <nav aria-label="Admin" className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-wrap lg:px-0">
         {SECTIONS.map(([path, label]) => {
           const href = path ? `/admin/${path}` : "/admin";
-          const active = pathname === href;
+          const active = pathname === href || (path !== "" && pathname.startsWith(`${href}/`));
           return (
             <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium ${active ? "bg-brand text-on-brand" : "bg-surface-2 hover:text-brand"}`}>
               {label}

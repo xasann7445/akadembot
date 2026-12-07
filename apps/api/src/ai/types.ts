@@ -48,6 +48,8 @@ export class AiError extends Error {
   constructor(
     message: string,
     public usage: Usage = noUsage(),
+    /** "max_tokens": javob token limitida uzildi — qayta soʻrash mumkin */
+    public code?: "max_tokens" | "refusal",
   ) {
     super(message);
   }

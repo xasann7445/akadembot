@@ -28,32 +28,52 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  // 1. Admin .pptx yuklaydi
+  // 1. Admin .pptx yuklaydi: server tahlil qiladi, shablon sahifasi ochiladi
   await login(page);
   await page.goto("/admin/templates");
   await expect(page.getByRole("heading", { name: "Shablonlar" })).toBeVisible();
+  await page.getByTestId("new-template").click();
   await page.getByTestId("template-file").setInputFiles({ name: "E2E Shablon.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await makePptx() });
   await expect(page.getByLabel("Nomi")).toHaveValue("E2E Shablon");
   await page.getByLabel("Daraja").first().selectOption("standard");
-  await page.getByLabel("Litsenziya").first().fill("CC0");
-  await page.getByRole("button", { name: "Yuklash", exact: true }).click();
+  await page.getByTestId("new-category").selectOption("business");
+  await page.getByTestId("template-upload").click();
 
-  // 2. Holat avtomatik yangilanadi: processing → ready, 3 ta preview
-  const row = page.getByTestId("template-row").filter({ hasText: "E2E Shablon" });
-  await expect(row).toBeVisible();
-  await expect(row).toContainText("Tayyor", { timeout: 60_000 });
-  await expect(row).toContainText("Yashirin");
-  await expect(row).toContainText("Litsenziya: CC0");
-  const imgs = row.locator("img");
-  await expect(imgs).toHaveCount(3);
-  await expect.poll(() => unloaded(imgs)).toBe(0);
+  // 2. Tahlil tugaydi: slaydlar, turlar va limitlar paydo boʻladi; majburiy turlar biriktirilgan
+  await expect(page).toHaveURL(/\/admin\/templates\/[A-Za-z0-9]+$/);
+  await expect(page.getByTestId("sample-slides")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("sample-slides").locator("li")).toHaveCount(3);
+  await expect(page.getByTestId("missing-required")).toHaveCount(0);
+  await expect(page.getByTestId("type-previews").locator("li").first()).toBeVisible();
+  await page.getByTestId("meta-description").fill("E2E tavsifi");
+  await page.getByTestId("meta-save").click();
+  await expect(page.getByRole("status").filter({ hasText: "Saqlandi" })).toBeVisible();
 
-  // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin "Saytda koʻrsatish" ni bosadi
+  // Majburiy turni olib tashlasak ogohlantirish chiqadi; qaytarib biriktiramiz
+  const conclusion = page.locator('[data-testid$="-conclusion"]:checked');
+  await conclusion.uncheck();
+  await expect(page.getByTestId("missing-required")).toContainText("Xulosa");
+  await page.locator('[data-testid$="-conclusion"]').last().check();
+  await expect(page.getByTestId("missing-required")).toHaveCount(0);
+
+  // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
   const names = () => page.evaluate(async () => ((await (await fetch("/api/templates?tier=standard")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
   expect(await names()).not.toContain("E2E Shablon");
-  await row.getByRole("button", { name: "Saytda koʻrsatish" }).click();
-  await expect(row).toContainText("Saytda koʻrinadi");
+  await page.getByTestId("toggle-enabled").click();
+  await expect(page.getByTestId("toggle-enabled")).toContainText("Nofaol qilish");
   expect(await names()).toContain("E2E Shablon");
+
+  // Roʻyxatda: qidiruv, filtr, preview
+  await page.goto("/admin/templates");
+  await page.getByTestId("template-search").fill("E2E Shab");
+  const row = page.getByTestId("template-row").filter({ hasText: "E2E Shablon" });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Faol");
+  await expect(row).toContainText("Biznes");
+  await expect.poll(() => unloaded(row.locator("img"))).toBe(0);
+  await page.getByTestId("filter-status").selectOption("inactive");
+  await expect(page.getByTestId("template-row")).toHaveCount(0);
+  await page.getByTestId("filter-status").selectOption("");
 
   // 4. Oddiy foydalanuvchi wizardda shablonni koʻradi va taqdimot yaratadi
   const userCtx = await browser.newContext({ baseURL: "http://localhost:3200" });
@@ -94,9 +114,11 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await user.getByRole("link", { name: "Yuklab olish .pptx" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pptx$/);
 
-  // 5. Admin yashiradi: wizardda yoʻqoladi
-  await row.getByRole("button", { name: "Yashirish" }).click();
-  await expect(row).toContainText("Yashirin");
+  // 5. Admin oʻchiradi: ishlatilgan shablon nofaol boʻladi, wizardda yoʻqoladi
+  await row.getByRole("link", { name: /koʻrish va tahrirlash/ }).click();
+  await page.getByTestId("delete-template").click();
+  await page.getByTestId("confirm-delete").click();
+  await expect(page.getByTestId("toggle-enabled")).toContainText("Faollashtirish");
   expect(await names()).not.toContain("E2E Shablon");
   await userCtx.close();
   expect(errors).toEqual([]);

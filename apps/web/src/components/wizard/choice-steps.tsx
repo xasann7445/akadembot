@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Search, Shuffle } from "lucide-react";
 import {
   formatSom,
@@ -9,6 +9,9 @@ import {
   findDeckTheme,
   RANDOM_TEMPLATE,
   SAMPLE_SLIDES,
+  TEMPLATE_CATEGORIES,
+  TEMPLATE_CATEGORY_LABELS,
+  type TemplateCategory,
   type DocTheme,
   type TemplateDto,
   type Settings,
@@ -193,6 +196,15 @@ function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: str
       stop = true;
     };
   }, [premium]);
+  const groups = useMemo(() => {
+    const by = new Map<string, TemplateDto[]>();
+    for (const item of items ?? []) {
+      const key = item.category && item.category in TEMPLATE_CATEGORY_LABELS ? item.category : "other";
+      by.set(key, [...(by.get(key) ?? []), item]);
+    }
+    const order = [...TEMPLATE_CATEGORIES, "other"] as string[];
+    return [...by.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
+  }, [items]);
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
       <button
@@ -208,28 +220,36 @@ function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: str
           <span className="block text-sm text-muted">{t.wizard.randomText}</span>
         </span>
       </button>
-      {(items ?? []).map((item) => {
-        const theme = { ...findDeckTheme(item.id), name: item.name, previews: item.previews ?? undefined };
-        return (
-        <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} onClick={() => onChange(item.id)} className={`${tile(value === item.id)} p-2`}>
-          <span className="grid grid-cols-3 gap-1">
-            {theme.previews
-              ? theme.previews.map((src) => (
-                  <span key={src} className="overflow-hidden rounded border border-line">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt="" loading="lazy" className="block h-auto w-full" />
+      {groups.map(([category, list]) => (
+        <div key={category} className="sm:col-span-2" role="group" aria-label={category === "other" ? undefined : TEMPLATE_CATEGORY_LABELS[category as TemplateCategory][locale]} data-category={category}>
+          {groups.length > 1 && <h3 className="mb-2 mt-2 text-sm font-semibold text-muted">{category === "other" ? "…" : TEMPLATE_CATEGORY_LABELS[category as TemplateCategory][locale]}</h3>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {list.map((item) => {
+              const theme = { ...findDeckTheme(item.id), name: item.name, previews: item.previews ?? undefined };
+              return (
+                <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} onClick={() => onChange(item.id)} className={`${tile(value === item.id)} p-2`}>
+                  <span className="grid grid-cols-3 gap-1">
+                    {theme.previews
+                      ? theme.previews.map((src) => (
+                          <span key={src} className="overflow-hidden rounded border border-line">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="" loading="lazy" className="block h-auto w-full" />
+                          </span>
+                        ))
+                      : SAMPLE_SLIDES.map((slide, i) => (
+                          <span key={i} className="overflow-hidden rounded border border-line">
+                            <SlideView slide={slide} theme={theme} index={i + 1} label="" />
+                          </span>
+                        ))}
                   </span>
-                ))
-              : SAMPLE_SLIDES.map((slide, i) => (
-                  <span key={i} className="overflow-hidden rounded border border-line">
-                    <SlideView slide={slide} theme={theme} index={i + 1} label="" />
-                  </span>
-                ))}
-          </span>
-          <span className="mt-2 block text-sm font-semibold">{theme.name[locale]}</span>
-        </button>
-        );
-      })}
+                  <span className="mt-2 block text-sm font-semibold">{theme.name[locale]}</span>
+                  {item.description && <span className="block text-xs text-muted">{item.description}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

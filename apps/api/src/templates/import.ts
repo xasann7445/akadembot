@@ -62,7 +62,7 @@ const MAX_PX = 1600;
 
 // ---------- XML ----------
 
-interface Node {
+export interface Node {
   name: string;
   attrs: Record<string, string>;
   children: Node[];
@@ -89,14 +89,14 @@ function toNode(item: Record<string, unknown>): Node | null {
 }
 
 /** XML xavfsiz oʻqiladi: DOCTYPE/ENTITY (tashqi va ichki obyektlar) rad etiladi, entity ochilmaydi. */
-const parseXml = (xml: string): Node => {
+export const parseXml = (xml: string): Node => {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new ImportError("unsafe_xml", "XML da DOCTYPE/ENTITY mumkin emas");
   return parseXmlSafe(xml);
 };
 const parseXmlSafe = (xml: string): Node => toNode(parser.parse(xml).find((i: Record<string, unknown>) => !("?xml" in i)) as Record<string, unknown>)!;
-const child = (n: Node | undefined, name: string) => n?.children.find((c) => c.name === name);
-const kids = (n: Node | undefined, name: string) => n?.children.filter((c) => c.name === name) ?? [];
-const find = (n: Node | undefined, name: string): Node | undefined => {
+export const child = (n: Node | undefined, name: string) => n?.children.find((c) => c.name === name);
+export const kids = (n: Node | undefined, name: string) => n?.children.filter((c) => c.name === name) ?? [];
+export const find = (n: Node | undefined, name: string): Node | undefined => {
   if (!n) return undefined;
   for (const c of n.children) {
     if (c.name === name) return c;
@@ -701,6 +701,20 @@ export interface ImportOptions {
   assetRef: (file: string) => string;
   /** Preview fayl raqami (1..3) → URL */
   previewUrl: (n: number) => string;
+  /** Dizayn olinadigan namuna slaydlar (0 dan); berilmasa avtomatik tanlanadi */
+  roles?: Partial<PickedRoles>;
+}
+
+/** Titul, kontent va yakun dizayni qaysi namuna slayddan olingani (0 dan). */
+export interface PickedRoles {
+  cover: number;
+  content: number;
+  closing: number;
+}
+
+export interface ImportResult {
+  theme: DeckTheme;
+  picked: PickedRoles;
 }
 
 /** .pptx ni ochadi va xavfsizligini tekshiradi (ZIP, hajm, fayllar soni, nomlar). */
@@ -728,9 +742,9 @@ export async function openPptx(buf: Buffer): Promise<JSZip> {
 }
 
 /** ZIP ichidagi faylni oʻqiydi: eʼlon qilingan va haqiqiy hajm chegaradan oshmasin. */
-async function readEntry(zip: JSZip, name: string, max: number, as: "string"): Promise<string>;
-async function readEntry(zip: JSZip, name: string, max: number, as: "nodebuffer"): Promise<Buffer>;
-async function readEntry(zip: JSZip, name: string, max: number, as: "string" | "nodebuffer"): Promise<string | Buffer> {
+export async function readEntry(zip: JSZip, name: string, max: number, as: "string"): Promise<string>;
+export async function readEntry(zip: JSZip, name: string, max: number, as: "nodebuffer"): Promise<Buffer>;
+export async function readEntry(zip: JSZip, name: string, max: number, as: "string" | "nodebuffer"): Promise<string | Buffer> {
   const file = zip.file(name);
   if (!file) throw new ImportError("not_pptx", `${name} yoʻq`);
   const declared = (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
@@ -743,28 +757,28 @@ async function readEntry(zip: JSZip, name: string, max: number, as: "string" | "
 let chain: Promise<unknown> = Promise.resolve();
 
 /** Navbat: bir vaqtda faqat bitta import; 5 daqiqa chegarasi. */
-export function importTemplate(options: ImportOptions): Promise<DeckTheme> {
+export function importTemplate(options: ImportOptions): Promise<ImportResult> {
   const task = chain.then(() => runImport(options));
   chain = task.catch(() => undefined);
   return task;
 }
 
-async function runImport(options: ImportOptions): Promise<DeckTheme> {
+async function runImport(options: ImportOptions): Promise<ImportResult> {
   run = { sldW: 0, sldH: 0, assetsDir: options.assetsDir, assetRef: options.assetRef, used: new Map(), files: new Map(), deadline: Date.now() + LIMITS.timeoutMs };
   const zip = await openPptx(options.pptx);
   rmSync(options.assetsDir, { recursive: true, force: true });
   rmSync(options.previewDir, { recursive: true, force: true });
   mkdirSync(options.assetsDir, { recursive: true });
   mkdirSync(options.previewDir, { recursive: true });
-  const theme = await importCore(zip, options);
+  const { theme, picked } = await importCore(zip, options);
   for (const n of [0, 1, 2]) {
     tick();
     writeFileSync(path.join(options.previewDir, `preview-${n + 1}.jpg`), await preview(theme, n));
   }
-  return theme;
+  return { theme, picked };
 }
 
-async function importCore(zip: JSZip, options: ImportOptions): Promise<DeckTheme> {
+async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportResult> {
   const { id } = options;
   const pres = parseXml(await readEntry(zip, "ppt/presentation.xml", LIMITS.maxXml, "string"));
   const sz = child(pres, "sldSz");
@@ -807,9 +821,14 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<DeckTheme
   // Rollar: titul = 1-slayd, yakun = oxirgisi, kontent = kontent zonasiga eng kam kiradigan matnli slayd.
   const intrusion = (info: SlideInfo) => info.deco.filter((e) => !isBackground(e)).reduce((s, e) => s + overlap(e, ZONE) * e.w * e.h, 0);
   const middle = infos.slice(1, -1).filter((s) => s.raws.filter((r) => r.text).length >= 2);
-  const contentInfo = (middle.length ? middle : infos.slice(1, -1).length ? infos.slice(1, -1) : [infos[1]!]).sort((a, b) => intrusion(a) - intrusion(b))[0]!;
-  const coverInfo = infos[0]!;
-  const closingInfo = infos.length > 2 ? infos.at(-1)! : infos[0]!;
+  const autoContent = (middle.length ? middle : infos.slice(1, -1).length ? infos.slice(1, -1) : [infos[1]!]).sort((a, b) => intrusion(a) - intrusion(b))[0]!;
+  const autoClosing = infos.length > 2 ? infos.at(-1)! : infos[0]!;
+  // Admin namuna slaydni qoʻlda tanlagan boʻlsa, dizayn shu slayddan olinadi.
+  const chosen = (index: number | undefined, auto: SlideInfo) => (index !== undefined && infos[index] ? infos[index]! : auto);
+  const coverInfo = chosen(options.roles?.cover, infos[0]!);
+  const contentInfo = chosen(options.roles?.content, autoContent);
+  const closingInfo = chosen(options.roles?.closing, autoClosing);
+  const picked: PickedRoles = { cover: infos.indexOf(coverInfo), content: infos.indexOf(contentInfo), closing: infos.indexOf(closingInfo) };
 
   const role = async (info: SlideInfo, mode: "top" | "big", clip: boolean): Promise<PremiumRole> => {
     const deco = info.deco.filter((e) => !clip || isBackground(e) || overlap(e, ZONE) < 0.2);
@@ -858,7 +877,7 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<DeckTheme
     premium: design,
     previews: [1, 2, 3].map((n) => options.previewUrl(n)),
   };
-  return result;
+  return { theme: result, picked };
 }
 
 // ---------- preview ----------

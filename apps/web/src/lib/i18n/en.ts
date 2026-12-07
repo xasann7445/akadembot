@@ -89,6 +89,7 @@ export const en: Dictionary = {
     template_zip_bomb: "The file is too large once unpacked.",
     template_not_ready: "The template is not ready yet.",
     template_busy: "The template is being imported right now.",
+    template_layouts_incomplete: "Required slide types (title, heading + bullets, conclusion) are not assigned.",
     template_builtin: "Built-in templates cannot be deleted, only hidden.",
     file_type: "This file type is not accepted.",
     telegram_not_configured: "Telegram is not configured yet.",

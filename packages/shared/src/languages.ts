@@ -101,3 +101,9 @@ export const CONTENT_LANGUAGES: readonly ContentLanguage[] = [
 ];
 
 export const findLanguage = (code: string) => CONTENT_LANGUAGES.find((x) => x.code === code);
+
+/** Til lotin yozuvida yoziladimi (nomidan aniqlanadi: kirill, arab, xitoy va boshqa yozuvlar emas). */
+export const usesLatinScript = (code: string): boolean => {
+  const lang = CONTENT_LANGUAGES.find((l) => l.code === code);
+  return Boolean(lang) && !/[Ѐ-ӿ֐-ۿ܀-෿฀-႟ᄀ-ᇿሀ-᎟぀-鿿가-힯]/.test(lang!.native);
+};

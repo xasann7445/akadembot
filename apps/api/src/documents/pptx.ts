@@ -128,7 +128,7 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image?: SlideImage) {
 }
 
 /** Brauzer preview bilan bir xil maketdan .pptx yasaydi. */
-export async function buildPptx(deck: DeckData, images: Map<number, SlideImage>): Promise<Buffer> {
+export async function buildPptx(deck: DeckData, images: Map<number, SlideImage> = new Map()): Promise<Buffer> {
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.title;

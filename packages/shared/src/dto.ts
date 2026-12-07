@@ -184,6 +184,9 @@ export interface TemplateDto {
   id: string;
   name: { uz: string; ru: string; en: string };
   tier: "standard" | "premium";
+  /** business | education | science | minimal | creative */
+  category: string | null;
+  description: string | null;
   /** Tayyor preview rasmlari; yoʻq boʻlsa (git dagi Standart) brauzer kod bilan chizadi */
   previews: string[] | null;
 }
@@ -195,6 +198,8 @@ export interface AdminTemplateDto {
   slug: string;
   name: string;
   tier: "standard" | "premium" | "both";
+  category: string | null;
+  description: string | null;
   status: TemplateStatus;
   error: string | null;
   enabled: boolean;

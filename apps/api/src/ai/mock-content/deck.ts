@@ -1,5 +1,5 @@
 import { toScript } from "../script.js";
-import { BODY, fillTopic, seeded, shortTopic } from "./text.js";
+import { BODY, fillTopic, seeded } from "./text.js";
 
 const HEADINGS = [
   "Mavzuning dolzarbligi",
@@ -31,11 +31,24 @@ const POINTS = [
   "Yoshlar tashabbusini qoʻllab-quvvatlash",
 ];
 
-const LAYOUTS = ["imageText", "bullets", "imageText", "twoColumns", "imageText", "stats"] as const;
-const PREMIUM_CYCLE = ["imageText", "timeline", "imageText", "comparison", "imageText", "process", "imageText", "quote", "twoColumns", "imageText", "stats"] as const;
+/** Slayd turlari aylanishi; shablon qoʻllamaydigan turlar tashlab ketiladi. */
+const CYCLE = ["content", "two_column", "content", "table", "content", "quote", "two_column", "content"] as const;
 const BULLETS: Record<string, number> = { veryShort: 3, short: 4, detailed: 4, veryDetailed: 5 };
 
-export function mockDeck(input: { topic: string; language: string; count: number; chapters: number; density: string; plan: string[]; premium?: boolean; offset?: number; last?: boolean }) {
+export interface MockSlide {
+  type: string;
+  title: string;
+  bullets: string[];
+  left: string[];
+  right: string[];
+  heads: string[];
+  rows: string[][];
+  quote: string;
+  author: string;
+  notes: string;
+}
+
+export function mockDeck(input: { topic: string; language: string; count: number; chapters: number; density: string; plan: string[]; types: string[]; offset?: number; last?: boolean }) {
   const random = seeded(input.topic + input.count);
   const t = (text: string) => toScript(text, input.language);
   const chapters = input.plan.length ? input.plan : HEADINGS.slice(0, input.chapters);
@@ -48,40 +61,35 @@ export function mockDeck(input: { topic: string; language: string; count: number
       point++;
       return t(input.density === "veryShort" ? text.split(" ").slice(0, 4).join(" ") : text);
     });
+  // Ustun va katak matnlari har doim qisqa.
+  const short = (n: number) =>
+    Array.from({ length: n }, () => {
+      const text = POINTS[point % POINTS.length]!;
+      point++;
+      return t(text.split(" ").slice(0, 5).join(" "));
+    });
+  const cycle = CYCLE.filter((x) => input.types.includes(x));
+  const kinds: readonly string[] = cycle.length ? cycle : ["content"];
 
   const offset = input.offset ?? 0;
   const finalBatch = input.last ?? true;
-  const slides = Array.from({ length: input.count }, (_, n) => {
+  const slides: MockSlide[] = Array.from({ length: input.count }, (_, n) => {
     const i = n + offset;
     const last = finalBatch && n === input.count - 1;
-    const cycle: readonly string[] = input.premium ? PREMIUM_CYCLE : LAYOUTS;
-    const layout = (last ? "conclusion" : cycle[i % cycle.length]!) as "conclusion" | "imageText" | "bullets" | "twoColumns" | "stats" | "timeline" | "comparison" | "process" | "quote";
+    const type = last ? "conclusion" : kinds[i % kinds.length]!;
     const heading = last ? "Xulosa" : (chapters[i % chapters.length] ?? HEADINGS[i % HEADINGS.length]!);
     const part = Math.floor(i / chapters.length);
-    return {
-      layout,
-      title: t(part > 0 && !last ? `${heading} (${part + 1}-qism)` : heading),
-      bullets: bullets(layout === "stats" ? 2 : layout === "twoColumns" ? bulletCount + 1 : bulletCount),
-      // Mock hech qachon uydirma statistika bermaydi: faqat tuzilma sonlari.
-      stats:
-        layout === "stats"
-          ? [
-              { value: String(chapters.length), label: t("asosiy yoʻnalish") },
-              { value: "3", label: t("tahlil bosqichi") },
-              { value: "1", label: t("umumiy maqsad") },
-            ]
-          : [],
-      steps:
-        layout === "timeline" || layout === "process"
-          ? Array.from({ length: 4 }, (_, k) => ({ head: t(layout === "timeline" ? `${k + 1}-davr` : `${k + 1}-bosqich`), text: bullets(1)[0]! }))
-          : [],
-      table:
-        layout === "comparison"
-          ? { heads: [t("Jihat"), t("Afzalliklar"), t("Kamchiliklar")], rows: Array.from({ length: 3 }, (_, k) => [t(`${k + 1}-omil`), bullets(1)[0]!, bullets(1)[0]!]) }
-          : { heads: [], rows: [] },
-      imageQuery: `${shortTopic(input.topic)} nature`,
-      notes: t(fillTopic(BODY[i % BODY.length]!, input.topic)),
-    };
+    const base: MockSlide = { type, title: "", bullets: [], left: [], right: [], heads: [], rows: [], quote: "", author: "", notes: t(fillTopic(BODY[i % BODY.length]!, input.topic)) };
+    if (type === "quote") {
+      // Mock hech qachon uydirma iqtibos bermaydi: mashhur maqol.
+      return { ...base, quote: t("Ilm — insonning eng katta boyligi."), author: t("Xalq maqoli") };
+    }
+    const title = t(part > 0 && !last ? `${heading} (${part + 1}-qism)` : heading);
+    if (type === "two_column") return { ...base, title, left: short(2), right: short(2) };
+    if (type === "table") {
+      return { ...base, title, heads: [t("Jihat"), t("Afzalliklar"), t("Kamchiliklar")], rows: Array.from({ length: 3 }, (_, k) => [t(`${k + 1}-omil`), short(1)[0]!, short(1)[0]!]) };
+    }
+    return { ...base, title, bullets: bullets(bulletCount) };
   });
 
   return {

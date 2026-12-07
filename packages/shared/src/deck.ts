@@ -37,8 +37,11 @@ export interface SlideData {
   steps?: { head: string; text: string }[];
   /** Taqqoslash jadvali: sarlavhalar va qatorlar */
   table?: { heads: string[]; rows: string[][] };
+  /** Ikki ustunli slayd: chap va oʻng ustun bandlari (yoʻq boʻlsa bandlar ikkiga boʻlinadi) */
+  left?: string[];
+  right?: string[];
+  /** Eski ishlar: rasmli slaydlar (yangi taqdimotlarda rasm ishlatilmaydi) */
   imageQuery?: string;
-  /** Saqlangan rasm fayli nomi */
   image?: string | null;
   notes?: string;
 }
@@ -110,26 +113,66 @@ export interface SlideLayout {
   elements: DeckElement[];
 }
 
+/** Slayddagi matn shrifti bundan kichik boʻlmaydi (eski rasmli maketlar bundan mustasno). */
+export const MIN_FONT = 14;
+
+/** Bir qatorga sigʻadigan taxminiy belgilar soni. */
+export const charsPerLine = (w: number, size: number, bullet = false): number => Math.max(1, Math.floor(((w - (bullet ? 0.4 : 0.1)) * 72) / (size * 0.52)));
+
+/** Matn nechta qator egallaydi (har bir band alohida oʻralib hisoblanadi). */
+export function textRows(lines: string[], w: number, size: number, bullet = false): number {
+  const perLine = charsPerLine(w, size, bullet);
+  return lines.reduce((sum, line) => sum + wrapRows(line, perLine), 0);
+}
+
+/** Soʻzlarni boʻlmasdan qatorga joylaydi (haqiqiy oʻrash shunday ishlaydi), shuning uchun ceil(uzunlik / qator) dan aniqroq. */
+function wrapRows(line: string, perLine: number): number {
+  let rows = 1;
+  let used = 0;
+  for (const word of line.split(" ")) {
+    if (!word) continue;
+    // Juda uzun soʻz qatorga sigʻmasa, bir necha qatorga boʻlinadi.
+    const parts = Math.ceil(word.length / perLine);
+    if (parts > 1) {
+      rows += used > 0 ? 1 : 0;
+      rows += parts - 1;
+      used = word.length - (parts - 1) * perLine;
+    } else if (used === 0) used = word.length;
+    else if (used + 1 + word.length <= perLine) used += 1 + word.length;
+    else {
+      rows += 1;
+      used = word.length;
+    }
+  }
+  return rows;
+}
+
+/** Matn balandligi (duym): qatorlar va bandlar orasidagi boʻshliq bilan. */
+export const textHeight = (lines: string[], w: number, size: number, bullet = false): number =>
+  (textRows(lines, w, size, bullet) * size * 1.22 + Math.max(0, lines.length - 1) * size * 0.4) / 72;
+
+/** Matn berilgan shriftda qutiga sigʻadimi. */
+export const fitsBox = (lines: string[], w: number, h: number, size: number, bullet = false): boolean => textHeight(lines, w, size, bullet) <= h - 0.1;
+
 /** Matn qutiga sigʻadigan eng katta shriftni taxminan topadi. */
 export function fitSize(lines: string[], w: number, h: number, max: number, min: number, bullet = false): number {
   for (let size = max; size > min; size -= 1) {
-    const perLine = Math.max(1, Math.floor(((w - (bullet ? 0.4 : 0.1)) * 72) / (size * 0.52)));
-    const rows = lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
-    const height = (rows * size * 1.22 + (lines.length - 1) * size * 0.4) / 72;
-    if (height <= h - 0.1) return size;
+    if (fitsBox(lines, w, h, size, bullet)) return size;
   }
   return min;
 }
 
 type TextOptions = Partial<Extract<DeckElement, { kind: "text" }>>;
 
-function builder(theme: DeckTheme) {
+function builder(theme: DeckTheme, floor: number) {
   const elements: DeckElement[] = [];
   const shape = (kind: "rect" | "ellipse", x: number, y: number, w: number, h: number, fill: string, extra?: { transparency?: number; radius?: number }) =>
     elements.push({ kind, x, y, w, h, fill, ...extra });
   const text = (lines: string[], x: number, y: number, w: number, h: number, max: number, min: number, extra: TextOptions = {}) => {
     const clean = lines.filter(Boolean);
     if (clean.length === 0) return;
+    // Yangi maketlarda matn qutiga sigʻmaguncha minimal shriftgacha (MIN_FONT) kichrayadi, undan pastga tushmaydi.
+    if (floor > 0 && max > floor) min = floor;
     elements.push({
       kind: "text",
       x,
@@ -174,13 +217,16 @@ function card(b: Builder, t: DeckTheme, x: number, y: number, w: number, h: numb
   b.shape("rect", x, y, w, 0.09, t.accent);
 }
 
+/** Rasmli va eski maketlar: ularning shrift chegarasi oʻzgarmagan. */
+const LEGACY_LAYOUTS: DeckLayout[] = ["imageText", "stats", "timeline", "process"];
+
 /** index: slaydning tartib raqami (0 dan), rasm tomonini almashtirish uchun ham ishlatiladi. */
 export function layoutSlide(slide: SlideData, baseTheme: DeckTheme, index: number): SlideLayout {
   const premium = baseTheme.premium;
   const role = premium ? (slide.layout === "title" ? premium.cover : slide.layout === "thanks" ? premium.closing : premium.content) : undefined;
   // Premium: har bir tur (titul, kontent, yakun) oʻz ranglari bilan chiziladi.
   const t: DeckTheme = role ? { ...baseTheme, bg: role.bg, surface: role.surface, title: role.title, text: role.text, accent: role.accent, accent2: role.accent2, onAccent: role.onAccent } : baseTheme;
-  const b = builder(t);
+  const b = builder(t, LEGACY_LAYOUTS.includes(slide.layout) ? 0 : MIN_FONT);
   const bullets = slide.bullets;
   const head = (title: string) => heading(b, t, title, premium && role === premium.content ? premium.content.titleBox : undefined);
   const deco = () => {
@@ -256,7 +302,8 @@ export function layoutSlide(slide: SlideData, baseTheme: DeckTheme, index: numbe
     case "twoColumns": {
       head(slide.title);
       const half = Math.ceil(bullets.length / 2);
-      [bullets.slice(0, half), bullets.slice(half)].forEach((column, i) => {
+      const columns = slide.left || slide.right ? [slide.left ?? [], slide.right ?? []] : [bullets.slice(0, half), bullets.slice(half)];
+      columns.forEach((column, i) => {
         const x = 0.75 + i * 6.05;
         card(b, t, x, 2.1, 5.75, 4.7);
         bulletList(b, column, x + 0.2, 2.45, 5.35, 4.15, 20);
@@ -326,11 +373,10 @@ export function layoutSlide(slide: SlideData, baseTheme: DeckTheme, index: numbe
       break;
     }
     case "quote": {
-      b.shape("rect", 0.75, 2.2, 0.1, 4.4, t.accent);
-      b.text(["“"], 1.1, 1.55, 2, 1.7, 110, 60, { color: t.accent, font: t.headFont, bold: true });
-      b.text([bullets[0] ?? slide.title], 1.2, 2.9, 7.2, 2.9, 32, 16, { color: t.title, font: t.headFont, valign: "middle" });
-      b.text([slide.subtitle ?? ""], 1.2, 5.95, 7.2, 0.7, 20, 12, { color: t.accent, bold: true });
-      b.elements.push({ kind: "image", x: 8.85, y: 1.9, w: 3.75, h: 4.9 });
+      b.shape("rect", 0.75, 2.0, 0.1, 4.6, t.accent);
+      b.text(["“"], 1.1, 1.3, 2, 1.7, 110, 60, { color: t.accent, font: t.headFont, bold: true });
+      b.text([bullets[0] ?? slide.title], 1.3, 2.6, 11.1, 3.2, 36, 16, { color: t.title, font: t.headFont, valign: "middle" });
+      b.text([slide.subtitle ?? ""], 1.3, 5.95, 11.1, 0.7, 22, 14, { color: t.accent, bold: true });
       break;
     }
     case "conclusion": {
@@ -356,22 +402,19 @@ function bulletsAsMeta(b: Builder, lines: string[]) {
   b.text(lines.slice(0, 3), 0.8, 5.55, 8.1, 1.25, 16, 11, { valign: "bottom" });
 }
 
-/** Shablon tanlashda koʻrsatiladigan 3 ta namuna slayd. */
+/** Shablon tanlashda koʻrsatiladigan 3 ta namuna slayd (rasmsiz). */
 export const SAMPLE_SLIDES: SlideData[] = [
   { layout: "title", title: "Orol dengizi: kecha va bugun", subtitle: "Ekologiya fanidan taqdimot", bullets: ["Tayyorladi: A. Karimova"] },
   {
-    layout: "imageText",
+    layout: "bullets",
     title: "Muammoning sabablari",
     bullets: ["Daryo suvlarining koʻp olinishi", "Sugʻorish tizimidagi yoʻqotishlar", "Iqlim oʻzgarishi taʼsiri"],
   },
   {
-    layout: "stats",
-    title: "Asosiy raqamlar",
-    bullets: ["Namuna maʼlumotlari"],
-    stats: [
-      { value: "2", label: "yirik daryo" },
-      { value: "60+", label: "yillik jarayon" },
-      { value: "3", label: "yechim yoʻnalishi" },
-    ],
+    layout: "twoColumns",
+    title: "Oqibatlar va yechimlar",
+    bullets: [],
+    left: ["Suv sathining pasayishi", "Tuproq shoʻrlanishi"],
+    right: ["Sugʻorishni takomillashtirish", "Xalqaro hamkorlik"],
   },
 ];

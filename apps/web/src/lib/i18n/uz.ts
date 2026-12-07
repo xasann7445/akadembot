@@ -88,6 +88,7 @@ export const uz = {
     template_zip_bomb: "Fayl juda katta ochiladi: hajm yoki fayllar soni chegaradan oshdi.",
     template_not_ready: "Shablon hali tayyor emas.",
     template_busy: "Shablon hozir import qilinmoqda.",
+    template_layouts_incomplete: "Majburiy slayd turlari (titul, sarlavha + bandlar, xulosa) biriktirilmagan.",
     template_builtin: "Ichki shablonni oʻchirib boʻlmaydi, faqat yashirish mumkin.",
     file_type: "Bu turdagi fayl qabul qilinmaydi.",
     telegram_not_configured: "Telegram hali sozlanmagan.",
