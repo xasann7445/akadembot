@@ -27,9 +27,9 @@ for (const view of [
     await toTier(page, `premium-${view.name}`);
 
     const premium = page.getByRole("radio", { name: /Premium/ });
-    await expect(premium).toContainText("vaqt chizigʻi");
-    await expect(premium).toContainText("Deyarli har slaydda rasm");
-    await expect(premium).toContainText("ma'ruzachi izohlari");
+    await expect(premium).toContainText("batafsil matn");
+    await expect(premium).toContainText("maʼruzachi izohi");
+    await expect(page.getByRole("radio", { name: /Standart/ })).toContainText("37 xil slayd turi");
     await expect(page.getByTestId("tier-price-premium")).toContainText("6 000");
     await shot(page, `premium-${view.name}-daraja`, true);
 

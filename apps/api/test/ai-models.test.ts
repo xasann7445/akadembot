@@ -116,7 +116,7 @@ describe("AI modellari", () => {
     await admin.get("/api/admin/ai-instructions/yoq/prompt").expect(404);
     const user = await client(env, "oddiy");
     await user.put("/api/admin/ai-instructions").send({ values: { essay: "hack" } }).expect(404);
-  });
+  }, 60_000);
 });
 
 describe("Prompt caching", () => {

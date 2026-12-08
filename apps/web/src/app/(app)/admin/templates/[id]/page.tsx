@@ -3,31 +3,30 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Download, Eye, EyeOff, RefreshCw, Save, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Download, Eye, EyeOff, RefreshCw, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import {
-  SAMPLE_DRAFTS,
-  draftToSlide,
-  fixDraft,
+  MIN_SAFE,
+  PREVIEW_KINDS,
+  SLIDE_DEFS,
+  SLIDE_KINDS,
+  sampleSlides,
   type AdminTemplateDetailDto,
   type AdminTemplateDto,
-  type SlideType,
-  type TypePlaceholders,
+  type SafeArea,
+  type SlideKind,
+  type StoredTemplateDesign,
+  type TypedDeck,
 } from "@akadembot/shared";
 import { api, errorCode } from "@/lib/api";
 import { downloadFile, sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
-import { CATEGORY_OPTIONS, LimitsEditor, SLIDE_TYPE_LABELS, StatusBadge, TIER_LABEL, TYPE_ORDER } from "@/components/admin/template-parts";
+import { CATEGORY_OPTIONS, StatusBadge, TIER_LABEL } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
 type Detail = AdminTemplateDto & AdminTemplateDetailDto;
-type Edit = Partial<Record<SlideType, { slideIndex: number; placeholders: TypePlaceholders }>>;
-
-const REQUIRED: SlideType[] = ["title", "content", "conclusion"];
-/** Dizayn shu namuna slaydlardan olinadi; oʻzgarsa shablon qayta import qilinadi. */
-const DESIGN_TYPES: SlideType[] = ["title", "content", "thanks"];
 
 export default function TemplatePage() {
   const { id } = useParams<{ id: string }>();
@@ -75,7 +74,7 @@ export default function TemplatePage() {
 
       {d.status === "processing" && (
         <p className="card flex items-center gap-2 p-4 text-sm" role="status" data-testid="processing">
-          <Spinner /> Fayl tahlil qilinmoqda: slaydlar, belgilar va limitlar hisoblanmoqda…
+          <Spinner /> Fayl tahlil qilinmoqda: fon slaydlari va ranglar olinmoqda…
         </p>
       )}
       {d.status === "failed" && (
@@ -91,7 +90,7 @@ export default function TemplatePage() {
 
       {!d.builtin && <FileSection d={d} onDone={refresh} />}
 
-      {d.status === "ready" && <LayoutsSection key={`${d.updatedAt}:${d.layouts.length}`} d={d} onSaved={refresh} />}
+      {d.status === "ready" && <DesignSection key={d.updatedAt} d={d} onSaved={refresh} />}
 
       {!d.builtin && (
         <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
@@ -237,7 +236,7 @@ function FileSection({ d, onDone }: { d: Detail; onDone: () => void }) {
     if (!file) return;
     setError(null);
     if (!/\.pptx$/i.test(file.name)) return setError("template_not_pptx");
-    if (!window.confirm("Fayl almashtirilsa slayd turlari va limitlar qayta hisoblanadi, shablon nofaol boʻladi. Davom etasizmi?")) return;
+    if (!window.confirm("Fayl almashtirilsa fonlar qayta olinadi (ranglar va xavfsiz hudud saqlanadi), shablon nofaol boʻladi. Davom etasizmi?")) return;
     const form = new FormData();
     form.set("file", file);
     setProgress(0);
@@ -267,36 +266,78 @@ function FileSection({ d, onDone }: { d: Detail; onDone: () => void }) {
         )}
       </div>
       <ErrorNote code={error} />
-      <p className="text-sm text-muted">Yangi fayl yuklansa u qayta tahlil qilinadi; slayd turlari va limitlar yangidan hisoblanadi.</p>
+      <p className="text-sm text-muted">Faylda faqat fon kerak: 1-slayd titul (va «Rahmat») foni, 2-slayd oddiy fon. Boshqa slayd tanlash mumkin (pastda).</p>
     </section>
   );
 }
 
-function LayoutsSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
-  const toEdit = (): Edit => Object.fromEntries(d.layouts.map((l) => [l.slideType, { slideIndex: l.slideIndex, placeholders: l.placeholders }]));
-  const [edit, setEdit] = useState<Edit>(toEdit);
-  const [open, setOpen] = useState<SlideType | null>(null);
+type ColorKey = "text" | "title" | "accent";
+type AreaKey = "safe" | "coverSafe";
+interface DesignForm {
+  text: string | null;
+  title: string | null;
+  accent: string | null;
+  safe: SafeArea | null;
+  coverSafe: SafeArea | null;
+  coverSlide: number | null;
+  contentSlide: number | null;
+}
+
+const COLORS: { key: ColorKey; label: string }[] = [
+  { key: "title", label: "Sarlavha rangi" },
+  { key: "text", label: "Matn rangi" },
+  { key: "accent", label: "Urgʻu rangi (kartalar, raqamlar)" },
+];
+const AREAS: { key: AreaKey; label: string; note: string }[] = [
+  { key: "safe", label: "Kontent slaydlari", note: "Bezaklar (ramka, rasm) ustiga matn chiqmasligi uchun" },
+  { key: "coverSafe", label: "Titul va «Rahmat»", note: "Berilmasa kontentniki ishlatiladi" },
+];
+const AREA_FIELDS: { k: keyof SafeArea; label: string }[] = [
+  { k: "x", label: "Chapdan %" },
+  { k: "y", label: "Yuqoridan %" },
+  { k: "w", label: `Kenglik % (≥${MIN_SAFE.w})` },
+  { k: "h", label: `Balandlik % (≥${MIN_SAFE.h})` },
+];
+
+const formOf = (design: StoredTemplateDesign): DesignForm => ({
+  text: design.text ?? null,
+  title: design.title ?? null,
+  accent: design.accent ?? null,
+  safe: design.safe ?? null,
+  coverSafe: design.coverSafe ?? null,
+  coverSlide: design.coverSlide ?? null,
+  contentSlide: design.contentSlide ?? null,
+});
+
+const kindLabel = (kind: SlideKind) => SLIDE_DEFS[kind].label;
+
+/** Admin sozlamalari: matn ranglari, xavfsiz hudud (foizda), fon slaydlari; namuna slaydlarda darhol koʻrinadi. */
+function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
+  const initial = useMemo(() => formOf(d.design), [d.design]);
+  const [form, setForm] = useState<DesignForm>(initial);
   const [state, setState] = useState<{ busy: boolean; error: string | null; saved: boolean }>({ busy: false, error: null, saved: false });
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
+  const [kind, setKind] = useState<SlideKind>("cards_3");
+  const [showSafe, setShowSafe] = useState(true);
 
-  const dirty = JSON.stringify(edit) !== JSON.stringify(toEdit());
-  const missing = REQUIRED.filter((t) => !edit[t]);
-  const change = (next: Edit) => {
-    setEdit(next);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const rolesChanged = form.coverSlide !== initial.coverSlide || form.contentSlide !== initial.contentSlide;
+  const change = (patch: Partial<DesignForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
     setState((s) => ({ ...s, saved: false }));
   };
-  const assign = (type: SlideType, slideIndex: number | null) => {
-    const next = { ...edit };
-    if (slideIndex === null) delete next[type];
-    else next[type] = { slideIndex, placeholders: edit[type]?.placeholders ?? d.defaults[type] };
-    change(next);
+  const setArea = (key: AreaKey, k: keyof SafeArea, value: number) => {
+    const base = form[key] ?? d.effective[key];
+    change({ [key]: { ...base, [k]: Math.min(100, Math.max(0, Math.round(value))) } });
   };
+
   const save = async () => {
     setState({ busy: true, error: null, saved: false });
     try {
-      const layouts = (Object.entries(edit) as [SlideType, NonNullable<Edit[SlideType]>][]).map(([slideType, v]) => ({ slideType, slideIndex: v.slideIndex, placeholders: v.placeholders }));
-      await api(`/admin/templates/${d.id}/layouts`, { method: "PUT", body: { layouts } });
+      // Faqat oʻzgargan maydonlar: fon slaydi oʻzgarmasa qayta import boʻlmaydi.
+      const body = Object.fromEntries((Object.keys(form) as (keyof DesignForm)[]).filter((k) => JSON.stringify(form[k]) !== JSON.stringify(initial[k])).map((k) => [k, form[k]]));
+      await api(`/admin/templates/${d.id}/design`, { method: "PUT", body });
       setState({ busy: false, error: null, saved: true });
       onSaved();
     } catch (e) {
@@ -315,92 +356,118 @@ function LayoutsSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
     }
   };
 
-  const preview = (type: SlideType) => {
-    const slide = draftToSlide(fixDraft(SAMPLE_DRAFTS[type], edit[type]!.placeholders));
-    if (type === "title") slide.bullets = ["Tayyorladi: A. Karimova"];
-    return slide;
-  };
-  const types = TYPE_ORDER.filter((t) => edit[t]);
+  // Koʻrish: saqlanmagan sozlamalar bilan (formulalar faqat sinov faylida chiziladi).
+  const preview = useMemo((): TypedDeck | null => {
+    if (!d.theme) return null;
+    const design = Object.fromEntries(Object.entries({ text: form.text, title: form.title, accent: form.accent, safe: form.safe, coverSafe: form.coverSafe }).filter(([, v]) => v !== null));
+    const kinds = [...new Set<SlideKind>([...PREVIEW_KINDS, kind])];
+    return { version: 2, title: "", theme: d.theme.id, themeData: { ...d.theme, design }, slides: sampleSlides(kinds) };
+  }, [d.theme, form, kind]);
 
   return (
     <>
-      <section className="card space-y-4 p-5" aria-label="Slayd turlari">
+      <section className="card space-y-4 p-5" aria-label="Dizayn">
         <div>
-          <h2 className="font-semibold">Slayd turlari va namuna slaydlar</h2>
+          <h2 className="font-semibold">Dizayn</h2>
           <p className="text-sm text-muted">
-            AI faqat shu yerda belgilangan turlardan foydalanadi. Titul, «Sarlavha + bandlar» va «Rahmat» turlari dizaynni biriktirilgan namuna slayddan oladi (oʻzgartirilsa shablon qayta import qilinadi va shu turlarning limitlari qayta hisoblanadi); qolgan turlar kontent dizaynidan foydalanadi.
+            Shablondan faqat fon olinadi; matnni dastur 37 xil slayd turi boʻyicha joylaydi. «Avtomatik» — qiymat fon ranglaridan hisoblanadi. Xavfsiz hudud — matn va kartalar chiqadigan joy (slaydga nisbatan foizda).
           </p>
         </div>
 
-        {d.slides.length > 0 ? (
-          <ol className="space-y-2" data-testid="sample-slides">
-            {d.slides.map((s) => (
-              <li key={s.index} className="rounded-xl border border-line p-3">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <b className="text-sm">Slayd {s.index + 1}</b>
-                  {s.guess && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">taxmin: {SLIDE_TYPE_LABELS[s.guess]}</span>}
-                  {s.hasTable && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs">jadval bor</span>}
-                  {s.markers.map((m) => (
-                    <code key={m} className="rounded bg-brand-soft px-1.5 py-0.5 text-xs text-brand-strong">{`{{${m}}}`}</code>
-                  ))}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {COLORS.map(({ key, label }) => {
+            const value = form[key];
+            return (
+              <fieldset key={key} className="rounded-xl border border-line p-3">
+                <legend className="px-1 text-sm font-semibold">{label}</legend>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label={label}
+                    className="h-9 w-12 cursor-pointer rounded border border-line"
+                    value={`#${value ?? d.effective[key]}`}
+                    onChange={(e) => change({ [key]: e.target.value.slice(1).toUpperCase() })}
+                    data-testid={`color-${key}`}
+                  />
+                  <code className="text-xs">#{value ?? d.effective[key]}</code>
+                  <label className="ml-auto flex items-center gap-1 text-xs text-muted">
+                    <input type="checkbox" checked={value === null} onChange={(e) => change({ [key]: e.target.checked ? null : d.effective[key] })} />
+                    Avtomatik
+                  </label>
                 </div>
-                <p className="mt-1 break-words text-xs text-muted">{s.summary || "Matnsiz slayd"}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                  {TYPE_ORDER.map((type) => (
-                    <label key={type} className="flex items-center gap-1.5 text-sm">
-                      <input type="checkbox" checked={edit[type]?.slideIndex === s.index} onChange={(e) => assign(type, e.target.checked ? s.index : null)} data-testid={`assign-${s.index}-${type}`} />
-                      {SLIDE_TYPE_LABELS[type]}
+              </fieldset>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {AREAS.map(({ key, label, note }) => {
+            const value = form[key] ?? d.effective[key];
+            return (
+              <fieldset key={key} className="rounded-xl border border-line p-3">
+                <legend className="px-1 text-sm font-semibold">Xavfsiz hudud: {label}</legend>
+                <p className="mb-2 text-xs text-muted">{note}</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {AREA_FIELDS.map(({ k, label: l }) => (
+                    <label key={k} className="block space-y-0.5 text-xs text-muted">
+                      {l}
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={100}
+                        className="field w-full py-1.5 text-sm"
+                        value={value[k]}
+                        onChange={(e) => Number.isFinite(Number(e.target.value)) && setArea(key, k, Number(e.target.value))}
+                        data-testid={`${key}-${k}`}
+                      />
                     </label>
                   ))}
                 </div>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="flex flex-wrap gap-x-4 gap-y-2" data-testid="type-toggles">
-            {TYPE_ORDER.map((type) => (
-              <label key={type} className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" checked={Boolean(edit[type])} onChange={(e) => assign(type, e.target.checked ? (d.layouts.find((l) => l.slideType === type)?.slideIndex ?? 0) : null)} data-testid={`use-${type}`} />
-                {SLIDE_TYPE_LABELS[type]}
-              </label>
-            ))}
-          </div>
-        )}
-
-        {missing.length > 0 && (
-          <p role="alert" className="rounded-xl bg-accent-soft p-3 text-sm" data-testid="missing-required">
-            Majburiy turlar biriktirilmagan: {missing.map((t) => SLIDE_TYPE_LABELS[t]).join(", ")}. Ular boʻlmaguncha shablonni faollashtirib boʻlmaydi.
-          </p>
-        )}
-        {types.some((t) => DESIGN_TYPES.includes(t) && edit[t]!.slideIndex !== d.layouts.find((l) => l.slideType === t)?.slideIndex) && (
-          <p className="text-sm text-muted">Dizayn manbai oʻzgardi: saqlaganda shablon qayta import qilinadi.</p>
-        )}
-      </section>
-
-      <section className="card space-y-3 p-5" aria-label="Limitlar">
-        <div>
-          <h2 className="font-semibold">Maydon limitlari</h2>
-          <p className="text-sm text-muted">
-            Limitlar shablon maketidagi matn qutisining oʻlchami va shriftidan hisoblangan. AI ga promptda beriladi; AI limitdan oshirsa slayd qayta soʻraladi, keyin matn soʻz chegarasida qisqartiriladi. Minimal shrift 14 pt dan past boʻlmaydi.
-          </p>
+                <label className="mt-2 flex items-center gap-1 text-xs text-muted">
+                  <input type="checkbox" checked={form[key] === null} onChange={(e) => change({ [key]: e.target.checked ? null : d.effective[key] })} />
+                  Avtomatik (bezaklardan hisoblanadi)
+                </label>
+              </fieldset>
+            );
+          })}
         </div>
-        {types.length === 0 && <p className="text-sm text-muted">Hech qaysi tur biriktirilmagan.</p>}
-        {types.map((type) => (
-          <details key={type} open={open === type} onToggle={(e) => (e.currentTarget.open ? setOpen(type) : open === type && setOpen(null))} className="rounded-xl border border-line p-3">
-            <summary className="cursor-pointer text-sm font-semibold">
-              {SLIDE_TYPE_LABELS[type]} <span className="font-normal text-muted">({type})</span>
-            </summary>
-            <div className="mt-3">
-              <LimitsEditor type={type} value={edit[type]!.placeholders} defaults={d.defaults[type]} onChange={(next) => change({ ...edit, [type]: { ...edit[type]!, placeholders: next } })} />
+
+        {!d.builtin && d.slides.length > 1 && (
+          <fieldset className="rounded-xl border border-line p-3">
+            <legend className="px-1 text-sm font-semibold">Fon slaydlari</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["coverSlide", "Titul va «Rahmat» foni", d.roles?.cover ?? 0],
+                  ["contentSlide", "Kontent foni", d.roles?.content ?? 1],
+                ] as const
+              ).map(([key, label, current]) => (
+                <label key={key} className="space-y-1 text-sm">
+                  {label}
+                  <select className="field" value={form[key] ?? current} onChange={(e) => change({ [key]: Number(e.target.value) })} data-testid={`role-${key}`}>
+                    {d.slides.map((s) => (
+                      <option key={s.index} value={s.index}>
+                        {s.index + 1}-slayd{s.summary ? ` — ${s.summary.slice(0, 40)}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
             </div>
-          </details>
-        ))}
+            {rolesChanged && <p className="mt-2 text-sm text-muted">Fon slaydi oʻzgardi: saqlaganda shablon qayta import qilinadi.</p>}
+          </fieldset>
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={state.busy || !dirty} className="btn bg-brand text-on-brand" data-testid="save-layouts" onClick={() => void save()}>
-            {state.busy ? <Spinner /> : <Save className="size-4" aria-hidden="true" />} Turlar va limitlarni saqlash
+          <button type="button" disabled={state.busy || !dirty} className="btn bg-brand text-on-brand" data-testid="save-design" onClick={() => void save()}>
+            {state.busy ? <Spinner /> : <Save className="size-4" aria-hidden="true" />} Dizaynni saqlash
+          </button>
+          <button type="button" disabled={state.busy || !dirty} className="btn border border-line" onClick={() => setForm(initial)}>
+            <RotateCcw className="size-4" aria-hidden="true" /> Bekor qilish
           </button>
           {state.saved && (
-            <span role="status" className="text-sm text-brand-strong" data-testid="layouts-saved">
+            <span role="status" className="text-sm text-brand-strong" data-testid="design-saved">
               Saqlandi
             </span>
           )}
@@ -412,23 +479,48 @@ function LayoutsSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold">Koʻrish</h2>
-            <p className="text-sm text-muted">Har bir tur uchun namuna slayd (joriy limitlar bilan). Test tugmasi namunaviy mavzuda toʻliq prezentatsiya yasab yuklab beradi.</p>
+            <p className="text-sm text-muted">Namuna slaydlar joriy (saqlanmagan) sozlamalar bilan. Sinov fayli har bir turdan bittadan slaydli toʻliq prezentatsiya.</p>
           </div>
           <button type="button" disabled={testing || dirty} className="btn border border-line" data-testid="test-template" title={dirty ? "Avval oʻzgarishlarni saqlang" : undefined} onClick={() => void test()}>
             {testing ? <Spinner /> : <Download className="size-4" aria-hidden="true" />} Sinov prezentatsiyasi
           </button>
         </div>
         <ErrorNote code={testError} />
-        {d.theme ? (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="type-previews">
-            {types.map((type) => (
-              <li key={type}>
-                <div className="overflow-hidden rounded-lg border border-line">
-                  <SlideView slide={preview(type)} theme={d.theme!} index={3} label={SLIDE_TYPE_LABELS[type]} />
-                </div>
-                <p className="mt-1 text-center text-xs text-muted">{SLIDE_TYPE_LABELS[type]}</p>
-              </li>
-            ))}
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            Tur
+            <select className="field py-1.5" value={kind} onChange={(e) => setKind(e.target.value as SlideKind)} data-testid="preview-kind">
+              {SLIDE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {kindLabel(k)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} /> Xavfsiz hududni koʻrsatish
+          </label>
+        </div>
+        {preview ? (
+          <ul className="grid gap-3 sm:grid-cols-2" data-testid="type-previews">
+            {preview.slides.map((s, i) => {
+              const area = s.kind === "title" || s.kind === "thanks" ? (form.coverSafe ?? form.safe ?? d.effective.coverSafe) : (form.safe ?? d.effective.safe);
+              return (
+                <li key={`${s.kind}-${i}`}>
+                  <div className="relative overflow-hidden rounded-lg border border-line">
+                    <SlideView deck={preview} index={i} label={kindLabel(s.kind)} />
+                    {showSafe && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute border-2 border-dashed border-red-500/70"
+                        style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}
+                      />
+                    )}
+                  </div>
+                  <p className="mt-1 text-center text-xs text-muted">{kindLabel(s.kind)}</p>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="text-sm text-muted">Dizayn tayyor emas.</p>

@@ -39,22 +39,24 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await page.getByTestId("new-category").selectOption("business");
   await page.getByTestId("template-upload").click();
 
-  // 2. Tahlil tugaydi: slaydlar, turlar va limitlar paydo boʻladi; majburiy turlar biriktirilgan
+  // 2. Import tugaydi: dizayn sozlamalari va namuna slaydlar paydo boʻladi
   await expect(page).toHaveURL(/\/admin\/templates\/[A-Za-z0-9]+$/);
-  await expect(page.getByTestId("sample-slides")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("sample-slides").locator("li")).toHaveCount(3);
-  await expect(page.getByTestId("missing-required")).toHaveCount(0);
-  await expect(page.getByTestId("type-previews").locator("li").first()).toBeVisible();
+  await expect(page.getByTestId("save-design")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("role-coverSlide").locator("option")).toHaveCount(3);
+  await expect(page.getByTestId("type-previews").locator("li")).toHaveCount(3);
+  await page.getByTestId("preview-kind").selectOption("timeline");
+  await expect(page.getByTestId("type-previews").locator("li")).toHaveCount(4);
   await page.getByTestId("meta-description").fill("E2E tavsifi");
   await page.getByTestId("meta-save").click();
   await expect(page.getByRole("status").filter({ hasText: "Saqlandi" })).toBeVisible();
 
-  // Majburiy turni olib tashlasak ogohlantirish chiqadi; qaytarib biriktiramiz
-  const conclusion = page.locator('[data-testid$="-conclusion"]:checked');
-  await conclusion.uncheck();
-  await expect(page.getByTestId("missing-required")).toContainText("Xulosa");
-  await page.locator('[data-testid$="-conclusion"]').last().check();
-  await expect(page.getByTestId("missing-required")).toHaveCount(0);
+  // Urgʻu rangi va xavfsiz hudud saqlanadi
+  await page.getByTestId("color-accent").fill("#00aa55");
+  await page.getByTestId("safe-x").fill("8");
+  await page.getByTestId("save-design").click();
+  await expect(page.getByTestId("design-saved")).toBeVisible();
+  await expect(page.getByTestId("save-design")).toBeDisabled();
+  await expect(page.getByTestId("safe-x")).toHaveValue("8");
 
   // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
   const names = () => page.evaluate(async () => ((await (await fetch("/api/templates?tier=standard")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));

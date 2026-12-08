@@ -8,7 +8,8 @@ import {
   DOC_THEMES,
   findDeckTheme,
   RANDOM_TEMPLATE,
-  SAMPLE_SLIDES,
+  PREVIEW_KINDS,
+  sampleSlides,
   TEMPLATE_CATEGORIES,
   TEMPLATE_CATEGORY_LABELS,
   type TemplateCategory,
@@ -22,6 +23,9 @@ import { api } from "@/lib/api";
 import { usePreferences } from "../preferences";
 import { SlideView } from "../slide-view";
 import { SoonBadge } from "../ui";
+
+/** Rasmsiz shablon uchun namunaviy slaydlar (titul, kartalar, taqqoslash). */
+const PREVIEW_SLIDES = sampleSlides(PREVIEW_KINDS);
 
 const tile = (active: boolean) =>
   `relative rounded-xl border text-left transition-colors ${active ? "border-brand bg-brand-soft" : "border-line hover:border-brand"}`;
@@ -236,9 +240,9 @@ function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: str
                             <img src={src} alt="" loading="lazy" className="block h-auto w-full" />
                           </span>
                         ))
-                      : SAMPLE_SLIDES.map((slide, i) => (
+                      : PREVIEW_SLIDES.map((_, i) => (
                           <span key={i} className="overflow-hidden rounded border border-line">
-                            <SlideView slide={slide} theme={theme} index={i + 1} label="" />
+                            <SlideView deck={{ version: 2, title: "", theme: theme.id, themeData: theme, slides: PREVIEW_SLIDES }} index={i} label="" />
                           </span>
                         ))}
                   </span>

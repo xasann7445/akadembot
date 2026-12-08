@@ -1,4 +1,4 @@
-import { MIN_FONT, SLIDE_H, SLIDE_W, textHeight, type Box, type ChartSpec, type DeckElement } from "../deck.js";
+import { MIN_FONT, SLIDE_H, SLIDE_W, charsPerLine, textHeight, type Box, type ChartSpec, type DeckElement } from "../deck.js";
 
 /** pptx matn qutisining ichki chekinishi (yuqori + past 2 pt) va kichik zaxira. */
 const PAD = 0.05;
@@ -93,6 +93,13 @@ export function grid(b: Box, n: number, columns: number, gapX: number, gapY = ga
 }
 
 /** Matn kengligi baholanadigan kenglik: qalin va monospace harflar kengroq. */
+/** Eng uzun soʻz uzunligi (kodda hisobga olinmaydi). */
+const longestWord = (lines: string[]) => Math.max(0, ...lines.flatMap((l) => l.split(/\s+/).map((x) => x.length)));
+
+/** Matn sigʻadi va eng uzun soʻz ham zaxira bilan sigʻadi: aks holda PowerPoint soʻzni oʻrtasidan boʻladi ("Salomatli-k"). */
+const fitsText = (lines: string[], w: number, h: number, size: number, o: { bullet?: boolean; mono?: boolean }) =>
+  fitsInBox(lines, w, h, size, o.bullet) && (o.mono || longestWord(lines) <= charsPerLine(w, size, o.bullet) * 0.85);
+
 const widthFor = (w: number, o: { bold?: boolean; mono?: boolean }) => w / ((o.bold ? 1.08 : 1) * (o.mono ? 1.12 : 1));
 
 export class Kit {
@@ -151,8 +158,9 @@ export class Kit {
     if (clean.length === 0) return 0;
     const min = o.min ?? MIN_FONT;
     const w = widthFor(b.w, o);
+    const fits = (size: number) => fitsText(clean, w, b.h, size, o);
     let size = o.max;
-    while (size > min && !fitsInBox(clean, w, b.h, size, o.bullet)) size -= 1;
+    while (size > min && !fits(size)) size -= 1;
     if (!fitsInBox(clean, w, b.h, size, o.bullet) && !QUIET.has(o.label ?? "")) this.warnings.push(`${o.label ?? "text"}: ${clean.join(" | ").slice(0, 40)}… sigʻmadi (${textHeight(clean, w, size, o.bullet).toFixed(2)} > ${b.h.toFixed(2)})`);
     this.elements.push({
       kind: "text",
@@ -173,7 +181,7 @@ export class Kit {
   /** Bir nechta matnga umumiy shrift: kartalar bir xil koʻrinsin (eng kichigi tanlanadi). */
   commonSize(texts: { lines: string[]; box: Box; bullet?: boolean; bold?: boolean }[], max: number, min = MIN_FONT): number {
     let size = max;
-    const fits = (s: number) => texts.every((t) => t.lines.filter(Boolean).length === 0 || fitsInBox(t.lines.filter(Boolean), widthFor(t.box.w, t), t.box.h, s, t.bullet));
+    const fits = (s: number) => texts.every((t) => t.lines.filter(Boolean).length === 0 || fitsText(t.lines.filter(Boolean), widthFor(t.box.w, t), t.box.h, s, t));
     while (size > min && !fits(size)) size -= 1;
     return size;
   }

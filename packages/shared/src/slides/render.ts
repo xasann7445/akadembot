@@ -1,4 +1,4 @@
-import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
+import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type Box, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
 import { isHex, mix, readableOn } from "./color.js";
 import { checkField, type FieldIssue } from "./fields.js";
@@ -62,7 +62,8 @@ export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
  * Shablon fonida katta ichki karta/ramka (rasm yoki shakl) boʻlsa, matn uning ichida turadi.
  * Slaydning 45% dan koʻprogʻini egallagan, lekin chetgacha yetmagan eng katta bezak shunday hisoblanadi.
  */
-export function autoSafe(deco: readonly DeckElement[] | undefined): SafeArea | undefined {
+/** Fon ramkasi (slaydning katta qismini egallagan rasm/toʻrtburchak) ichidagi hudud. */
+export function frameSafe(deco: readonly DeckElement[] | undefined): SafeArea | undefined {
   const frames = (deco ?? [])
     .filter((e) => (e.kind === "picture" || e.kind === "rect") && e.w * e.h >= SLIDE_W * SLIDE_H * 0.45)
     .filter((e) => e.x > 0.15 || e.y > 0.15 || e.x + e.w < SLIDE_W - 0.15 || e.y + e.h < SLIDE_H - 0.15)
@@ -75,6 +76,37 @@ export function autoSafe(deco: readonly DeckElement[] | undefined): SafeArea | u
   const h = Math.min(SLIDE_H, f.y + f.h) - 0.15 - y;
   return { x: (x / SLIDE_W) * 100, y: (y / SLIDE_H) * 100, w: (w / SLIDE_W) * 100, h: (h / SLIDE_H) * 100 };
 }
+
+/**
+ * Chetdagi mayda bezaklar (nuqta, belgi, chiziq): standart hudud ulardan nariga suriladi,
+ * matn ularning ustiga tushmasin. Bezak boʻlmasa undefined.
+ */
+export function edgeSafe(deco: readonly DeckElement[] | undefined): SafeArea | undefined {
+  let left = (DEFAULT_SAFE.x / 100) * SLIDE_W;
+  let top = (DEFAULT_SAFE.y / 100) * SLIDE_H;
+  let right = left + (DEFAULT_SAFE.w / 100) * SLIDE_W;
+  let bottom = top + (DEFAULT_SAFE.h / 100) * SLIDE_H;
+  const start = [left, top, right, bottom].join();
+  for (const e of deco ?? []) {
+    if (e.kind === "text" || e.w * e.h >= SLIDE_W * SLIDE_H * 0.06) continue;
+    if (e.y + e.h <= SLIDE_H * 0.22) top = Math.max(top, e.y + e.h + 0.12);
+    else if (e.y >= SLIDE_H * 0.78) bottom = Math.min(bottom, e.y - 0.12);
+    else if (e.x + e.w <= SLIDE_W * 0.2) left = Math.max(left, e.x + e.w + 0.15);
+    else if (e.x >= SLIDE_W * 0.8) right = Math.min(right, e.x - 0.15);
+  }
+  if ([left, top, right, bottom].join() === start) return undefined;
+  return { x: (left / SLIDE_W) * 100, y: (top / SLIDE_H) * 100, w: ((right - left) / SLIDE_W) * 100, h: ((bottom - top) / SLIDE_H) * 100 };
+}
+
+/** Titul sarlavhasi ostidagi (yoki pastki qismidagi) ingichka gorizontal chiziq. */
+function ruleUnder(box: Box, deco: readonly DeckElement[] | undefined): Box | undefined {
+  return (deco ?? []).find(
+    (e) => e.kind === "rect" && e.h <= 0.2 && e.w >= 0.3 && e.w < box.w + 0.5 && e.x < box.x + box.w && e.x + e.w > box.x && e.y > box.y + 1 && e.y < box.y + box.h + 0.8,
+  );
+}
+
+/** Avtomatik hudud: ramka ichi, aks holda chetdagi bezaklardan nari. */
+export const autoSafe = (deco: readonly DeckElement[] | undefined): SafeArea | undefined => frameSafe(deco) ?? edgeSafe(deco);
 
 /** Admin bergan hudud; boʻlmasa fon ramkasidan avtomatik; boʻlmasa standart. */
 export function safeFor(theme: DeckTheme, cover: boolean): SafeArea {
@@ -101,9 +133,10 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const panel = !cover ? theme.premium?.content.panel : undefined;
   if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });
   const coverTitleBox = cover && theme.premium ? theme.premium.cover.titleBox : undefined;
-  def.render(slide.data, kit, coverTitleBox ? { coverTitleBox } : {});
+  const coverRule = coverTitleBox ? ruleUnder(coverTitleBox, role?.deco) : undefined;
+  def.render(slide.data, kit, coverTitleBox ? { coverTitleBox, ...(coverRule ? { coverRule } : {}) } : {});
   // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).
-  const framed = !theme.design?.safe && autoSafe(theme.premium?.content.deco) !== undefined;
+  const framed = !theme.design?.safe && frameSafe(theme.premium?.content.deco) !== undefined;
   if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });
   return { background: role?.bg ?? theme.bg, elements: [...elements, ...kit.elements], warnings: kit.warnings };
 }

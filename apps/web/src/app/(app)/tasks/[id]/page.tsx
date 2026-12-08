@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-import { formatSom, type DeckData, type EssayResult, type SummaryResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
+import { formatSom, type AnyDeck, type EssayResult, type SummaryResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { usePreferences } from "@/components/preferences";
@@ -22,7 +22,7 @@ function Result({ job }: { job: JobDetailDto }) {
   if (!job.result) return null;
   switch (job.service) {
     case "presentation":
-      return <DeckView jobId={job.id} deck={job.result as DeckData} />;
+      return <DeckView jobId={job.id} deck={job.result as unknown as AnyDeck} />;
     case "essay":
       return <EssayView result={job.result as EssayResult} />;
     case "referat":

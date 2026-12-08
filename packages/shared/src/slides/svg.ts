@@ -12,6 +12,10 @@ export interface SvgOptions {
   math?: (tex: string, color: string) => string | null;
   /** 1 duym necha piksel */
   scale?: number;
+  /** Eski taqdimotlardagi slayd rasmi (URL); yoʻq boʻlsa rangli joy */
+  image?: string | null;
+  /** true: kenglik/balandlik atributlarisiz (konteynerga moslashadi) */
+  fluid?: boolean;
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -64,10 +68,10 @@ function element(el: DeckElement, K: number, o: SvgOptions): string {
       return `<polygon points="${el.points.map(([px, py]) => `${x + px * w},${y + py * h}`).join(" ")}" fill="#${el.fill}" fill-opacity="${1 - (el.transparency ?? 0) / 100}"/>`;
     case "picture": {
       const href = o.asset?.(el.asset);
-      return href ? `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" href="${href}"/>` : "";
+      return href ? `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" href="${esc(href)}"/>` : "";
     }
     case "image":
-      return "";
+      return o.image ? `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" href="${esc(o.image)}"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#888888" fill-opacity="0.25"/>`;
     case "math": {
       const svg = o.math?.(el.tex, el.color);
       return svg ? `<image x="${x}" y="${y}" width="${w}" height="${h}" href="data:image/svg+xml;base64,${toBase64(svg)}"/>` : "";
@@ -108,5 +112,6 @@ const toBase64 = (s: string): string => {
 export function layoutToSvg(layout: SlideLayout, o: SvgOptions = {}): string {
   const K = o.scale ?? 96;
   const body = layout.elements.map((el) => element(el, K, o)).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_W * K}" height="${SLIDE_H * K}" viewBox="0 0 ${SLIDE_W * K} ${SLIDE_H * K}"><rect width="100%" height="100%" fill="#${layout.background}"/>${body}</svg>`;
+  const size = o.fluid ? `style="display:block;width:100%;height:auto"` : `width="${SLIDE_W * K}" height="${SLIDE_H * K}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="0 0 ${SLIDE_W * K} ${SLIDE_H * K}"><rect width="100%" height="100%" fill="#${layout.background}"/>${body}</svg>`;
 }

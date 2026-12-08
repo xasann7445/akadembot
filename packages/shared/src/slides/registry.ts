@@ -60,6 +60,8 @@ export type SlideValues = Record<string, unknown>;
 export interface RenderCtx {
   /** Premium titul shablonidagi sarlavha joyi */
   coverTitleBox?: Box & { align: "left" | "center" | "right" };
+  /** Titul shablonida sarlavha ostidagi ingichka chiziq (boʻlsa taglavha uning ostiga tushadi) */
+  coverRule?: Box;
 }
 
 export interface SlideDef {
@@ -123,6 +125,17 @@ function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o:
   const pad = Math.min(0.22, boxes[0]!.w * 0.06);
   const parts = boxes.map((b) => {
     const inner = inset({ ...b, y: b.y + 0.08, h: b.h - 0.08 }, pad, pad * 0.8);
+    // Tor karta: raqam tepada, sarlavha uning ostida toʻliq kenglikda (soʻz boʻlinmasin).
+    if (o.numbered && inner.w < 2.6) {
+      const badge = Math.min(0.45, inner.w * 0.2);
+      const headH = Math.min(inner.h * 0.26, 0.8);
+      const hy = inner.y + badge + 0.1;
+      return {
+        head: { x: inner.x, y: hy, w: inner.w, h: headH },
+        body: { x: inner.x, y: hy + headH + 0.06, w: inner.w, h: inner.y + inner.h - (hy + headH + 0.06) },
+        badge: { x: inner.x, y: inner.y, w: badge, h: badge },
+      };
+    }
     const headH = Math.min(inner.h * 0.32, 0.95);
     const badge = o.numbered ? Math.min(0.5, headH * 0.75, inner.w * 0.2) : 0;
     const shift = badge ? badge + 0.15 : 0;
@@ -201,6 +214,33 @@ function noteBox(k: Kit, b: Box, note: string) {
 
 // ---------- turlar ----------
 
+/**
+ * Premium titul (va rahmat): shablondagi sarlavha joyi. Sarlavha ostida chiziq boʻlsa, sarlavha chiziqdan yuqorida,
+ * taglavha va muallif qatorlari chiziq ostida. Matn sarlavha joyidan uzoqlashmaydi (fon bezagi ustiga tushmasin).
+ */
+function coverBoxes(box: Box, rule: Box | undefined, area: Box, hasSub: boolean, metaCount: number): { title: Box; sub?: Box; meta?: Box } {
+  const metaH = metaCount ? Math.min(1.1, 0.4 * metaCount) : 0;
+  const subH = hasSub ? 0.85 : 0;
+  const areaBottom = area.y + area.h;
+  if (rule && rule.y - box.y >= 1) {
+    const title = { x: box.x, y: box.y, w: box.w, h: rule.y - 0.08 - box.y };
+    const y = rule.y + rule.h + 0.12;
+    const bottom = Math.min(areaBottom, y + subH + metaH + 0.1);
+    const sub = subH ? { x: box.x, y, w: box.w, h: Math.max(0.5, Math.min(subH, bottom - metaH - y)) } : undefined;
+    const meta = metaH ? { x: box.x, y: Math.max(y + (sub?.h ?? 0), bottom - metaH), w: box.w, h: metaH } : undefined;
+    return { title, ...(sub ? { sub } : {}), ...(meta ? { meta } : {}) };
+  }
+  // Pastdan yuqoriga: muallif qatorlari, taglavha, qolgani sarlavhaga.
+  const bottom = Math.min(areaBottom, box.y + box.h + 0.8);
+  const titleH = Math.max(1, Math.min(box.h, bottom - box.y - metaH - subH - 0.2));
+  const y = box.y + titleH + 0.1;
+  return {
+    title: { x: box.x, y: box.y, w: box.w, h: titleH },
+    ...(subH ? { sub: { x: box.x, y, w: box.w, h: Math.max(0.5, Math.min(subH, bottom - metaH - y)) } } : {}),
+    ...(metaH ? { meta: { x: box.x, y: bottom - metaH, w: box.w, h: metaH } } : {}),
+  };
+}
+
 const defs: SlideDef[] = [
   {
     kind: "title",
@@ -214,17 +254,10 @@ const defs: SlideDef[] = [
       const meta = LS(d.meta).slice(0, 3);
       const box = ctx.coverTitleBox;
       if (box) {
-        // Shablondagi sarlavha joyi; taglavha va muallif qatorlari uning ostida (slayddan chiqmaydi).
-        // Matn shablondagi sarlavha joyidan uzoqlashmaydi (fon bezagi ustiga tushmasin).
-        const bottom = Math.min(k.area.y + k.area.h, box.y + box.h + 0.8);
-        // Pastdan yuqoriga: muallif qatorlari, taglavha, qolgani sarlavhaga.
-        const metaH = meta.length ? Math.min(1.1, 0.4 * meta.length) : 0;
-        const subH = S(d.subtitle) ? 0.85 : 0;
-        const titleH = Math.max(1, Math.min(box.h, bottom - box.y - metaH - subH - 0.2));
-        k.text([S(d.title)], { x: box.x, y: box.y, w: box.w, h: titleH }, { max: 54, min: 24, bold: true, color: k.p.title, font: k.fonts.head, align: box.align, valign: "middle", label: "title" });
-        const y = box.y + titleH + 0.1;
-        if (subH) k.text([S(d.subtitle)], { x: box.x, y, w: box.w, h: Math.max(0.5, Math.min(subH, bottom - metaH - y)) }, { max: 24, min: 14, color: k.p.text, align: box.align, label: "subtitle" });
-        if (metaH) k.text(meta, { x: box.x, y: bottom - metaH, w: box.w, h: metaH }, { max: 16, min: 11, color: k.p.text, align: box.align, valign: "bottom", label: "meta" });
+        const c = coverBoxes(box, ctx.coverRule, k.area, Boolean(S(d.subtitle)), meta.length);
+        k.text([S(d.title)], c.title, { max: 54, min: 24, bold: true, color: k.p.title, font: k.fonts.head, align: box.align, valign: "middle", label: "title" });
+        if (c.sub) k.text([S(d.subtitle)], c.sub, { max: 24, min: 14, color: k.p.text, align: box.align, label: "subtitle" });
+        if (c.meta) k.text(meta, c.meta, { max: 16, min: 11, color: k.p.text, align: box.align, valign: "bottom", label: "meta" });
         return;
       }
       const a = k.area;
@@ -1060,11 +1093,16 @@ const defs: SlideDef[] = [
     render(d, k, ctx) {
       const box = ctx.coverTitleBox;
       const a = k.area;
-      const align = box?.align ?? "center";
-      const main = box ? { x: box.x, y: box.y, w: box.w, h: Math.max(1.2, Math.min(box.h, a.y + a.h - box.y - 1.2)) } : { x: a.x, y: a.y + a.h * 0.25, w: a.w, h: a.h * 0.35 };
-      k.text([S(d.title)], main, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align, valign: "middle", label: "title" });
+      if (box) {
+        const c = coverBoxes(box, ctx.coverRule, a, Boolean(S(d.subtitle)), 0);
+        k.text([S(d.title)], c.title, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: box.align, valign: "middle", label: "title" });
+        if (c.sub) k.text([S(d.subtitle)], c.sub, { max: 22, min: 14, color: k.p.text, align: box.align, label: "subtitle" });
+        return;
+      }
+      const main = { x: a.x, y: a.y + a.h * 0.25, w: a.w, h: a.h * 0.35 };
+      k.text([S(d.title)], main, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "middle", label: "title" });
       const y = main.y + main.h + 0.15;
-      k.text([S(d.subtitle)], { x: main.x, y, w: main.w, h: Math.min(1, a.y + a.h - y) }, { max: 22, min: 14, color: k.p.text, align, label: "subtitle" });
+      k.text([S(d.subtitle)], { x: main.x, y, w: main.w, h: Math.min(1, a.y + a.h - y) }, { max: 22, min: 14, color: k.p.text, align: "center", label: "subtitle" });
     },
     toList: (d) => ({ title: S(d.title), bullets: [S(d.subtitle)].filter(Boolean) }),
   },

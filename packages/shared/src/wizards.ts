@@ -181,8 +181,8 @@ export const presentationWizard: WizardConfig = {
           priceKey: "price.presentation.standard",
           features: [
             l("Tayyor dizayn shablonlari", "Готовые шаблоны дизайна", "Ready-made design templates"),
-            l("AI matni va rasmlari (har 2–3 slaydga bitta rasm)", "Текст ИИ и фото (одно на 2–3 слайда)", "AI text and photos (one per 2–3 slides)"),
-            l("Asosiy slayd turlari: reja, roʻyxat, ikki ustun, raqamlar", "Базовые слайды: план, список, две колонки, цифры", "Core slides: outline, list, two columns, numbers"),
+            l("Mavzuga mos 37 xil slayd turi: kartalar, taqqoslash, vaqt chizigʻi, diagrammalar", "37 типов слайдов под тему: карточки, сравнение, таймлайн, диаграммы", "37 slide types picked for the topic: cards, comparisons, timelines, charts"),
+            l("Reja, xulosa va «Rahmat» slaydlari", "Слайды плана, выводов и «Спасибо»", "Outline, summary and thank-you slides"),
             l("Bonus balans bilan toʻlash mumkin", "Можно оплатить бонусами", "Bonus balance accepted"),
           ],
         }),
@@ -190,9 +190,8 @@ export const presentationWizard: WizardConfig = {
           priceKey: "price.presentation.premium",
           features: [
             l("Alohida Premium shablonlar", "Эксклюзивные Premium-шаблоны", "Exclusive Premium templates"),
-            l("Yangi slaydlar: vaqt chizigʻi, taqqoslash jadvali, iqtibos, jarayon bosqichlari", "Новые слайды: таймлайн, таблица сравнения, цитата, этапы процесса", "New slides: timeline, comparison table, quote, process steps"),
-            l("Deyarli har slaydda rasm", "Фото почти на каждом слайде", "A photo on almost every slide"),
-            l("Batafsil matn va ma'ruzachi izohlari", "Подробный текст и заметки докладчика", "Detailed text and speaker notes"),
+            l("Har doim batafsil matn", "Всегда подробный текст", "Always detailed text"),
+            l("Har slaydga toʻliq maʼruzachi izohi (3–5 gap)", "Полные заметки докладчика к каждому слайду (3–5 предложений)", "Full speaker notes for every slide (3–5 sentences)"),
             l("Faqat asosiy balansdan (bonus ishlamaydi)", "Только с основного баланса (бонусы не действуют)", "Paid balance only (bonus not accepted)"),
           ],
         }),
