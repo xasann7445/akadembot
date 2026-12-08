@@ -35,3 +35,26 @@ export const contrast = (a: string, b: string): number => {
 export const readableOn = (bg: string, light = "FFFFFF", dark = "1A1A1A"): string => (contrast(light, bg) >= contrast(dark, bg) ? light : dark);
 
 export const isHex = (v: unknown): v is string => typeof v === "string" && /^[0-9A-Fa-f]{6}$/.test(v);
+
+/** Toʻyinganlik (0..1): kulrang ~0, yorqin rang ~1. */
+export const saturation = (hex: string): number => {
+  const c = rgb(hex).map((v) => v / 255);
+  const max = Math.max(...c);
+  const min = Math.min(...c);
+  return max === 0 ? 0 : (max - min) / max;
+};
+
+/** Ikki rang orasidagi masofa (0..765). */
+export const distance = (a: string, b: string): number => {
+  const x = rgb(a);
+  const y = rgb(b);
+  return x.reduce((s, v, i) => s + Math.abs(v - y[i]!), 0);
+};
+
+/** Fon ustida koʻrinadigan qilib rangni (kerak boʻlsa) toʻqroq/ochroq qiladi: kontrast kamida `min`. */
+export const visibleOn = (color: string, bg: string, min = 2.2): string => {
+  const toward = luminance(bg) > 0.4 ? "000000" : "FFFFFF";
+  let c = color;
+  for (let t = 0.15; contrast(c, bg) < min && t <= 0.9; t += 0.15) c = mix(color, toward, t);
+  return c;
+};

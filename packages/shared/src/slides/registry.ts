@@ -1,5 +1,5 @@
 import type { Box } from "../deck.js";
-import { mix, readableOn } from "./color.js";
+import { mix, readableOn, visibleOn } from "./color.js";
 import { bool, index, list, num, obj, text, type Field, type FieldIssue } from "./fields.js";
 import { cols, grid, inset, rows, type Kit } from "./kit.js";
 
@@ -147,10 +147,12 @@ function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o:
   });
   const headSize = k.commonSize(parts.map((p, i) => ({ lines: [items[i]!.head], box: p.head, bold: true })), o.headMax ?? 22, 14);
   const bodySize = k.commonSize(parts.map((p, i) => ({ lines: [items[i]!.body], box: p.body })), o.bodyMax ?? 19, 14);
+  k.columns(boxes);
   boxes.forEach((b, i) => {
-    k.card(b);
+    // Har karta navbatdagi urgʻu rangida: tepadagi chiziq va raqamli doira.
+    k.card(b, { bar: k.acc(i) });
     const p = parts[i]!;
-    if (p.badge) k.badge(p.badge, String(i + 1), k.p.accent, k.p.onAccent, 18);
+    if (p.badge) k.badge(p.badge, String(i + 1), k.acc(i), k.on(k.acc(i)), 18);
     k.text([items[i]!.head], p.head, { max: headSize, min: Math.min(headSize, 14), bold: true, color: k.p.title, font: k.fonts.head, valign: "middle", label: "card.head" });
     k.text([items[i]!.body], p.body, { max: bodySize, min: Math.min(bodySize, 14), label: "card.body" });
   });
@@ -158,12 +160,19 @@ function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o:
 
 /** Ustun: rangli sarlavha lentasi va bandlar. */
 function column(k: Kit, b: Box, head: string, items: string[], fill: string, size: { head: number; body: number }, badge?: string) {
-  k.card(b, { bar: false });
   const headH = Math.min(0.95, b.h * 0.2);
-  k.rect({ x: b.x, y: b.y, w: b.w, h: headH }, fill, { radius: 0.1 });
   const bx = badge ? headH * 0.62 : 0;
-  if (badge) k.badge({ x: b.x + 0.18, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, mix(fill, "FFFFFF", 0.85), fill, 22);
-  k.text([head], { x: b.x + 0.2 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.4 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: readable(fill, k), font: k.fonts.head, valign: "middle", label: "column.head" });
+  if (k.style.clean) {
+    // Toza: sarlavha urgʻu rangidagi matn, ostida shu rangdagi chiziq; fon lentasi yoʻq.
+    if (badge) k.badge({ x: b.x + 0.1, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, fill, k.on(fill), 22);
+    k.text([head], { x: b.x + 0.12 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.24 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: fill, font: k.fonts.head, valign: "middle", label: "column.head" });
+    k.rect({ x: b.x + 0.1, y: b.y + headH, w: b.w - 0.2, h: 0.05 }, fill);
+  } else {
+    k.card(b, { bar: false });
+    k.rect({ x: b.x, y: b.y, w: b.w, h: headH }, fill, { radius: 0.1 });
+    if (badge) k.badge({ x: b.x + 0.18, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, mix(fill, "FFFFFF", 0.85), fill, 22);
+    k.text([head], { x: b.x + 0.2 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.4 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: readable(fill, k), font: k.fonts.head, valign: "middle", label: "column.head" });
+  }
   k.text(items, inset({ x: b.x, y: b.y + headH, w: b.w, h: b.h - headH }, 0.22, 0.2), { max: size.body, min: 14, bullet: true, label: "column.items" });
 }
 
@@ -189,7 +198,7 @@ function numberedRows(k: Kit, b: Box, items: string[], o: { columns?: number; ma
   items.forEach((t, i) => {
     const r = boxes[i]!;
     k.rect(r, k.p.surface, { radius: 0.1 });
-    k.badge({ x: r.x + 0.14, y: r.y + (r.h - badge) / 2, w: badge, h: badge }, o.mark ? o.mark(i) : String(i + 1), k.p.accent, k.p.onAccent, 20);
+    k.badge({ x: r.x + 0.14, y: r.y + (r.h - badge) / 2, w: badge, h: badge }, o.mark ? o.mark(i) : String(i + 1), k.acc(i), k.on(k.acc(i)), 20);
     k.text([t], textBox(r), { max: size, min: Math.min(14, size), valign: "middle", label: "row" });
   });
 }
@@ -262,12 +271,18 @@ const defs: SlideDef[] = [
         if (c.meta) k.text(meta, c.meta, { max: 16, min: 11, color: k.p.text, align: box.align, valign: "bottom", label: "meta" });
         return;
       }
+      // Xavfsiz hudud ichida markazda: sarlavha, urgʻu chizigʻi, taglavha; muallif qatorlari pastda.
       const a = k.area;
-      const [t, sub, m] = rows(a, 3, 0.15, [0.55, 0.2, 0.25]);
-      k.text([S(d.title)], t!, { max: 50, min: 26, bold: true, color: k.p.title, font: k.fonts.head, valign: "bottom", label: "title" });
-      k.rect({ x: a.x + 0.02, y: sub!.y - 0.08, w: 1.4, h: 0.08 }, k.p.accent);
-      k.text([S(d.subtitle)], { ...sub!, y: sub!.y + 0.1 }, { max: 24, min: 14, label: "subtitle" });
-      k.text(meta, m!, { max: 16, min: 12, valign: "bottom", label: "meta" });
+      const metaH = meta.length ? Math.min(a.h * 0.22, 0.4 * meta.length + 0.1) : 0;
+      const titleBox = { x: a.x, y: a.y + a.h * 0.06, w: a.w, h: a.h * 0.44 };
+      k.text([S(d.title)], titleBox, { max: 50, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "bottom", label: "title" });
+      const barY = titleBox.y + titleBox.h + 0.12;
+      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent);
+      const subY = barY + 0.25;
+      const subH = Math.max(0.6, Math.min(1.3, a.y + a.h - metaH - 0.3 - subY));
+      k.text([S(d.subtitle)], { x: a.x + a.w * 0.08, y: subY, w: a.w * 0.84, h: subH }, { max: 26, min: 14, align: "center", label: "subtitle" });
+      // Muallif qatorlari taglavha ostida (hudud pastidagi bezakka tushmaydi).
+      if (meta.length) k.text(meta, { x: a.x, y: subY + subH + 0.2, w: a.w, h: metaH }, { max: 16, min: 12, align: "center", label: "meta" });
     },
     toList: (d) => ({ title: S(d.title), bullets: [S(d.subtitle)].filter(Boolean) }),
   },
@@ -402,7 +417,8 @@ const defs: SlideDef[] = [
       const sides = [O(d.left), O(d.right)];
       const boxes = cols(b, 2, b.w * 0.035);
       const body = listSize(k, sides.map((s, i) => ({ items: LS(s.items), box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 20);
-      sides.forEach((s, i) => column(k, boxes[i]!, S(s.head), LS(s.items), i === 0 ? k.p.accent : k.p.accent2, { head: 22, body }));
+      k.columns(boxes);
+      sides.forEach((s, i) => column(k, boxes[i]!, S(s.head), LS(s.items), k.acc(i), { head: 22, body }));
     },
     toList: (d) => ({ title: S(d.title), bullets: [O(d.left), O(d.right)].map((s) => pair(S(s.head), LS(s.items).join("; "))) }),
   },
@@ -417,8 +433,9 @@ const defs: SlideDef[] = [
       const b = k.heading(S(d.title));
       const list3 = LO(d.columns);
       const boxes = cols(b, list3.length, b.w * 0.025);
-      const fills = [k.p.accent, k.p.accent2, mix(k.p.accent, k.p.accent2, 0.5)];
+      const fills = k.p.accents.length >= 3 ? [0, 1, 2].map((i) => k.acc(i)) : [k.p.accent, k.p.accent2, mix(k.p.accent, k.p.accent2, 0.5)];
       const body = listSize(k, list3.map((c, i) => ({ items: LS(c.items), box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 19);
+      k.columns(boxes);
       list3.forEach((c, i) => column(k, boxes[i]!, S(c.head), LS(c.items), fills[i]!, { head: 20, body }));
     },
     toList: (d) => ({ title: S(d.title), bullets: LO(d.columns).map((c) => pair(S(c.head), LS(c.items).join("; "))) }),
@@ -435,8 +452,9 @@ const defs: SlideDef[] = [
       const boxes = cols(b, 2, b.w * 0.035);
       const groups = [LS(d.pros), LS(d.cons)];
       const body = listSize(k, groups.map((items, i) => ({ items, box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 20);
-      column(k, boxes[0]!, S(d.prosHead), groups[0]!, "2E8B57", { head: 22, body }, "+");
-      column(k, boxes[1]!, S(d.consHead), groups[1]!, "C0392B", { head: 22, body }, "−");
+      k.columns(boxes);
+      column(k, boxes[0]!, S(d.prosHead), groups[0]!, visibleOn("2E8B57", k.p.bg, 3), { head: 22, body }, "+");
+      column(k, boxes[1]!, S(d.consHead), groups[1]!, visibleOn("C0392B", k.p.bg, 3), { head: 22, body }, "−");
     },
     toList: (d) => ({ title: S(d.title), bullets: [pair(S(d.prosHead), LS(d.pros).join("; ")), pair(S(d.consHead), LS(d.cons).join("; "))] }),
   },
@@ -483,7 +501,7 @@ const defs: SlideDef[] = [
       const groups = [LS(d.before), LS(d.after)];
       const body = listSize(k, groups.map((items, i) => ({ items, box: { ...[l!, r!][i]!, y: l!.y + 0.95, h: l!.h - 0.95 } })), 20);
       column(k, l!, S(d.beforeHead), groups[0]!, mix(k.p.text, k.p.bg, 0.35), { head: 22, body });
-      column(k, r!, S(d.afterHead), groups[1]!, k.p.accent, { head: 22, body });
+      column(k, r!, S(d.afterHead), groups[1]!, k.acc(1), { head: 22, body });
       const ah = Math.min(0.9, m!.w * 0.9);
       chevron(k, { x: m!.x + (m!.w - ah * 0.9) / 2, y: m!.y + (m!.h - ah) / 2, w: ah * 0.9, h: ah }, k.p.accent2);
     },
@@ -509,7 +527,7 @@ const defs: SlideDef[] = [
       ev.forEach((e, i) => {
         const s = slots[i]!;
         const dot = 0.34;
-        k.ellipse({ x: s.x + (s.w - dot) / 2, y: lineY - dot / 2, w: dot, h: dot }, i % 2 ? k.p.accent2 : k.p.accent, { stroke: { color: k.p.bg, width: 2 } });
+        k.ellipse({ x: s.x + (s.w - dot) / 2, y: lineY - dot / 2, w: dot, h: dot }, k.acc(i), { stroke: { color: k.p.bg, width: 2 } });
         k.text([S(e.date)], dateBox(s), { max: dateSize, min: Math.min(16, dateSize), bold: true, color: k.p.accent, font: k.fonts.head, align: "center", valign: "bottom", label: "date" });
         k.text([S(e.text)], textBox(s), { max: textSize, min: Math.min(14, textSize), align: "center", label: "event" });
       });
@@ -587,7 +605,7 @@ const defs: SlideDef[] = [
       if (center) k.text([center], { x: cx - r * 0.62, y: cy - r * 0.4, w: r * 1.24, h: r * 0.8 }, { max: 22, min: 14, bold: true, color: k.p.title, align: "center", valign: "middle", label: "center" });
       steps.forEach((_, i) => {
         const ang = -Math.PI / 2 + (2 * Math.PI * i) / steps.length;
-        k.badge({ x: cx + r * Math.cos(ang) - node / 2, y: cy + r * Math.sin(ang) - node / 2, w: node, h: node }, String(i + 1), i % 2 ? k.p.accent2 : k.p.accent);
+        k.badge({ x: cx + r * Math.cos(ang) - node / 2, y: cy + r * Math.sin(ang) - node / 2, w: node, h: node }, String(i + 1), k.acc(i), k.on(k.acc(i)));
       });
       const listBox = { x: b.x + b.w * 0.46, y: b.y, w: b.w * 0.54, h: b.h };
       const lines = rows(listBox, steps.length, Math.min(0.12, b.h * 0.02));
@@ -595,7 +613,7 @@ const defs: SlideDef[] = [
       steps.forEach((s, i) => {
         const l = lines[i]!;
         const dot = Math.min(0.42, l.h * 0.7);
-        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), i % 2 ? k.p.accent2 : k.p.accent, k.p.onAccent, 16);
+        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.acc(i), k.on(k.acc(i)), 16);
         k.text([pair(S(s.head), S(s.text))], { ...l, x: l.x + 0.6, w: l.w - 0.6 }, { max: size, min: Math.min(14, size), valign: "middle", label: "step" });
       });
     },
@@ -852,7 +870,7 @@ const defs: SlideDef[] = [
       qs.forEach((q, i) => {
         const bx = boxes[i]!;
         k.card(bx, { bar: false });
-        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - icon) / 2, w: icon, h: icon }, "?", i % 2 ? k.p.accent2 : k.p.accent, k.p.onAccent, 26);
+        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - icon) / 2, w: icon, h: icon }, "?", k.acc(i), k.on(k.acc(i)), 26);
         k.text([q], tb(bx), { max: size, min: Math.min(14, size), valign: "middle", label: "question" });
       });
     },
@@ -1101,10 +1119,13 @@ const defs: SlideDef[] = [
         if (c.sub) k.text([S(d.subtitle)], c.sub, { max: 22, min: 14, color: k.p.text, align: box.align, label: "subtitle" });
         return;
       }
-      const main = { x: a.x, y: a.y + a.h * 0.25, w: a.w, h: a.h * 0.35 };
-      k.text([S(d.title)], main, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "middle", label: "title" });
-      const y = main.y + main.h + 0.15;
-      k.text([S(d.subtitle)], { x: main.x, y, w: main.w, h: Math.min(1, a.y + a.h - y) }, { max: 22, min: 14, color: k.p.text, align: "center", label: "subtitle" });
+      // Xavfsiz hudud markazida: sarlavha, urgʻu chizigʻi, taglavha.
+      const main = { x: a.x, y: a.y + a.h * 0.18, w: a.w, h: a.h * 0.34 };
+      k.text([S(d.title)], main, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "bottom", label: "title" });
+      const barY = main.y + main.h + 0.12;
+      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent);
+      const y = barY + 0.25;
+      k.text([S(d.subtitle)], { x: main.x + a.w * 0.08, y, w: main.w * 0.84, h: Math.min(1.2, a.y + a.h - y) }, { max: 22, min: 14, color: k.p.text, align: "center", label: "subtitle" });
     },
     toList: (d) => ({ title: S(d.title), bullets: [S(d.subtitle)].filter(Boolean) }),
   },

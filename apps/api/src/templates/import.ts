@@ -41,7 +41,7 @@ interface Run {
 }
 let run: Run;
 const tick = () => {
-  if (Date.now() > run.deadline) throw new ImportError("import_timeout");
+  if (run && Date.now() > run.deadline) throw new ImportError("import_timeout");
 };
 
 const EMU = 914400;
@@ -635,6 +635,40 @@ async function imageLook(asset: string): Promise<{ color: string; busy: boolean 
   return { color: [r, g, b].map((v) => v!.toString(16).padStart(2, "0")).join("").toUpperCase(), busy: spread > 22 };
 }
 
+/**
+ * Fon bezaklarining yorqin ranglari (urgʻu ranglari avtomatik shulardan olinadi): rasmlarning toʻyingan piksellari
+ * va rangli shakllar, egallagan maydoni boʻyicha. Bir-biriga yaqin ranglar birlashadi; 5 tagacha.
+ */
+export async function decoPalette(deco: DeckElement[], fileOf: (asset: string) => string | undefined): Promise<string[]> {
+  const weight = new Map<string, number>();
+  const addColor = (r: number, g: number, b: number, wt: number) => {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (max < 60 || max > 250 || (max - min) / max < 0.35) return;
+    const key = [r, g, b].map((v) => Math.min(255, Math.round(v / 32) * 32 + 16).toString(16).padStart(2, "0")).join("").toUpperCase();
+    weight.set(key, (weight.get(key) ?? 0) + wt);
+  };
+  for (const e of deco) {
+    if (e.kind === "picture" && e.asset) {
+      const file = fileOf(e.asset);
+      if (!file) continue;
+      tick();
+      const { data, info } = await sharp(file).resize(24, 24, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const px = (e.w * e.h) / (info.width * info.height);
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3]! > 200) addColor(data[i]!, data[i + 1]!, data[i + 2]!, px);
+    } else if ("fill" in e && typeof e.fill === "string" && /^[0-9A-F]{6}$/i.test(e.fill)) {
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(e.fill!.slice(i, i + 2), 16));
+      addColor(r!, g!, b!, e.w * e.h);
+    }
+  }
+  const out: string[] = [];
+  for (const [c] of [...weight.entries()].sort((a, b) => b[1] - a[1])) {
+    if (out.every((o) => dist(o, c) > 110)) out.push(c);
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
 /** Yozuv turadigan joyning haqiqiy foni: ustidagi yirik shakl yoki rasm rangi. */
 async function effectiveBg(bg: string, deco: DeckElement[], region: Region): Promise<{ color: string; busy: boolean }> {
   let cur = bg;
@@ -914,6 +948,7 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
   for (const t of fontsOf(contentInfo).filter((t) => t.size < 40)) bodyCount.set(mapFont(t.font, "body"), (bodyCount.get(mapFont(t.font, "body")) ?? 0) + t.text.length);
   const bodyFont = [...bodyCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? headFont;
 
+  const palette = await decoPalette([...design.content.deco, ...design.cover.deco], (asset) => run.files.get(asset));
   const result: DeckTheme = {
     id,
     name: options.name,
@@ -928,6 +963,7 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
     bodyFont,
     decor: "premium",
     premium: design,
+    ...(palette.length ? { palette } : {}),
     previews: [1, 2, 3].map((n) => options.previewUrl(n)),
   };
   return { theme: result, picked };

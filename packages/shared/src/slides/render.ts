@@ -1,6 +1,6 @@
-import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type Box, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
-import { DEFAULT_SAFE, clampSafe, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
-import { contrast, isHex, mix, readableOn } from "./color.js";
+import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
+import { DEFAULT_SAFE, clampSafe, deckFont, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
+import { contrast, distance, isHex, mix, readableOn, saturation, visibleOn } from "./color.js";
 import { checkField, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
 import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
@@ -35,29 +35,61 @@ export const deckTheme = (deck: AnyDeck): DeckTheme => deck.themeData ?? findDec
 
 // ---------- dizayn ----------
 
+/** Kontent ortidagi panel: faqat admin yoqsa (fon juda rang-barang boʻlganda). Rangi fonga qarab. */
+export function panelFor(theme: DeckTheme): { color: string; transparency: number } | undefined {
+  if (!theme.design?.panel) return undefined;
+  const imported = theme.premium?.content.panel;
+  if (imported) return imported;
+  const bg = theme.premium?.content.bg ?? theme.bg;
+  return contrast("FFFFFF", bg) < 2 ? { color: "FFFFFF", transparency: 12 } : { color: mix(bg, "000000", 0.55), transparency: 8 };
+}
+
+/** Fon bezaklaridagi yorqin ranglar (urgʻu ranglari avtomatik olinadi). */
+function decoColors(theme: DeckTheme): string[] {
+  const deco = [...(theme.premium?.content.deco ?? []), ...(theme.premium?.cover.deco ?? [])];
+  const fills = deco.flatMap((e) => ("fill" in e && typeof e.fill === "string" && isHex(e.fill) ? [e.fill.toUpperCase()] : []));
+  return [...new Set([...(theme.palette ?? []), ...fills])].filter((c) => isHex(c) && saturation(c) > 0.35);
+}
+
 /** Titul/rahmat yoki kontent slaydi ranglari; admin bergan matn, sarlavha va urgʻu ranglari ustun. */
 export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
   const role = theme.premium ? (cover ? theme.premium.cover : theme.premium.content) : undefined;
   const base = role ?? theme;
   const design = theme.design ?? {};
-  // Panel boʻlsa matn panel ustida oʻqiladi.
-  const bg = !cover && theme.premium?.content.panel ? theme.premium.content.panel.color : base.bg;
-  const title = isHex(design.title) ? design.title.toUpperCase() : base.title;
-  // Import ochiq fonda oq matn qoldirgan boʻlishi mumkin: matn deyarli koʻrinmasa, oʻqiladigan sarlavha rangi olinadi.
-  // (Fon rangi rasm ostida qolgan boʻlishi mumkin, shuning uchun faqat aniq holatda.)
-  const autoText = contrast(base.text, bg) < 1.5 && contrast(title, bg) >= 3 ? title : base.text;
-  const text = isHex(design.text) ? design.text.toUpperCase() : autoText;
-  const accent = isHex(design.accent) ? design.accent.toUpperCase() : base.accent;
+  // Panel (admin yoqqan boʻlsa) ustida matn panel rangida oʻqiladi; aks holda fonning oʻzida.
+  const panel = cover ? undefined : panelFor(theme);
+  const bg = panel ? panel.color : base.bg;
+  const fit = (c: string) => (contrast(c, bg) < 3 ? readableOn(bg) : c);
+  const title = isHex(design.title) ? design.title.toUpperCase() : fit(base.title);
+  // Import panel ustidagi matn rangini tanlagan boʻlishi mumkin: fonda koʻrinmasa, oʻqiladigan rang olinadi.
+  const text = isHex(design.text) ? design.text.toUpperCase() : fit(contrast(base.text, bg) < 1.5 && contrast(title, bg) >= 3 ? title : base.text);
+  // 2–3 urgʻu rangi: admin bergani; qolgani avtomatik — shablon ranglari va fon bezaklaridan,
+  // rangli (toʻyingan) ranglar kulrang/qoradan oldin; bir-biridan farqli va fonda koʻrinadigan.
+  const auto = [base.accent, base.accent2, ...decoColors(theme)].filter(isHex).map((c) => c.toUpperCase());
+  const ranked = [...auto.filter((c) => saturation(c) >= 0.3), ...auto.filter((c) => saturation(c) < 0.3)];
+  const accents: string[] = [];
+  const add = (c: string | undefined, force = false) => {
+    if (!c || !isHex(c) || accents.length >= 3) return;
+    const v = visibleOn(c.toUpperCase(), bg);
+    if (force || accents.every((a) => distance(a, v) > 90)) accents.push(v);
+  };
+  add(design.accent, true);
+  add(design.accent2, true);
+  add(design.accent3, true);
+  for (const c of ranked) add(c);
+  const accent = accents[0] ?? visibleOn(base.accent, bg);
+  const accent2 = accents[1] ?? visibleOn(base.accent2, bg);
   return {
     bg,
     surface: base.surface,
     title,
     text,
     accent,
-    accent2: base.accent2,
-    onAccent: isHex(design.accent) ? readableOn(accent) : base.onAccent,
+    accent2,
+    onAccent: readableOn(accent),
     muted: mix(text, bg, 0.3),
-    line: mix(text, bg, 0.7),
+    line: mix(text, bg, 0.65),
+    accents,
   };
 }
 
@@ -101,13 +133,6 @@ export function edgeSafe(deco: readonly DeckElement[] | undefined): SafeArea | u
   return { x: (left / SLIDE_W) * 100, y: (top / SLIDE_H) * 100, w: ((right - left) / SLIDE_W) * 100, h: ((bottom - top) / SLIDE_H) * 100 };
 }
 
-/** Titul sarlavhasi ostidagi (yoki pastki qismidagi) ingichka gorizontal chiziq. */
-function ruleUnder(box: Box, deco: readonly DeckElement[] | undefined): Box | undefined {
-  return (deco ?? []).find(
-    (e) => e.kind === "rect" && e.h <= 0.2 && e.w >= 0.3 && e.w < box.w + 0.5 && e.x < box.x + box.w && e.x + e.w > box.x && e.y > box.y + 1 && e.y < box.y + box.h + 0.8,
-  );
-}
-
 /** Avtomatik hudud: ramka ichi, aks holda chetdagi bezaklardan nari. */
 export const autoSafe = (deco: readonly DeckElement[] | undefined): SafeArea | undefined => frameSafe(deco) ?? edgeSafe(deco);
 
@@ -120,14 +145,10 @@ export function safeFor(theme: DeckTheme, cover: boolean): SafeArea {
   return clampSafe(autoSafe(role?.deco) ?? DEFAULT_SAFE, DEFAULT_SAFE);
 }
 
-/** Sarlavha qutisini hudud bilan kesadi; juda kichik qolsa undefined (sarlavha hudud boʻyicha oddiy joylashadi). */
-function clipBox<T extends { x: number; y: number; w: number; h: number }>(box: T, area: { x: number; y: number; w: number; h: number }): T | undefined {
-  const x = Math.max(box.x, area.x);
-  const y = Math.max(box.y, area.y);
-  const r = Math.min(box.x + box.w, area.x + area.w);
-  const b = Math.min(box.y + box.h, area.y + area.h);
-  if (r - x < 3 || b - y < 0.8) return undefined;
-  return { ...box, x, y, w: r - x, h: b - y };
+/** Sarlavha va matn shrifti: admin tanlagani yoki shablonniki — har doim oʻzbek/kirill harflari toʻliq shrift. */
+export function fontsFor(theme: DeckTheme): { head: string; body: string } {
+  const head = deckFont(theme.design?.headFont ?? theme.headFont);
+  return { head, body: deckFont(theme.design?.bodyFont ?? theme.bodyFont, head === "Ink Free" ? "Calibri" : head) };
 }
 
 export interface TypedLayout extends SlideLayout {
@@ -144,16 +165,14 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const area = areaOf(safeFor(theme, cover));
   // Mayda bezaklar (kontent foni): sarlavha ulardan chetlab oʻtadi.
   const obstacles = cover ? [] : (role?.deco ?? []).filter((e) => e.kind !== "text" && e.w * e.h < SLIDE_W * SLIDE_H * 0.05);
-  const kit = new Kit(p, { head: theme.headFont, body: theme.bodyFont, mono: "Consolas" }, area, (tex) => math[tex], obstacles);
+  const fonts = fontsFor(theme);
+  const kit = new Kit(p, { ...fonts, mono: "Consolas" }, area, (tex) => math[tex], obstacles);
   const elements: DeckElement[] = [...(role?.deco ?? [])];
-  const panel = !cover ? theme.premium?.content.panel : undefined;
+  const panel = cover ? undefined : panelFor(theme);
   if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });
-  // Admin xavfsiz hudud bergan boʻlsa, shablondagi sarlavha joyi shu hudud bilan kesiladi (hududdan chiqmaydi).
-  const adminSafe = cover ? (theme.design?.coverSafe ?? theme.design?.safe) : theme.design?.safe;
-  const templateBox = cover && theme.premium ? theme.premium.cover.titleBox : undefined;
-  const coverTitleBox = templateBox && adminSafe ? clipBox(templateBox, area) : templateBox;
-  const coverRule = coverTitleBox ? ruleUnder(coverTitleBox, role?.deco) : undefined;
-  def.render(slide.data, kit, coverTitleBox ? { coverTitleBox, ...(coverRule ? { coverRule } : {}) } : {});
+  // Titul va «Rahmat»: matn xavfsiz hudud ichida markazda (shablondagi sarlavha joyi ishlatilmaydi).
+  def.render(slide.data, kit, {});
+  kit.finish();
   // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).
   const framed = !theme.design?.safe && frameSafe(theme.premium?.content.deco) !== undefined;
   if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });

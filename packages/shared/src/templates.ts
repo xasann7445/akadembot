@@ -19,6 +19,8 @@ export interface DeckTheme {
   premium?: PremiumDesign;
   /** Premium: shablon tanlash ekranidagi 3 ta preview rasm (web/public/premium) */
   previews?: string[];
+  /** Fon bezaklarining yorqin ranglari (import): urgʻu ranglari admin bermasa shulardan olinadi */
+  palette?: string[];
   /** Yangi (turli) slaydlar uchun: matn ranglari va xavfsiz hudud. Admin oʻzgartiradi, yoʻq boʻlsa avtomatik. */
   design?: TemplateDesign;
 }
@@ -40,6 +42,47 @@ export interface TemplateDesign {
   text?: string;
   title?: string;
   accent?: string;
+  /** 2- va 3-urgʻu rangi: ustun va kartalar navbat bilan shu ranglarda. Berilmasa fondan avtomatik. */
+  accent2?: string;
+  accent3?: string;
+  /** Sarlavha va matn shrifti (FONT_OPTIONS dan) */
+  headFont?: string;
+  bodyFont?: string;
+  /** Kontent ortida panel (fon juda rang-barang boʻlsa). Standart: oʻchiq */
+  panel?: boolean;
+}
+
+/**
+ * Taqdimot shriftlari: Windows va Office da bor, oʻzbek lotin (oʻ, gʻ — U+02BB) va kirill (ў, қ, ғ, ҳ) harflari toʻliq.
+ * Tekshirilgan (fontTools, cmap). Century Gothic, Georgia, Trebuchet, Segoe Print, Comic Sans kabi shriftlarda ʻ yoki
+ * қ/ғ/ҳ yoʻq — PowerPoint ularni boshqa shriftdan oladi, shuning uchun roʻyxatda yoʻq.
+ * PDF (server, LibreOffice): Calibri, Arial, Times New Roman, Cambria — oʻlchami bir xil oʻrinbosarlar bilan aynan chiqadi.
+ */
+export const FONT_OPTIONS = [
+  { name: "Calibri", label: "Calibri", kind: "sans" },
+  { name: "Arial", label: "Arial", kind: "sans" },
+  { name: "Segoe UI", label: "Segoe UI", kind: "sans" },
+  { name: "Tahoma", label: "Tahoma", kind: "sans" },
+  { name: "Candara", label: "Candara", kind: "sans" },
+  { name: "Corbel", label: "Corbel", kind: "sans" },
+  { name: "Bahnschrift", label: "Bahnschrift", kind: "sans" },
+  { name: "Cambria", label: "Cambria (serif)", kind: "serif" },
+  { name: "Times New Roman", label: "Times New Roman (serif)", kind: "serif" },
+  { name: "Ink Free", label: "Ink Free (qoʻlyozma)", kind: "hand" },
+] as const;
+export type FontName = (typeof FONT_OPTIONS)[number]["name"];
+export const FONT_NAMES: readonly string[] = FONT_OPTIONS.map((f) => f.name);
+
+const SERIF = /georgia|times|cambria|constantia|garamond|palatino|book|serif|playfair|lora|merriweather|prata/i;
+const HAND = /print|script|ink|comic|hand|brush|marker|gabriola/i;
+
+/** Slaydga yoziladigan shrift: roʻyxatda boʻlsa oʻzi, aks holda harflari toʻliq oʻxshash shrift. */
+export function deckFont(font: string | undefined, fallback = "Calibri"): string {
+  if (!font) return fallback;
+  if (FONT_NAMES.includes(font) || font === "Consolas") return font;
+  if (HAND.test(font)) return "Ink Free";
+  if (SERIF.test(font)) return "Cambria";
+  return fallback;
 }
 
 export const DEFAULT_SAFE: SafeArea = { x: 5, y: 7, w: 90, h: 86 };

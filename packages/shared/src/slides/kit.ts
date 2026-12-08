@@ -1,4 +1,5 @@
 import { MIN_FONT, SLIDE_H, SLIDE_W, charsPerLine, textHeight, type Box, type ChartSpec, type DeckElement } from "../deck.js";
+import { readableOn } from "./color.js";
 
 /** pptx matn qutisining ichki chekinishi (yuqori + past 2 pt) va kichik zaxira. */
 const PAD = 0.05;
@@ -20,7 +21,18 @@ export interface Palette {
   muted: string;
   /** Ingichka chiziqlar, hoshiyalar */
   line: string;
+  /** Ustun va kartalar navbat bilan oladigan urgʻu ranglari (2–3 ta, fon ustida koʻrinadigan) */
+  accents: string[];
 }
+
+/** Toza uslub: kartalar va panel toʻldirilmaydi; ajratish raqamli doiralar, ingichka chiziqlar bilan. */
+export interface KitStyle {
+  clean: boolean;
+  /** Kam matnda shrift kattalashishi uchun maksimal shrift koeffitsienti (sigʻish baribir tekshiriladi) */
+  boost: number;
+}
+
+export const CLEAN_STYLE: KitStyle = { clean: true, boost: 1.25 };
 
 export interface TextOptions {
   max: number;
@@ -45,6 +57,8 @@ export interface MathSize {
 
 /** Kichik belgilar (raqam doirasi, sahifa raqami): ogohlantirish berilmaydi. */
 const QUIET = new Set(["badge", "mark", "page", "lang"]);
+/** Bu matnlar kattalashtirilmaydi (sarlavha oʻz chegarasida, belgilar doira ichida). */
+const FIXED = new Set(["badge", "mark", "page", "lang", "title"]);
 
 export const inset = (b: Box, dx: number, dy = dx): Box => ({ x: b.x + dx, y: b.y + dy, w: Math.max(0.05, b.w - 2 * dx), h: Math.max(0.05, b.h - 2 * dy) });
 
@@ -94,7 +108,8 @@ export function grid(b: Box, n: number, columns: number, gapX: number, gapY = ga
 
 /** Matn kengligi baholanadigan kenglik: qalin va monospace harflar kengroq. */
 /** Eng uzun soʻz uzunligi (kodda hisobga olinmaydi). */
-const longestWord = (lines: string[]) => Math.max(0, ...lines.flatMap((l) => l.split(/\s+/).map((x) => x.length)));
+// Tutuq belgilari (oʻ, gʻ, taʼlim) tor: yarim harf hisoblanadi.
+const longestWord = (lines: string[]) => Math.max(0, ...lines.flatMap((l) => l.split(/\s+/).map((x) => x.length - (x.match(/[ʻʼ'’‘]/g)?.length ?? 0) / 2)));
 
 /** Matn sigʻadi va eng uzun soʻz ham zaxira bilan sigʻadi: aks holda PowerPoint soʻzni oʻrtasidan boʻladi ("Salomatli-k"). */
 const fitsText = (lines: string[], w: number, h: number, size: number, o: { bullet?: boolean; mono?: boolean }) =>
@@ -105,6 +120,13 @@ const widthFor = (w: number, o: { bold?: boolean; mono?: boolean }) => w / ((o.b
 export class Kit {
   readonly elements: DeckElement[] = [];
   readonly warnings: string[] = [];
+  /** Sarlavhadan keyingi (tana) elementlar boshi va tana yuqorisi: markazlash uchun */
+  private bodyStart = -1;
+  private bodyTop = 0;
+  /** Vertikal ajratuvchi chiziq chiziladigan ustunlar guruhlari */
+  private readonly columnGroups: Box[][] = [];
+  /** commonSize natijalari: guruh matnlari bir xil oʻlchamda qolsin (ular qayta kattalashtirilmaydi) */
+  private readonly groupSizes = new Set<number>();
 
   constructor(
     readonly p: Palette,
@@ -114,9 +136,28 @@ export class Kit {
     private readonly mathSize: (tex: string) => MathSize | undefined = () => undefined,
     /** Fondagi mayda bezaklar (belgi, rasmcha): sarlavha ularning ustiga tushmaydi */
     private readonly obstacles: readonly Box[] = [],
+    readonly style: KitStyle = CLEAN_STYLE,
   ) {}
 
+  /** i-urgʻu rangi (navbat bilan) */
+  acc(i: number): string {
+    const list = this.p.accents.length ? this.p.accents : [this.p.accent];
+    return list[((i % list.length) + list.length) % list.length]!;
+  }
+
+  /** Rangli doira/lenta ustidagi matn rangi */
+  on(fill: string): string {
+    return fill === this.p.accent ? this.p.onAccent : readableOn(fill);
+  }
+
   rect(b: Box, fill: string, extra: { radius?: number; transparency?: number; stroke?: { color: string; width: number } } = {}) {
+    // Toza uslub: karta/qator foni (surface, bg) chizilmaydi. Hoshiyali boʻlsa faqat hoshiya,
+    // keng qator boʻlsa ostida ingichka chiziq qoladi (qatorlar ajralib tursin).
+    if (this.style.clean && (fill === this.p.surface || fill === this.p.bg)) {
+      if (extra.stroke) this.elements.push({ kind: "rect", ...b, fill: this.p.bg, transparency: 100, radius: extra.radius, stroke: { color: extra.stroke.color, width: Math.min(1, extra.stroke.width) } });
+      else if (b.w > b.h * 2.2) this.line(b.x, b.y + b.h, b.x + b.w, b.y + b.h, this.p.line, 0.75);
+      return;
+    }
     this.elements.push({ kind: "rect", ...b, fill, ...extra });
   }
 
@@ -161,7 +202,8 @@ export class Kit {
     const min = o.min ?? MIN_FONT;
     const w = widthFor(b.w, o);
     const fits = (size: number) => fitsText(clean, w, b.h, size, o);
-    let size = o.max;
+    // Kam matnda shrift kattalashadi: yuqori chegara koeffitsient bilan, sigʻishi baribir tekshiriladi.
+    let size = FIXED.has(o.label ?? "") || this.groupSizes.has(o.max) ? o.max : Math.round(o.max * this.style.boost);
     while (size > min && !fits(size)) size -= 1;
     if (!fitsInBox(clean, w, b.h, size, o.bullet) && !QUIET.has(o.label ?? "")) this.warnings.push(`${o.label ?? "text"}: ${clean.join(" | ").slice(0, 40)}… sigʻmadi (${textHeight(clean, w, size, o.bullet).toFixed(2)} > ${b.h.toFixed(2)})`);
     this.elements.push({
@@ -182,9 +224,10 @@ export class Kit {
 
   /** Bir nechta matnga umumiy shrift: kartalar bir xil koʻrinsin (eng kichigi tanlanadi). */
   commonSize(texts: { lines: string[]; box: Box; bullet?: boolean; bold?: boolean }[], max: number, min = MIN_FONT): number {
-    let size = max;
+    let size = Math.round(max * this.style.boost);
     const fits = (s: number) => texts.every((t) => t.lines.filter(Boolean).length === 0 || fitsText(t.lines.filter(Boolean), widthFor(t.box.w, t), t.box.h, s, t));
     while (size > min && !fits(size)) size -= 1;
+    this.groupSizes.add(size);
     return size;
   }
 
@@ -208,8 +251,67 @@ export class Kit {
 
   /** Karta: yumaloq fon va (ixtiyoriy) yuqorida urgʻu chizigʻi. */
   card(b: Box, o: { fill?: string; bar?: string | false; radius?: number; stroke?: boolean } = {}) {
+    if (this.style.clean) {
+      // Toza: fon yoʻq, faqat tepada ingichka urgʻu chizigʻi (yoki hoshiya).
+      if (o.stroke) this.rect(b, this.p.surface, { radius: o.radius ?? 0.1, stroke: { color: this.p.line, width: 1 } });
+      if (o.bar !== false) this.rect({ x: b.x, y: b.y, w: b.w, h: 0.045 }, o.bar ?? this.p.accent);
+      return;
+    }
     this.rect(b, o.fill ?? this.p.surface, { radius: o.radius ?? 0.1, ...(o.stroke ? { stroke: { color: this.p.line, width: 1 } } : {}) });
     if (o.bar !== false) this.rect({ x: b.x, y: b.y, w: b.w, h: Math.min(0.08, b.h * 0.05) }, o.bar ?? this.p.accent);
+  }
+
+  /** Yonma-yon ustunlar: toza uslubda oralariga ingichka vertikal chiziq (kontent balandligida) chiziladi. */
+  columns(boxes: Box[]) {
+    if (!this.style.clean || boxes.length < 2) return;
+    const byRow = new Map<number, Box[]>();
+    for (const b of boxes) byRow.set(Math.round(b.y * 20), [...(byRow.get(Math.round(b.y * 20)) ?? []), b]);
+    for (const row of byRow.values()) if (row.length > 1) this.columnGroups.push([...row].sort((a, b) => a.x - b.x));
+  }
+
+  /** Elementning koʻrinadigan yuqori va pastki chegarasi (matn — haqiqiy balandligi boʻyicha). */
+  private extent(e: DeckElement): [number, number] {
+    if (e.kind !== "text") return [e.y, e.y + e.h];
+    const th = Math.min(e.h, textHeight(e.lines, widthFor(e.w, { bold: e.bold, mono: e.font === this.fonts.mono }), e.size, e.bullet) + PAD);
+    const top = e.valign === "middle" ? e.y + (e.h - th) / 2 : e.valign === "bottom" ? e.y + e.h - th : e.y;
+    return [top, top + th];
+  }
+
+  /**
+   * Yakunlash (toza uslub): ustunlar orasiga chiziq va tana blokini sarlavha ostidagi joyda vertikal markazlash
+   * (kam matnda pastda katta boʻsh joy qolmasin). Elementlar faqat pastga suriladi, hududdan chiqmaydi.
+   */
+  finish() {
+    if (!this.style.clean || this.bodyStart < 0) return;
+    const body = this.elements.slice(this.bodyStart);
+    if (!body.length) return;
+    for (const group of this.columnGroups) {
+      const top = group[0]!.y;
+      const left = group[0]!.x;
+      const right = group[group.length - 1]!.x + group[group.length - 1]!.w;
+      const inside = body.filter((e) => e.x >= left - 0.01 && e.x + e.w <= right + 0.01 && e.y >= top - 0.01);
+      const bottom = Math.max(top + 0.5, ...inside.map((e) => this.extent(e)[1]));
+      for (let i = 0; i < group.length - 1; i++) {
+        const x = (group[i]!.x + group[i]!.w + group[i + 1]!.x) / 2;
+        this.line(x, top + 0.05, x, bottom, this.p.line, 0.75);
+      }
+    }
+    const all = this.elements.slice(this.bodyStart);
+    const ext = all.map((e) => this.extent(e));
+    const minTop = Math.min(...ext.map((x) => x[0]));
+    const maxBottom = Math.max(...ext.map((x) => x[1]));
+    const areaBottom = this.area.y + this.area.h;
+    const shift = Math.min(areaBottom - maxBottom, ((areaBottom - this.bodyTop) - (maxBottom - minTop)) / 2 + this.bodyTop - minTop);
+    if (shift < 0.12) return;
+    for (const e of all) {
+      e.y += shift;
+      // Matn qutisi hududdan chiqsa, matn egallagan qismiga qisqaradi (koʻrinish oʻzgarmaydi).
+      if (e.y + e.h > areaBottom + 0.001) {
+        const [top, bottom] = this.extent(e);
+        e.h = Math.max(0.05, Math.min(bottom, areaBottom) - top);
+        e.y = top;
+      }
+    }
   }
 
   /** Raqam yoki belgi yozilgan doira. */
@@ -248,8 +350,13 @@ export class Kit {
     const t = this.freeSpan(a.x, a.x + a.w, a.y, a.y + band + 0.15);
     this.text([title], { x: t.x, y: a.y, w: t.w, h: band }, { max: 32, min: 20, bold: true, color: this.p.title, font: this.fonts.head, valign: "middle", align, label: "title" });
     const barW = Math.min(1.2, t.w * 0.1);
-    this.rect({ x: align === "center" ? t.x + (t.w - barW) / 2 : t.x + 0.02, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
+    const barX = align === "center" ? t.x + (t.w - barW) / 2 : t.x + 0.02;
+    // Bezak chizigʻi: qisqa qalin urgʻu boʻlagi va (toza uslubda) davomida ingichka chiziq.
+    if (this.style.clean && align !== "center") this.line(barX + barW, a.y + band + 0.075, t.x + t.w, a.y + band + 0.075, this.p.line, 0.75);
+    this.rect({ x: barX, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
     const top = a.y + band + 0.3;
+    this.bodyStart = this.elements.length;
+    this.bodyTop = top;
     return { x: a.x, y: top, w: a.w, h: a.y + a.h - top };
   }
 }

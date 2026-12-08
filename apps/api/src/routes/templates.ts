@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { DEFAULT_SAFE, SLIDE_KINDS, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -51,8 +51,22 @@ const pct = z.number().min(0).max(100);
 const area = z.object({ x: pct, y: pct, w: pct, h: pct });
 const slideNo = z.number().int().min(0).max(500);
 /** null — avtomatik qiymatga qaytarish. */
+const fontName = z.string().refine((f) => FONT_NAMES.includes(f));
 const designBody = z
-  .object({ text: hexColor.nullable(), title: hexColor.nullable(), accent: hexColor.nullable(), safe: area.nullable(), coverSafe: area.nullable(), coverSlide: slideNo.nullable(), contentSlide: slideNo.nullable() })
+  .object({
+    text: hexColor.nullable(),
+    title: hexColor.nullable(),
+    accent: hexColor.nullable(),
+    accent2: hexColor.nullable(),
+    accent3: hexColor.nullable(),
+    headFont: fontName.nullable(),
+    bodyFont: fontName.nullable(),
+    panel: z.boolean().nullable(),
+    safe: area.nullable(),
+    coverSafe: area.nullable(),
+    coverSlide: slideNo.nullable(),
+    contentSlide: slideNo.nullable(),
+  })
   .partial();
 const sampleQuery = z.object({ kind: z.enum(SLIDE_KINDS).default("cards_3") });
 const moveBody = z.object({ direction: z.enum(["up", "down"]) });
@@ -120,6 +134,8 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
         text: content?.text ?? "333333",
         title: content?.title ?? "111111",
         accent: content?.accent ?? "0E6E5C",
+        accents: content?.accents ?? ["0E6E5C"],
+        ...(theme ? fontsFor(theme) : { head: "Calibri", body: "Calibri" }),
       },
       roles: analysis?.picked
         ? { cover: analysis.picked.cover, content: analysis.picked.content, source: analysis.picked.source ?? "slides", ...(analysis.picked.layouts ? { layouts: analysis.picked.layouts } : {}) }
@@ -195,7 +211,8 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const before = storedDesign(row);
     const next: StoredTemplateDesign = { ...before };
     const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
-    for (const key of ["text", "title", "accent"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
+    for (const key of ["text", "title", "accent", "accent2", "accent3", "headFont", "bodyFont"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
+    if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
     for (const key of ["safe", "coverSafe"] as const) {
       if (body[key] === undefined) continue;
       const area = body[key];

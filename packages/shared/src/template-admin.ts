@@ -41,7 +41,8 @@ export interface AdminTemplateDetailDto {
   /** Admin saqlagan qiymatlar */
   design: StoredTemplateDesign;
   /** Amaldagi qiymatlar (saqlangan yoki avtomatik): formani toʻldirish uchun */
-  effective: { safe: SafeArea; coverSafe: SafeArea; text: string; title: string; accent: string };
+  /** Amaldagi qiymatlar: admin bermaganlari avtomatik (urgʻu ranglari fondan, shriftlar shablondan). */
+  effective: { safe: SafeArea; coverSafe: SafeArea; text: string; title: string; accent: string; accents: string[]; head: string; body: string };
   /** Hozir fon olingan slaydlar */
   /** Fon qayerdan olingan: "layouts" — .pptx dagi "title"/"content" maketlari (nomlari bilan), "slides" — namuna slaydlar */
   roles: { cover: number; content: number; source: "layouts" | "slides"; layouts?: [string, string] } | null;

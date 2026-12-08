@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Download, Eye, EyeOff, RefreshCw, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import {
+  FONT_OPTIONS,
   MIN_SAFE,
   PREVIEW_KINDS,
   SLIDE_DEFS,
@@ -255,12 +256,18 @@ function FileSection({ d, onDone }: { d: Detail; onDone: () => void }) {
   );
 }
 
-type ColorKey = "text" | "title" | "accent";
+type ColorKey = "text" | "title" | "accent" | "accent2" | "accent3";
+type FontKey = "headFont" | "bodyFont";
 type AreaKey = "safe" | "coverSafe";
 interface DesignForm {
   text: string | null;
   title: string | null;
   accent: string | null;
+  accent2: string | null;
+  accent3: string | null;
+  headFont: string | null;
+  bodyFont: string | null;
+  panel: boolean;
   safe: SafeArea | null;
   coverSafe: SafeArea | null;
   coverSlide: number | null;
@@ -270,8 +277,17 @@ interface DesignForm {
 const COLORS: { key: ColorKey; label: string }[] = [
   { key: "title", label: "Sarlavha rangi" },
   { key: "text", label: "Matn rangi" },
-  { key: "accent", label: "Urgʻu rangi (kartalar, raqamlar)" },
+  { key: "accent", label: "1-urgʻu rangi" },
+  { key: "accent2", label: "2-urgʻu rangi" },
+  { key: "accent3", label: "3-urgʻu rangi" },
 ];
+const FONTS: { key: FontKey; label: string }[] = [
+  { key: "headFont", label: "Sarlavha shrifti" },
+  { key: "bodyFont", label: "Matn shrifti" },
+];
+/** Amaldagi (avtomatik) qiymat: urgʻu ranglari fondan, shriftlar shablondan. */
+const effectiveColor = (d: Detail, key: ColorKey): string =>
+  key === "accent2" ? (d.effective.accents[1] ?? d.effective.accent) : key === "accent3" ? (d.effective.accents[2] ?? d.effective.accents[1] ?? d.effective.accent) : d.effective[key];
 const AREAS: { key: AreaKey; label: string; note: string }[] = [
   { key: "safe", label: "Kontent slaydlari", note: "Bezaklar (ramka, rasm) ustiga matn chiqmasligi uchun" },
   { key: "coverSafe", label: "Titul va «Rahmat»", note: "Berilmasa kontentniki ishlatiladi" },
@@ -287,6 +303,11 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
   text: design.text ?? null,
   title: design.title ?? null,
   accent: design.accent ?? null,
+  accent2: design.accent2 ?? null,
+  accent3: design.accent3 ?? null,
+  headFont: design.headFont ?? null,
+  bodyFont: design.bodyFont ?? null,
+  panel: design.panel ?? false,
   safe: design.safe ?? null,
   coverSafe: design.coverSafe ?? null,
   coverSlide: design.coverSlide ?? null,
@@ -343,7 +364,8 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   // Koʻrish: saqlanmagan sozlamalar bilan (formulalar faqat sinov faylida chiziladi).
   const preview = useMemo((): TypedDeck | null => {
     if (!d.theme) return null;
-    const design = Object.fromEntries(Object.entries({ text: form.text, title: form.title, accent: form.accent, safe: form.safe, coverSafe: form.coverSafe }).filter(([, v]) => v !== null));
+    const { coverSlide: _c, contentSlide: _s, ...rest } = form;
+    const design = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== false));
     const kinds = [...new Set<SlideKind>([...PREVIEW_KINDS, kind])];
     return { version: 2, title: "", theme: d.theme.id, themeData: { ...d.theme, design }, slides: sampleSlides(kinds) };
   }, [d.theme, form, kind]);
@@ -354,13 +376,14 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
         <div>
           <h2 className="font-semibold">Dizayn</h2>
           <p className="text-sm text-muted">
-            Shablondan faqat fon olinadi; matnni dastur 37 xil slayd turi boʻyicha joylaydi. «Avtomatik» — qiymat fon ranglaridan hisoblanadi. Xavfsiz hudud — matn va kartalar chiqadigan joy (slaydga nisbatan foizda).
+            Shablondan faqat fon olinadi; matnni dastur 37 xil slayd turi boʻyicha joylaydi. «Avtomatik» — qiymat fon ranglaridan hisoblanadi. Urgʻu ranglari ustun va kartalarda navbat bilan ishlatiladi. Xavfsiz hudud — matn va kartalar chiqadigan joy (slaydga nisbatan foizda).
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {COLORS.map(({ key, label }) => {
             const value = form[key];
+            const auto = effectiveColor(d, key);
             return (
               <fieldset key={key} className="rounded-xl border border-line p-3">
                 <legend className="px-1 text-sm font-semibold">{label}</legend>
@@ -369,13 +392,13 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                     type="color"
                     aria-label={label}
                     className="h-9 w-12 cursor-pointer rounded border border-line"
-                    value={`#${value ?? d.effective[key]}`}
+                    value={`#${value ?? auto}`}
                     onChange={(e) => change({ [key]: e.target.value.slice(1).toUpperCase() })}
                     data-testid={`color-${key}`}
                   />
-                  <code className="text-xs">#{value ?? d.effective[key]}</code>
+                  <code className="text-xs">#{value ?? auto}</code>
                   <label className="ml-auto flex items-center gap-1 text-xs text-muted">
-                    <input type="checkbox" checked={value === null} onChange={(e) => change({ [key]: e.target.checked ? null : d.effective[key] })} />
+                    <input type="checkbox" checked={value === null} onChange={(e) => change({ [key]: e.target.checked ? null : auto })} />
                     Avtomatik
                   </label>
                 </div>
@@ -383,6 +406,30 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             );
           })}
         </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {FONTS.map(({ key, label }) => (
+            <label key={key} className="space-y-1 text-sm">
+              <span className="font-semibold">{label}</span>
+              <select className="field" value={form[key] ?? ""} onChange={(e) => change({ [key]: e.target.value || null })} data-testid={`font-${key}`}>
+                <option value="">Avtomatik ({key === "headFont" ? d.effective.head : d.effective.body})</option>
+                {FONT_OPTIONS.map((f) => (
+                  <option key={f.name} value={f.name} style={{ fontFamily: f.name }}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={form.panel} onChange={(e) => change({ panel: e.target.checked })} data-testid="design-panel" />
+            <span>
+              <span className="font-semibold">Matn ortida panel</span>
+              <span className="block text-xs text-muted">Fon juda rang-barang boʻlsa yoqing: matn yarim shaffof panel ustida turadi.</span>
+            </span>
+          </label>
+        </div>
+        <p className="text-xs text-muted">Shriftlar Windows va Office bilan birga keladi (oʻzbek va kirill harflari bor): .pptx boshqa kompyuterda ham shunday ochiladi.</p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           {AREAS.map(({ key, label, note }) => {
