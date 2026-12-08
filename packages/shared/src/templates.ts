@@ -33,7 +33,34 @@ export interface SafeArea {
   h: number;
 }
 
+/** Admin rangini alohida oʻzgartira oladigan elementlar (PowerPoint dagidek) */
+export const COLOR_ROLES = [
+  { role: "title", label: "Sarlavha" },
+  { role: "titleRule", label: "Sarlavha osti chizigʻi" },
+  { role: "subhead", label: "Kichik sarlavha" },
+  { role: "text", label: "Oddiy matn" },
+  { role: "badge", label: "Raqamli doira" },
+  { role: "badgeText", label: "Doira ichidagi raqam" },
+  { role: "cardLine", label: "Karta chizigʻi" },
+  { role: "divider", label: "Ajratuvchi chiziq" },
+  { role: "bullet", label: "Bullet nuqtalari" },
+  { role: "table", label: "Jadval sarlavhasi" },
+  { role: "chart", label: "Diagramma" },
+] as const;
+export type ColorRole = (typeof COLOR_ROLES)[number]["role"];
+export const COLOR_ROLE_NAMES: readonly string[] = COLOR_ROLES.map((r) => r.role);
+/** Rang kaliti: "title" (hamma) yoki "cardLine.2" (faqat 2-karta/ustun/boʻlak) */
+export const COLOR_KEY = /^(title|titleRule|subhead|text|badge|badgeText|cardLine|divider|bullet|table|chart)(\.([1-9]|1[0-9]|20))?$/;
+export type ColorMap = Record<string, string>;
+/** Titul (va «Rahmat») hamda kontent slaydlari ranglari alohida */
+export interface TemplateColors {
+  cover?: ColorMap;
+  content?: ColorMap;
+}
+
 export interface TemplateDesign {
+  /** Elementlarning alohida ranglari (admin) */
+  colors?: TemplateColors;
   /** Kontent slaydlarining xavfsiz hududi */
   safe?: SafeArea;
   /** Titul (va rahmat) slaydining xavfsiz hududi */

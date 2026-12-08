@@ -9,7 +9,7 @@ export const storedDesign = (row: Template): StoredTemplateDesign => (row.design
 
 function withDesign(theme: DeckTheme, row: Template): DeckTheme {
   const s = storedDesign(row);
-  const design = Object.fromEntries(Object.entries({ safe: s.safe, coverSafe: s.coverSafe, text: s.text, title: s.title, accent: s.accent, accent2: s.accent2, accent3: s.accent3, headFont: s.headFont, bodyFont: s.bodyFont, panel: s.panel }).filter(([, v]) => v !== undefined));
+  const design = Object.fromEntries(Object.entries({ safe: s.safe, coverSafe: s.coverSafe, text: s.text, title: s.title, accent: s.accent, accent2: s.accent2, accent3: s.accent3, headFont: s.headFont, bodyFont: s.bodyFont, panel: s.panel, colors: s.colors }).filter(([, v]) => v !== undefined));
   return Object.keys(design).length ? { ...theme, design: { ...theme.design, ...design } } : theme;
 }
 

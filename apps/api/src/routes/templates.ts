@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -52,6 +52,9 @@ const area = z.object({ x: pct, y: pct, w: pct, h: pct });
 const slideNo = z.number().int().min(0).max(500);
 /** null — avtomatik qiymatga qaytarish. */
 const fontName = z.string().refine((f) => FONT_NAMES.includes(f));
+/** Element ranglari: kalit "rol" yoki "rol.N", qiymat hex; titul va kontent alohida */
+const colorMap = z.record(z.string().regex(COLOR_KEY), hexColor).refine((m) => Object.keys(m).length <= 200);
+const colorsBody = z.object({ cover: colorMap.optional(), content: colorMap.optional() }).strict();
 const designBody = z
   .object({
     text: hexColor.nullable(),
@@ -62,6 +65,7 @@ const designBody = z
     headFont: fontName.nullable(),
     bodyFont: fontName.nullable(),
     panel: z.boolean().nullable(),
+    colors: colorsBody.nullable(),
     safe: area.nullable(),
     coverSafe: area.nullable(),
     coverSlide: slideNo.nullable(),
@@ -213,6 +217,12 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
     for (const key of ["text", "title", "accent", "accent2", "accent3", "headFont", "bodyFont"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
     if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
+    if (body.colors !== undefined) {
+      const c = body.colors ?? {};
+      const up = (m?: Record<string, string>) => (m && Object.keys(m).length ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.toUpperCase()])) : undefined);
+      const colors = Object.fromEntries(Object.entries({ cover: up(c.cover), content: up(c.content) }).filter(([, v]) => v));
+      next.colors = Object.keys(colors).length ? colors : undefined;
+    }
     for (const key of ["safe", "coverSafe"] as const) {
       if (body[key] === undefined) continue;
       const area = body[key];

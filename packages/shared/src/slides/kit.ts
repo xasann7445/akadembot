@@ -47,7 +47,31 @@ export interface TextOptions {
   mono?: boolean;
   /** Sigʻmasa ogohlantirishda koʻrinadigan nom */
   label?: string;
+  /** Rang roli (berilmasa yorliqdan: sarlavha, kichik sarlavha, oddiy matn) va karta raqami */
+  role?: string;
+  item?: number;
 }
+
+/** Element rollari: admin rangini alohida oʻzgartiradi (COLOR_ROLES) */
+type Tagged = { role?: string; item?: number };
+/** Matn yorligʻi → rang roli */
+const LABEL_ROLE: Record<string, string> = {
+  title: "title",
+  badge: "badgeText",
+  subtitle: "subhead",
+  "card.head": "subhead",
+  "column.head": "subhead",
+  head: "subhead",
+  term: "subhead",
+  date: "subhead",
+  word: "subhead",
+  level: "subhead",
+  value: "subhead",
+  th: "tableHead",
+  page: "",
+  lang: "",
+};
+const tag = (role?: string, item?: number): Tagged => ({ ...(role ? { role } : {}), ...(item ? { item } : {}) });
 
 export interface MathSize {
   /** MathJax oʻlchami (ex) */
@@ -165,23 +189,25 @@ export class Kit {
     return fill === this.p.accent ? this.p.onAccent : readableOn(fill);
   }
 
-  rect(b: Box, fill: string, extra: { radius?: number; transparency?: number; stroke?: { color: string; width: number } } = {}) {
+  rect(b: Box, fill: string, extra: { radius?: number; transparency?: number; stroke?: { color: string; width: number } } & Tagged = {}) {
     // Toza uslub: karta/qator foni (surface, bg) chizilmaydi. Hoshiyali boʻlsa faqat hoshiya,
     // keng qator boʻlsa ostida ingichka chiziq qoladi (qatorlar ajralib tursin).
     if (this.style.clean && (fill === this.p.surface || fill === this.p.bg)) {
-      if (extra.stroke) this.elements.push({ kind: "rect", ...b, fill: this.p.bg, transparency: 100, radius: extra.radius, stroke: { color: extra.stroke.color, width: Math.min(1, extra.stroke.width) } });
-      else if (b.w > b.h * 2.2) this.line(b.x, b.y + b.h, b.x + b.w, b.y + b.h, this.p.line, 0.75);
+      if (extra.stroke) this.elements.push({ kind: "rect", ...b, fill: this.p.bg, transparency: 100, radius: extra.radius, stroke: { color: extra.stroke.color, width: Math.min(1, extra.stroke.width) }, ...tag("divider", extra.item) });
+      else if (b.w > b.h * 2.2) this.line(b.x, b.y + b.h, b.x + b.w, b.y + b.h, this.p.line, 0.75, { role: "divider", item: extra.item });
       return;
     }
-    this.elements.push({ kind: "rect", ...b, fill, ...extra });
+    const { role, item, ...rest } = extra;
+    this.elements.push({ kind: "rect", ...b, fill, ...rest, ...tag(role, item) });
   }
 
-  ellipse(b: Box, fill: string, extra: { transparency?: number; stroke?: { color: string; width: number } } = {}) {
-    this.elements.push({ kind: "ellipse", ...b, fill, ...extra });
+  ellipse(b: Box, fill: string, extra: { transparency?: number; stroke?: { color: string; width: number } } & Tagged = {}) {
+    const { role, item, ...rest } = extra;
+    this.elements.push({ kind: "ellipse", ...b, fill, ...rest, ...tag(role, item) });
   }
 
   /** (x1, y1) → (x2, y2) chiziq yoki strelka. */
-  line(x1: number, y1: number, x2: number, y2: number, color: string, width = 1.5, extra: { arrow?: "end" | "both"; dash?: boolean } = {}) {
+  line(x1: number, y1: number, x2: number, y2: number, color: string, width = 1.5, extra: { arrow?: "end" | "both"; dash?: boolean } & Tagged = {}) {
     // Quti chapdan oʻngga yoziladi; chiziq teskari boʻlsa nuqtalar almashadi va strelka boshiga oʻtadi.
     let arrow: "start" | "end" | "both" | undefined = extra.arrow;
     if (x2 < x1 || (x2 === x1 && y2 < y1)) {
@@ -199,6 +225,7 @@ export class Kit {
       ...(y2 < y1 ? { flipV: true } : {}),
       ...(arrow ? { arrow } : {}),
       ...(extra.dash ? { dash: true } : {}),
+      ...tag(extra.role, extra.item),
     });
   }
 
@@ -233,6 +260,7 @@ export class Kit {
       ...(o.bullet ? { bullet: true } : {}),
       align: o.align ?? "left",
       valign: o.valign ?? "top",
+      ...tag(o.role ?? LABEL_ROLE[o.label ?? ""] ?? "text", o.item),
     });
     return size;
   }
@@ -262,15 +290,15 @@ export class Kit {
   }
 
   chart(spec: Omit<ChartSpec, "text" | "grid" | "font"> & Partial<Pick<ChartSpec, "text" | "grid" | "font">>, b: Box) {
-    this.elements.push({ kind: "chart", ...b, chart: { text: this.p.text, grid: this.p.line, font: this.fonts.body, ...spec } });
+    this.elements.push({ kind: "chart", ...b, chart: { text: this.p.text, grid: this.p.line, font: this.fonts.body, ...spec }, role: "chart" });
   }
 
   /** Karta: yumaloq fon va (ixtiyoriy) yuqorida urgʻu chizigʻi. */
-  card(b: Box, o: { fill?: string; bar?: string | false; radius?: number; stroke?: boolean } = {}) {
+  card(b: Box, o: { fill?: string; bar?: string | false; radius?: number; stroke?: boolean; item?: number } = {}) {
     if (this.style.clean) {
       // Toza: fon yoʻq, faqat tepada ingichka urgʻu chizigʻi (yoki hoshiya).
-      if (o.stroke) this.rect(b, this.p.surface, { radius: o.radius ?? 0.1, stroke: { color: this.p.line, width: 1 } });
-      if (o.bar !== false) this.rect({ x: b.x, y: b.y, w: b.w, h: 0.045 }, o.bar ?? this.p.accent);
+      if (o.stroke) this.rect(b, this.p.surface, { radius: o.radius ?? 0.1, stroke: { color: this.p.line, width: 1 }, item: o.item });
+      if (o.bar !== false) this.rect({ x: b.x, y: b.y, w: b.w, h: 0.045 }, o.bar ?? this.p.accent, { role: "cardLine", item: o.item });
       return;
     }
     this.rect(b, o.fill ?? this.p.surface, { radius: o.radius ?? 0.1, ...(o.stroke ? { stroke: { color: this.p.line, width: 1 } } : {}) });
@@ -309,7 +337,7 @@ export class Kit {
       const bottom = Math.max(top + 0.5, ...inside.map((e) => this.extent(e)[1]));
       for (let i = 0; i < group.length - 1; i++) {
         const x = (group[i]!.x + group[i]!.w + group[i + 1]!.x) / 2;
-        this.line(x, top + 0.05, x, bottom, this.p.line, 0.75);
+        this.line(x, top + 0.05, x, bottom, this.p.line, 0.75, { role: "divider" });
       }
     }
     const all = this.elements.slice(this.bodyStart);
@@ -331,9 +359,9 @@ export class Kit {
   }
 
   /** Raqam yoki belgi yozilgan doira. */
-  badge(b: Box, label: string, fill = this.p.accent, color = this.p.onAccent, max = 22) {
-    this.ellipse(b, fill);
-    this.text([label], b, { max, min: 10, bold: true, color, align: "center", valign: "middle", font: this.fonts.head, label: "badge" });
+  badge(b: Box, label: string, fill = this.p.accent, color = this.p.onAccent, max = 22, item?: number) {
+    this.ellipse(b, fill, { role: "badge", item });
+    this.text([label], b, { max, min: 10, bold: true, color, align: "center", valign: "middle", font: this.fonts.head, label: "badge", item });
   }
 
   /**
@@ -368,8 +396,8 @@ export class Kit {
     const barW = Math.min(1.2, t.w * 0.1);
     const barX = align === "center" ? t.x + (t.w - barW) / 2 : t.x + 0.02;
     // Bezak chizigʻi: qisqa qalin urgʻu boʻlagi va (toza uslubda) davomida ingichka chiziq.
-    if (this.style.clean && align !== "center") this.line(barX + barW, a.y + band + 0.075, t.x + t.w, a.y + band + 0.075, this.p.line, 0.75);
-    this.rect({ x: barX, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
+    if (this.style.clean && align !== "center") this.line(barX + barW, a.y + band + 0.075, t.x + t.w, a.y + band + 0.075, this.p.line, 0.75, { role: "titleRule" });
+    this.rect({ x: barX, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent, { role: "titleRule" });
     const top = a.y + band + (this.compact ? 0.2 : 0.3);
     this.bodyStart = this.elements.length;
     this.bodyTop = top;

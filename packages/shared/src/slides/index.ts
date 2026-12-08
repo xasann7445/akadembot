@@ -7,3 +7,4 @@ export * from "./chart.js";
 export * from "./svg.js";
 export * from "./samples.js";
 export * from "./limits.js";
+export * from "./colors.js";

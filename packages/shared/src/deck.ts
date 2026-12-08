@@ -85,31 +85,43 @@ export interface ChartSpec {
   unit?: string;
 }
 
+/**
+ * Element roli (admin rangini alohida oʻzgartiradi, `ColorRole`) va karta/ustun raqami (1 dan).
+ * Bezaklarda va sahifa raqamida yoʻq.
+ */
+interface Tag {
+  role?: string;
+  item?: number;
+}
+
 export type DeckElement =
-  | (Box & Shape & { kind: "rect" })
-  | (Box & Shape & { kind: "ellipse" })
-  | (Box & {
-      kind: "text";
-      lines: string[];
-      size: number;
-      color: string;
-      font: string;
-      bold?: boolean;
-      italic?: boolean;
-      bullet?: boolean;
-      align?: "left" | "center" | "right";
-      valign?: "top" | "middle" | "bottom";
-    })
-  | (Box & { kind: "image" })
+  | (Box & Tag & Shape & { kind: "rect" })
+  | (Box & Tag & Shape & { kind: "ellipse" })
+  | (Box &
+      Tag & {
+        kind: "text";
+        lines: string[];
+        size: number;
+        color: string;
+        font: string;
+        bold?: boolean;
+        italic?: boolean;
+        bullet?: boolean;
+        /** Bullet nuqtasi rangi (yoʻq boʻlsa matn rangida) */
+        bulletColor?: string;
+        align?: "left" | "center" | "right";
+        valign?: "top" | "middle" | "bottom";
+      })
+  | (Box & Tag & { kind: "image" })
   /** Premium shablon bezagi: assets/premium/<asset> fayli */
-  | (Box & { kind: "picture"; asset: string })
+  | (Box & Tag & { kind: "picture"; asset: string })
   /** Chiziq: (x, y) dan (x+w, y+h) gacha; flipV boʻlsa (x, y+h) dan (x+w, y) gacha */
-  | (Box & { kind: "line"; color: string; width: number; flipV?: boolean; arrow?: "start" | "end" | "both"; dash?: boolean })
+  | (Box & Tag & { kind: "line"; color: string; width: number; flipV?: boolean; arrow?: "start" | "end" | "both"; dash?: boolean })
   /** Koʻpburchak: nuqtalar quti ichida 0..1 ulushda */
-  | (Box & { kind: "poly"; points: [number, number][]; fill: string; transparency?: number })
+  | (Box & Tag & { kind: "poly"; points: [number, number][]; fill: string; transparency?: number })
   /** Formula (LaTeX): rasmi DeckData.math dan olinadi */
-  | (Box & { kind: "math"; tex: string; color: string })
-  | (Box & { kind: "chart"; chart: ChartSpec });
+  | (Box & Tag & { kind: "math"; tex: string; color: string })
+  | (Box & Tag & { kind: "chart"; chart: ChartSpec });
 
 /** Premium shablonning bitta turi (titul, kontent, yakun) uchun ranglar va bezaklar. */
 export interface PremiumRole {

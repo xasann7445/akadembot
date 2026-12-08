@@ -5,16 +5,20 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Download, Eye, EyeOff, RefreshCw, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import {
+  COLOR_ROLES,
   FONT_OPTIONS,
   MIN_SAFE,
   PREVIEW_KINDS,
   SLIDE_DEFS,
   SLIDE_KINDS,
   fitLimits,
+  paletteFor,
   safeFor,
   safeProblem,
   sampleSlides,
+  type ColorMap,
   type DeckTheme,
+  type TemplateColors,
   type AdminTemplateDetailDto,
   type AdminTemplateDto,
   type SafeArea,
@@ -28,6 +32,7 @@ import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
 import { CATEGORY_OPTIONS, DeleteNote, StatusBadge } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
+import { ColorPanel, ColorPickArea, type Picked } from "@/components/admin/color-picker";
 import { SafeAreaEditor } from "@/components/admin/safe-area-editor";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
@@ -273,6 +278,7 @@ interface DesignForm {
   headFont: string | null;
   bodyFont: string | null;
   panel: boolean;
+  colors: TemplateColors;
   safe: SafeArea | null;
   coverSafe: SafeArea | null;
   coverSlide: number | null;
@@ -313,6 +319,7 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
   headFont: design.headFont ?? null,
   bodyFont: design.bodyFont ?? null,
   panel: design.panel ?? false,
+  colors: design.colors ?? {},
   safe: design.safe ?? null,
   coverSafe: design.coverSafe ?? null,
   coverSlide: design.coverSlide ?? null,
@@ -321,6 +328,9 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
 
 const kindLabel = (kind: SlideKind) => SLIDE_DEFS[kind].label;
 const isCover = (kind: SlideKind) => kind === "title" || kind === "thanks";
+/** Ranglar titul («Rahmat» bilan) va kontent slaydlari uchun alohida saqlanadi */
+type Scope = "cover" | "content";
+const scopeOf = (kind: SlideKind): Scope => (isCover(kind) ? "cover" : "content");
 
 /** Admin sozlamalari: matn ranglari, xavfsiz hudud (foizda), fon slaydlari; namuna slaydlarda darhol koʻrinadi. */
 function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
@@ -339,6 +349,9 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   const [kind, setKind] = useState<SlideKind>("cards_3");
   const [showSafe, setShowSafe] = useState(true);
   const [target, setTarget] = useState<AreaKey>("safe");
+  // Element rangi: preview da 3 marta bosilgan (telefonda uzoq bosilgan) element
+  const [sel, setSel] = useState<(Picked & { scope: Scope }) | null>(null);
+  const [onlyItem, setOnlyItem] = useState(true);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const rolesChanged = form.coverSlide !== initial.coverSlide || form.contentSlide !== initial.contentSlide;
@@ -389,13 +402,55 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   // Amaldagi hudud (avtomatik boʻlsa bezaklardan; titul berilmasa kontentniki) — botdagi bilan bir xil hisob.
   const editArea = previewTheme ? safeFor(previewTheme, target === "coverSafe") : d.effective[target];
   const areaProblem = form[target] ? safeProblem(form[target]!) : null;
+  const pick = (scope: Scope) => (p: Picked) => {
+    setSel({ ...p, scope });
+    setOnlyItem(true);
+  };
+  const colorKey = sel ? (sel.item && onlyItem ? `${sel.role}.${sel.item}` : sel.role) : "";
+  const scopeColors = sel ? (form.colors[sel.scope] ?? {}) : {};
+  const setScopeColors = (map: ColorMap) => {
+    if (!sel) return;
+    const { [sel.scope]: _old, ...others } = form.colors;
+    change({ colors: Object.keys(map).length ? { ...others, [sel.scope]: map } : others });
+  };
+  // Hamma kartaga berilsa, shu rolning alohida karta ranglari olib tashlanadi
+  const withoutItems = (map: ColorMap, role: string) => Object.fromEntries(Object.entries(map).filter(([k]) => !k.startsWith(`${role}.`)));
+  const setColor = (hex: string) => sel && setScopeColors({ ...(colorKey === sel.role ? withoutItems(scopeColors, sel.role) : scopeColors), [colorKey]: hex });
+  const resetColor = () => {
+    if (!sel) return;
+    const { [colorKey]: _gone, ...rest } = scopeColors;
+    setScopeColors(colorKey === sel.role ? withoutItems(rest, sel.role) : rest);
+  };
+  const highlight = (scope: Scope) => (sel && sel.scope === scope ? { role: sel.role, ...(sel.item && onlyItem ? { item: sel.item } : {}) } : null);
+  const bgColors = useMemo(() => {
+    if (!previewTheme || !sel) return [];
+    const p = paletteFor(previewTheme, sel.scope === "cover");
+    return [...new Set([...(previewTheme.palette ?? []), ...p.accents, p.title, p.text].map((c) => c.toUpperCase()))].slice(0, 12);
+  }, [previewTheme, sel]);
+
   // Sigʻish tekshiruvi (botdagi bilan bir xil): har tur eng uzun matn bilan; sudrash paytida kechiktirib.
   const lagging = useDeferredValue(previewTheme);
   const limits = useMemo(() => (lagging ? fitLimits(lagging) : null), [lagging]);
   const scaled = limits ? (Object.entries(limits.scale) as [SlideKind, number][]).filter(([k]) => !limits.tight.includes(k)) : [];
 
+  const roleLabel = sel ? (COLOR_ROLES.find((r) => r.role === sel.role)?.label ?? sel.role) : "";
   return (
     <>
+      {sel && (
+        <ColorPanel
+          title={roleLabel}
+          item={sel.item}
+          scopeLabel={sel.scope === "cover" ? "Titul va «Rahmat» slaydlari" : "Kontent slaydlari"}
+          value={scopeColors[colorKey] ?? (sel.item ? scopeColors[sel.role] : undefined) ?? sel.color ?? "000000"}
+          fromBackground={bgColors}
+          onlyItem={onlyItem}
+          setOnlyItem={setOnlyItem}
+          onChange={setColor}
+          onReset={resetColor}
+          onResetAll={() => change({ colors: {} })}
+          onClose={() => setSel(null)}
+        />
+      )}
       <section className="card space-y-4 p-5" aria-label="Dizayn">
         <div>
           <h2 className="font-semibold">Dizayn</h2>
@@ -551,9 +606,12 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             <p className="text-sm text-muted">
               {AREAS.find((a) => a.key === target)!.note}. Qizil ramkani ichidan ushlab suring, burchak va tomonlardagi tutqichlardan kattalashtiring yoki kichraytiring (sensorli ekranda ham). Ramka slayddan chiqmaydi va {MIN_SAFE.w}×{MIN_SAFE.h}% dan kichrayamaydi.
             </p>
-            <SafeAreaEditor area={editArea} label={`Xavfsiz hudud: ${AREAS.find((a) => a.key === target)!.label}`} onChange={(a) => change({ [target]: a })}>
-              <SlideView deck={editDeck!} index={0} label={kindLabel(editDeck!.slides[0]!.kind)} />
-            </SafeAreaEditor>
+            <ColorPickArea onPick={pick(scopeOf(editKind))} selected={highlight(scopeOf(editKind))} testId="color-pick-main">
+              <SafeAreaEditor area={editArea} label={`Xavfsiz hudud: ${AREAS.find((a) => a.key === target)!.label}`} onChange={(a) => change({ [target]: a })}>
+                <SlideView deck={editDeck!} index={0} label={kindLabel(editDeck!.slides[0]!.kind)} />
+              </SafeAreaEditor>
+            </ColorPickArea>
+            <p className="text-xs text-muted">Element rangini oʻzgartirish: slayddagi element ustiga 3 marta tez bosing (telefonda uzoq bosib turing).</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {AREA_FIELDS.map(({ k, label: l }) => (
                 <label key={k} className="block space-y-0.5 text-xs text-muted">
@@ -624,6 +682,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 const area = safeFor(previewTheme, isCover(s.kind));
                 return (
                   <li key={`${s.kind}-${i}`}>
+                    <ColorPickArea onPick={pick(scopeOf(s.kind))} selected={highlight(scopeOf(s.kind))}>
                     <div className="relative overflow-hidden rounded-lg border border-line">
                       <SlideView deck={preview} index={i} label={kindLabel(s.kind)} />
                       {showSafe && (
@@ -634,6 +693,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                         />
                       )}
                     </div>
+                    </ColorPickArea>
                     <p className="mt-1 text-center text-xs text-muted">{kindLabel(s.kind)}</p>
                   </li>
                 );

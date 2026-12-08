@@ -37,7 +37,14 @@ export function wrapLine(text: string, perLine: number): string[] {
   return out.length ? out : [""];
 }
 
+/** Rolli element (admin rangini oʻzgartiradi) `data-role`/`data-item` bilan oʻraladi: preview da bosilganini topish uchun. */
 function element(el: DeckElement, K: number, o: SvgOptions): string {
+  const svg = shape(el, K, o);
+  if (!el.role || el.kind === "chart" || !svg) return svg;
+  return `<g data-role="${el.role}"${el.item ? ` data-item="${el.item}"` : ""}>${svg}</g>`;
+}
+
+function shape(el: DeckElement, K: number, o: SvgOptions): string {
   const x = el.x * K;
   const y = el.y * K;
   const w = el.w * K;
@@ -95,7 +102,7 @@ function element(el: DeckElement, K: number, o: SvgOptions): string {
         .map((l) => {
           if (l.gap) cy += size * 0.4;
           cy += lineH;
-          const bullet = el.bullet && l.first ? `<circle cx="${x + 2 + size * 0.3}" cy="${cy - size * 0.35}" r="${size * 0.13}" fill="#${el.color}"/>` : "";
+          const bullet = el.bullet && l.first ? `<circle data-role="bullet"${el.item ? ` data-item="${el.item}"` : ""} cx="${x + 2 + size * 0.3}" cy="${cy - size * 0.35}" r="${size * 0.13}" fill="#${el.bulletColor ?? el.color}"/><circle data-role="bullet"${el.item ? ` data-item="${el.item}"` : ""} cx="${x + 2 + size * 0.3}" cy="${cy - size * 0.35}" r="${size * 0.4}" fill="#000000" fill-opacity="0"/>` : "";
           return `${bullet}<text x="${tx}" y="${cy - lineH * 0.22}" font-family="${esc(el.font)}, Arial, sans-serif" font-size="${size}" font-weight="${el.bold ? 700 : 400}"${el.italic ? ' font-style="italic"' : ""} fill="#${el.color}" text-anchor="${anchor}" xml:space="preserve">${esc(l.t)}</text>`;
         })
         .join("");

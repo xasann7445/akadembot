@@ -115,6 +115,43 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   // Tor hudud: qaysi tur qisqartirilishi yoki ishlatilmasligi koʻrsatiladi
   await expect(page.getByTestId("safe-overflow")).toBeVisible();
 
+  // Element rangi: katta preview da 3 marta bosish → rang oynasi; rang darhol koʻrinadi, shablonda saqlanadi
+  await page.getByTestId("safe-target-safe").click();
+  await page.getByTestId("preview-kind").selectOption("cards_3");
+  const main = page.getByTestId("color-pick-main");
+  const tripleClick = async (sel: string) => {
+    const el = main.locator(sel).first();
+    await el.scrollIntoViewIfNeeded();
+    const b = (await el.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { clickCount: 3 });
+  };
+  await tripleClick('g[data-role="title"] text');
+  await expect(page.getByTestId("color-panel")).toContainText("Sarlavha");
+  await expect(page.getByTestId("color-mark").first()).toBeVisible();
+  await page.getByTestId("color-hex").fill("AA0000");
+  await expect(main.locator('g[data-role="title"] text').first()).toHaveAttribute("fill", "#AA0000");
+  // 2-kartaning kichik sarlavhasi alohida: 1-karta oʻzgarmaydi
+  const sub1 = await main.locator('g[data-role="subhead"][data-item="1"] text').first().getAttribute("fill");
+  await tripleClick('g[data-role="subhead"][data-item="2"] text');
+  await expect(page.getByTestId("color-panel")).toContainText("Kichik sarlavha");
+  await expect(page.getByTestId("color-only-item")).toBeChecked();
+  await page.getByTestId("swatch-preset-27AE60").click();
+  await expect(main.locator('g[data-role="subhead"][data-item="2"] text').first()).toHaveAttribute("fill", "#27AE60");
+  await expect(main.locator('g[data-role="subhead"][data-item="1"] text').first()).toHaveAttribute("fill", sub1!);
+  await page.getByTestId("save-design").click();
+  await expect(page.getByTestId("design-saved")).toBeVisible();
+  const colored = await page.evaluate(async (id) => (await (await fetch(`/api/admin/templates/${id}`)).json()).design.colors, page.url().split("/").pop());
+  expect(colored).toEqual({ content: { title: "AA0000", "subhead.2": "27AE60" } });
+  // Standartga qaytarish: faqat shu element; hammasi — butun shablon
+  await page.getByTestId("color-reset").click();
+  await expect(main.locator('g[data-role="subhead"][data-item="2"] text').first()).toHaveAttribute("fill", sub1!);
+  await page.getByTestId("color-reset-all").click();
+  await expect(main.locator('g[data-role="title"] text').first()).not.toHaveAttribute("fill", "#AA0000");
+  await page.getByTestId("color-close").click();
+  await expect(page.getByTestId("color-panel")).toHaveCount(0);
+  await page.getByTestId("save-design").click();
+  await expect(page.getByTestId("design-saved")).toBeVisible();
+
   // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
   const names = () => page.evaluate(async () => ((await (await fetch("/api/templates")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
   expect(await names()).not.toContain("E2E Shablon");

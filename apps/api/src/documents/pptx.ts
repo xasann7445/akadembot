@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import JSZip from "jszip";
 import pptxModule from "pptxgenjs";
 import { isTypedDeck, renderDeckSlide, type AnyDeck, type DeckElement, type SlideData } from "@akadembot/shared";
 import { mathPng, texToSvg } from "./math.js";
@@ -70,7 +71,28 @@ export function imageSize(buf: Buffer): { w: number; h: number } | null {
 type MathPngs = Map<string, string>;
 const mathKey = (el: { tex: string; color: string; w: number }) => `${el.tex}|${el.color}|${el.w.toFixed(2)}`;
 
-function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | undefined, math: MathPngs) {
+/**
+ * Rangli bullet: pptxgenjs bullet rangini bermaydi. Har rangga xususiy belgi (U+E000…) beriladi, fayl yozilgach
+ * u `<a:buClr>` + oddiy "•" ga almashtiriladi (PowerPoint da tahrirlanadigan haqiqiy bullet qoladi).
+ */
+type BulletCodes = Map<string, string>;
+const bulletCode = (codes: BulletCodes, color: string) => {
+  if (!codes.has(color)) codes.set(color, (0xe000 + codes.size).toString(16).toUpperCase());
+  return codes.get(color)!;
+};
+
+async function colorBullets(file: Buffer, codes: BulletCodes): Promise<Buffer> {
+  if (codes.size === 0) return file;
+  const zip = await JSZip.loadAsync(file);
+  for (const name of Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))) {
+    let xml = await zip.file(name)!.async("string");
+    for (const [color, code] of codes) xml = xml.split(`<a:buSzPct val="100000"/><a:buChar char="&#x${code};"/>`).join(`<a:buClr><a:srgbClr val="${color}"/></a:buClr><a:buSzPct val="100000"/><a:buChar char="&#x2022;"/>`);
+    zip.file(name, xml);
+  }
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | undefined, math: MathPngs, codes: BulletCodes) {
   const box = { x: el.x, y: el.y, w: el.w, h: el.h };
   switch (el.kind) {
     case "rect":
@@ -163,7 +185,7 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | und
         el.lines.map((line, i) => ({
           text: line,
           options: {
-            ...(el.bullet ? { bullet: { indent: Math.round(el.size * 1.1) } } : {}),
+            ...(el.bullet ? { bullet: { indent: Math.round(el.size * 1.1), ...(el.bulletColor ? { characterCode: bulletCode(codes, el.bulletColor) } : {}) } } : {}),
             breakLine: i < el.lines.length - 1,
             paraSpaceAfter: i < el.lines.length - 1 ? Math.round(el.size * 0.4) : 0,
           },
@@ -205,13 +227,14 @@ export async function buildPptx(deck: AnyDeck, images: Map<number, SlideImage> =
     }
   }
 
+  const codes: BulletCodes = new Map();
   layouts.forEach((layout, index) => {
     const slide = pptx.addSlide();
     slide.background = { color: layout.background };
-    for (const element of layout.elements) draw(pptx, slide, element, images.get(index), math);
+    for (const element of layout.elements) draw(pptx, slide, element, images.get(index), math, codes);
     const notes = isTypedDeck(deck) ? deck.slides[index]!.notes : (deck.slides[index] as SlideData).notes;
     if (notes) slide.addNotes(notes);
   });
 
-  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+  return colorBullets((await pptx.write({ outputType: "nodebuffer" })) as Buffer, codes);
 }

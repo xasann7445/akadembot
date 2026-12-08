@@ -26,7 +26,7 @@ export function expandChart(box: Box, c: ChartSpec): DeckElement[] {
         const a = start + (sweep * s) / steps;
         pts.push([0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]);
       }
-      out.push({ kind: "poly", x: cx - d / 2, y: cy - d / 2, w: d, h: d, points: pts, fill: c.colors[i % c.colors.length]! });
+      out.push({ kind: "poly", x: cx - d / 2, y: cy - d / 2, w: d, h: d, points: pts, fill: c.colors[i % c.colors.length]!, role: "chart", item: (i % c.colors.length) + 1 });
       start += sweep;
     });
     const legend = { x: box.x + d + 0.3, y: box.y, w: box.w - d - 0.3, h: box.h };
@@ -34,7 +34,7 @@ export function expandChart(box: Box, c: ChartSpec): DeckElement[] {
     const top = legend.y + (legend.h - rowH * c.labels.length) / 2;
     c.labels.forEach((l, i) => {
       const y = top + i * rowH;
-      out.push({ kind: "rect", x: legend.x, y: y + rowH * 0.3, w: rowH * 0.4, h: rowH * 0.4, fill: c.colors[i % c.colors.length]!, radius: 0.04 });
+      out.push({ kind: "rect", x: legend.x, y: y + rowH * 0.3, w: rowH * 0.4, h: rowH * 0.4, fill: c.colors[i % c.colors.length]!, radius: 0.04, role: "chart", item: (i % c.colors.length) + 1 });
       const pct = Math.round((Math.max(0, c.values[i] ?? 0) / total) * 100);
       label([`${l} — ${pct}%`], { x: legend.x + rowH * 0.6, y, w: legend.w - rowH * 0.6, h: rowH }, "left");
     });
@@ -57,16 +57,16 @@ export function expandChart(box: Box, c: ChartSpec): DeckElement[] {
     if (c.type === "bar") {
       const bw = slot * 0.6;
       const top = Math.min(yOf(v), zeroY);
-      out.push({ kind: "rect", x: cx - bw / 2, y: top, w: bw, h: Math.max(0.02, Math.abs(zeroY - yOf(v))), fill: c.colors[0]!, radius: 0.03 });
+      out.push({ kind: "rect", x: cx - bw / 2, y: top, w: bw, h: Math.max(0.02, Math.abs(zeroY - yOf(v))), fill: c.colors[0]!, radius: 0.03, role: "chart", item: 1 });
       label([valueText], { x: cx - slot / 2, y: top - 0.34, w: slot, h: 0.32 }, "center", c.size, true);
     } else {
       const next = c.values[i + 1];
       if (next !== undefined) {
         const x2 = plot.x + slot * (i + 1.5);
         const [y1, y2] = [yOf(v), yOf(next)];
-        out.push({ kind: "line", x: cx, y: Math.min(y1, y2), w: x2 - cx, h: Math.abs(y2 - y1), color: c.colors[0]!, width: 2.5, ...(y2 < y1 ? { flipV: true } : {}) });
+        out.push({ kind: "line", x: cx, y: Math.min(y1, y2), w: x2 - cx, h: Math.abs(y2 - y1), color: c.colors[0]!, width: 2.5, ...(y2 < y1 ? { flipV: true } : {}), role: "chart", item: 1 });
       }
-      out.push({ kind: "ellipse", x: cx - 0.07, y: yOf(v) - 0.07, w: 0.14, h: 0.14, fill: c.colors[0]! });
+      out.push({ kind: "ellipse", x: cx - 0.07, y: yOf(v) - 0.07, w: 0.14, h: 0.14, fill: c.colors[0]!, role: "chart", item: 1 });
       label([valueText], { x: cx - slot / 2, y: yOf(v) - 0.38, w: slot, h: 0.3 }, "center", c.size - 2);
     }
     label([c.labels[i] ?? ""], { x: cx - slot / 2, y: plot.y + plot.h + 0.05, w: slot, h: 0.55 }, "center", c.size - 1);

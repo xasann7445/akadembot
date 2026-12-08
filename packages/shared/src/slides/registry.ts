@@ -150,11 +150,11 @@ function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o:
   k.columns(boxes);
   boxes.forEach((b, i) => {
     // Har karta navbatdagi urgʻu rangida: tepadagi chiziq va raqamli doira.
-    k.card(b, { bar: k.acc(i) });
+    k.card(b, { bar: k.acc(i), item: i + 1 });
     const p = parts[i]!;
-    if (p.badge) k.badge(p.badge, String(i + 1), k.acc(i), k.on(k.acc(i)), 18);
-    k.text([items[i]!.head], p.head, { max: headSize, min: Math.min(headSize, 14), bold: true, color: k.p.title, font: k.fonts.head, valign: "middle", label: "card.head" });
-    k.text([items[i]!.body], p.body, { max: bodySize, min: Math.min(bodySize, 14), label: "card.body" });
+    if (p.badge) k.badge(p.badge, String(i + 1), k.acc(i), k.on(k.acc(i)), 18, i + 1);
+    k.text([items[i]!.head], p.head, { max: headSize, min: Math.min(headSize, 14), bold: true, color: k.p.title, font: k.fonts.head, valign: "middle", label: "card.head", item: i + 1 });
+    k.text([items[i]!.body], p.body, { max: bodySize, min: Math.min(bodySize, 14), label: "card.body", item: i + 1 });
   });
 }
 
@@ -164,21 +164,21 @@ const colHead = (k: Kit, b: Box) => (k.compact ? Math.min(0.7, b.h * 0.18) : Mat
 /** Ustunning roʻyxat qismi (sarlavhadan pastda) */
 const colBody = (k: Kit, b: Box): Box => ({ ...b, y: b.y + colHead(k, b), h: b.h - colHead(k, b) });
 
-function column(k: Kit, b: Box, head: string, items: string[], fill: string, size: { head: number; body: number }, badge?: string) {
+function column(k: Kit, b: Box, head: string, items: string[], fill: string, size: { head: number; body: number }, badge?: string, item?: number) {
   const headH = colHead(k, b);
   const bx = badge ? headH * 0.62 : 0;
   if (k.style.clean) {
     // Toza: sarlavha urgʻu rangidagi matn, ostida shu rangdagi chiziq; fon lentasi yoʻq.
-    if (badge) k.badge({ x: b.x + 0.1, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, fill, k.on(fill), 22);
-    k.text([head], { x: b.x + 0.12 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.24 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: fill, font: k.fonts.head, valign: "middle", label: "column.head" });
-    k.rect({ x: b.x + 0.1, y: b.y + headH, w: b.w - 0.2, h: 0.05 }, fill);
+    if (badge) k.badge({ x: b.x + 0.1, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, fill, k.on(fill), 22, item);
+    k.text([head], { x: b.x + 0.12 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.24 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: fill, font: k.fonts.head, valign: "middle", label: "column.head", item });
+    k.rect({ x: b.x + 0.1, y: b.y + headH, w: b.w - 0.2, h: 0.05 }, fill, { role: "cardLine", item });
   } else {
     k.card(b, { bar: false });
     k.rect({ x: b.x, y: b.y, w: b.w, h: headH }, fill, { radius: 0.1 });
     if (badge) k.badge({ x: b.x + 0.18, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, mix(fill, "FFFFFF", 0.85), fill, 22);
-    k.text([head], { x: b.x + 0.2 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.4 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: readable(fill, k), font: k.fonts.head, valign: "middle", label: "column.head" });
+    k.text([head], { x: b.x + 0.2 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.4 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: readable(fill, k), font: k.fonts.head, valign: "middle", label: "column.head", item });
   }
-  k.text(items, inset({ x: b.x, y: b.y + headH, w: b.w, h: b.h - headH }, k.pad(0.22), k.pad(0.2)), { max: size.body, min: 14, bullet: true, label: "column.items" });
+  k.text(items, inset({ x: b.x, y: b.y + headH, w: b.w, h: b.h - headH }, k.pad(0.22), k.pad(0.2)), { max: size.body, min: 14, bullet: true, label: "column.items", item });
 }
 
 const readable = (fill: string, k: Kit) => (fill === k.p.accent ? k.p.onAccent : readableOn(fill));
@@ -203,7 +203,7 @@ function numberedRows(k: Kit, b: Box, items: string[], o: { columns?: number; ma
   items.forEach((t, i) => {
     const r = boxes[i]!;
     k.rect(r, k.p.surface, { radius: 0.1 });
-    k.badge({ x: r.x + 0.14, y: r.y + (r.h - badge) / 2, w: badge, h: badge }, o.mark ? o.mark(i) : String(i + 1), k.acc(i), k.on(k.acc(i)), 20);
+    k.badge({ x: r.x + 0.14, y: r.y + (r.h - badge) / 2, w: badge, h: badge }, o.mark ? o.mark(i) : String(i + 1), k.acc(i), k.on(k.acc(i)), 20, i + 1);
     k.text([t], textBox(r), { max: size, min: Math.min(14, size), valign: "middle", label: "row" });
   });
 }
@@ -282,7 +282,7 @@ const defs: SlideDef[] = [
       const titleBox = { x: a.x, y: a.y + a.h * 0.06, w: a.w, h: a.h * 0.44 };
       k.text([S(d.title)], titleBox, { max: 50, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "bottom", label: "title" });
       const barY = titleBox.y + titleBox.h + 0.12;
-      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent);
+      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent, { role: "titleRule" });
       const subY = barY + 0.25;
       const subH = Math.max(0.6, Math.min(1.3, a.y + a.h - metaH - 0.3 - subY));
       k.text([S(d.subtitle)], { x: a.x + a.w * 0.08, y: subY, w: a.w * 0.84, h: subH }, { max: 26, min: 14, align: "center", label: "subtitle" });
@@ -425,7 +425,7 @@ const defs: SlideDef[] = [
       const boxes = cols(b, 2, b.w * 0.035);
       const body = listSize(k, sides.map((s, i) => ({ items: LS(s.items), box: colBody(k, boxes[i]!) })), 20);
       k.columns(boxes);
-      sides.forEach((s, i) => column(k, boxes[i]!, S(s.head), LS(s.items), k.acc(i), { head: 22, body }));
+      sides.forEach((s, i) => column(k, boxes[i]!, S(s.head), LS(s.items), k.acc(i), { head: 22, body }, undefined, i + 1));
     },
     toList: (d) => ({ title: S(d.title), bullets: [O(d.left), O(d.right)].map((s) => pair(S(s.head), LS(s.items).join("; "))) }),
   },
@@ -443,7 +443,7 @@ const defs: SlideDef[] = [
       const fills = k.p.accents.length >= 3 ? [0, 1, 2].map((i) => k.acc(i)) : [k.p.accent, k.p.accent2, mix(k.p.accent, k.p.accent2, 0.5)];
       const body = listSize(k, list3.map((c, i) => ({ items: LS(c.items), box: colBody(k, boxes[i]!) })), 19);
       k.columns(boxes);
-      list3.forEach((c, i) => column(k, boxes[i]!, S(c.head), LS(c.items), fills[i]!, { head: 20, body }));
+      list3.forEach((c, i) => column(k, boxes[i]!, S(c.head), LS(c.items), fills[i]!, { head: 20, body }, undefined, i + 1));
     },
     toList: (d) => ({ title: S(d.title), bullets: LO(d.columns).map((c) => pair(S(c.head), LS(c.items).join("; "))) }),
   },
@@ -460,8 +460,8 @@ const defs: SlideDef[] = [
       const groups = [LS(d.pros), LS(d.cons)];
       const body = listSize(k, groups.map((items, i) => ({ items, box: colBody(k, boxes[i]!) })), 20);
       k.columns(boxes);
-      column(k, boxes[0]!, S(d.prosHead), groups[0]!, visibleOn("2E8B57", k.p.bg, 3), { head: 22, body }, "+");
-      column(k, boxes[1]!, S(d.consHead), groups[1]!, visibleOn("C0392B", k.p.bg, 3), { head: 22, body }, "−");
+      column(k, boxes[0]!, S(d.prosHead), groups[0]!, visibleOn("2E8B57", k.p.bg, 3), { head: 22, body }, "+", 1);
+      column(k, boxes[1]!, S(d.consHead), groups[1]!, visibleOn("C0392B", k.p.bg, 3), { head: 22, body }, "−", 2);
     },
     toList: (d) => ({ title: S(d.title), bullets: [pair(S(d.prosHead), LS(d.pros).join("; ")), pair(S(d.consHead), LS(d.cons).join("; "))] }),
   },
@@ -507,8 +507,8 @@ const defs: SlideDef[] = [
       const [l, m, r] = cols(b, 3, 0.15, [0.45, 0.1, 0.45]);
       const groups = [LS(d.before), LS(d.after)];
       const body = listSize(k, groups.map((items, i) => ({ items, box: colBody(k, [l!, r!][i]!) })), 20);
-      column(k, l!, S(d.beforeHead), groups[0]!, mix(k.p.text, k.p.bg, 0.35), { head: 22, body });
-      column(k, r!, S(d.afterHead), groups[1]!, k.acc(1), { head: 22, body });
+      column(k, l!, S(d.beforeHead), groups[0]!, mix(k.p.text, k.p.bg, 0.35), { head: 22, body }, undefined, 1);
+      column(k, r!, S(d.afterHead), groups[1]!, k.acc(1), { head: 22, body }, undefined, 2);
       const ah = Math.min(0.9, m!.w * 0.9);
       chevron(k, { x: m!.x + (m!.w - ah * 0.9) / 2, y: m!.y + (m!.h - ah) / 2, w: ah * 0.9, h: ah }, k.p.accent2);
     },
@@ -534,7 +534,7 @@ const defs: SlideDef[] = [
       ev.forEach((e, i) => {
         const s = slots[i]!;
         const dot = 0.34;
-        k.ellipse({ x: s.x + (s.w - dot) / 2, y: lineY - dot / 2, w: dot, h: dot }, k.acc(i), { stroke: { color: k.p.bg, width: 2 } });
+        k.ellipse({ x: s.x + (s.w - dot) / 2, y: lineY - dot / 2, w: dot, h: dot }, k.acc(i), { stroke: { color: k.p.bg, width: 2 }, role: "badge", item: i + 1 });
         k.text([S(e.date)], dateBox(s), { max: dateSize, min: Math.min(16, dateSize), bold: true, color: k.p.accent, font: k.fonts.head, align: "center", valign: "bottom", label: "date" });
         k.text([S(e.text)], textBox(s), { max: textSize, min: Math.min(14, textSize), align: "center", label: "event" });
       });
@@ -612,7 +612,7 @@ const defs: SlideDef[] = [
       if (center) k.text([center], { x: cx - r * 0.62, y: cy - r * 0.4, w: r * 1.24, h: r * 0.8 }, { max: 22, min: 14, bold: true, color: k.p.title, align: "center", valign: "middle", label: "center" });
       steps.forEach((_, i) => {
         const ang = -Math.PI / 2 + (2 * Math.PI * i) / steps.length;
-        k.badge({ x: cx + r * Math.cos(ang) - node / 2, y: cy + r * Math.sin(ang) - node / 2, w: node, h: node }, String(i + 1), k.acc(i), k.on(k.acc(i)));
+        k.badge({ x: cx + r * Math.cos(ang) - node / 2, y: cy + r * Math.sin(ang) - node / 2, w: node, h: node }, String(i + 1), k.acc(i), k.on(k.acc(i)), 22, i + 1);
       });
       const listBox = { x: b.x + b.w * 0.46, y: b.y, w: b.w * 0.54, h: b.h };
       const lines = rows(listBox, steps.length, Math.min(0.12, b.h * 0.02));
@@ -620,7 +620,7 @@ const defs: SlideDef[] = [
       steps.forEach((s, i) => {
         const l = lines[i]!;
         const dot = Math.min(0.42, l.h * 0.7);
-        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.acc(i), k.on(k.acc(i)), 16);
+        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.acc(i), k.on(k.acc(i)), 16, i + 1);
         k.text([pair(S(s.head), S(s.text))], { ...l, x: l.x + 0.6, w: l.w - 0.6 }, { max: size, min: Math.min(14, size), valign: "middle", label: "step" });
       });
     },
@@ -715,7 +715,7 @@ const defs: SlideDef[] = [
       const cell = (c: number, y: number, h: number) => inset({ x: colBoxes[c]!.x, y, w: colBoxes[c]!.w, h }, 0.12, 0.05);
       const headSize = k.commonSize(heads.map((h, c) => ({ lines: [h], box: cell(c, b.y, headH), bold: true })), 20, 12);
       const cellSize = k.commonSize(body.flatMap((r, ri) => r.map((v, c) => ({ lines: [v], box: cell(c, b.y + headH + ri * rowH, rowH) }))), 18, 12);
-      k.rect({ x: b.x, y: b.y, w: b.w, h: headH }, k.p.accent, { radius: 0.08 });
+      k.rect({ x: b.x, y: b.y, w: b.w, h: headH }, k.p.accent, { radius: 0.08, role: "table" });
       heads.forEach((h, c) => k.text([h], cell(c, b.y, headH), { max: headSize, min: Math.min(12, headSize), bold: true, color: k.p.onAccent, align: "center", valign: "middle", font: k.fonts.head, label: "th" }));
       body.forEach((r, ri) => {
         const y = b.y + headH + ri * rowH;
@@ -830,7 +830,7 @@ const defs: SlideDef[] = [
       steps.forEach((s, i) => {
         const l = lines[i]!;
         const dot = Math.min(0.44, l.h * 0.75);
-        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16);
+        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16, i + 1);
         k.text([S(s.text)], { ...l, x: l.x + 0.6, w: l.w * textW - 0.6 }, { max: size, min: Math.min(14, size), valign: "middle", label: "step" });
         if (S(s.math)) k.math(S(s.math), { x: l.x + l.w * 0.52, y: l.y, w: l.w * 0.48, h: l.h }, 26, k.p.title, "left");
       });
@@ -877,7 +877,7 @@ const defs: SlideDef[] = [
       qs.forEach((q, i) => {
         const bx = boxes[i]!;
         k.card(bx, { bar: false });
-        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - icon) / 2, w: icon, h: icon }, "?", k.acc(i), k.on(k.acc(i)), 26);
+        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - icon) / 2, w: icon, h: icon }, "?", k.acc(i), k.on(k.acc(i)), 26, i + 1);
         k.text([q], tb(bx), { max: size, min: Math.min(14, size), valign: "middle", label: "question" });
       });
     },
@@ -932,7 +932,7 @@ const defs: SlideDef[] = [
         const l = lines[i]!;
         k.rect(l, k.p.surface, { radius: 0.08 });
         const dot = Math.min(0.42, l.h * 0.7);
-        k.badge({ x: l.x + 0.15, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16);
+        k.badge({ x: l.x + 0.15, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16, i + 1);
         k.text([S(s.text)], tb(l), { max: size, min: Math.min(14, size), valign: "middle", label: "statement" });
         ["✓", "✗"].forEach((sym, j) => {
           const x = l.x + l.w - (2 - j) * (mark + 0.15) - 0.1;
@@ -968,14 +968,14 @@ const defs: SlideDef[] = [
         const l = lL[i]!;
         const dot = Math.min(0.44, l.h * 0.7);
         k.card(l, { bar: false });
-        k.badge({ x: l.x + 0.15, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16);
+        k.badge({ x: l.x + 0.15, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, String(i + 1), k.p.accent, k.p.onAccent, 16, i + 1);
         k.text([S(p.left)], tb(l), { max: lSize, min: Math.min(14, lSize), bold: true, valign: "middle", label: "left" });
       });
       order.forEach((o, i) => {
         const r = rL[i]!;
         const dot = Math.min(0.44, r.h * 0.7);
         k.card(r, { bar: false });
-        k.badge({ x: r.x + 0.15, y: r.y + (r.h - dot) / 2, w: dot, h: dot }, LETTERS[i]!, k.p.accent2, k.p.onAccent, 16);
+        k.badge({ x: r.x + 0.15, y: r.y + (r.h - dot) / 2, w: dot, h: dot }, LETTERS[i]!, k.p.accent2, k.p.onAccent, 16, i + 1);
         k.text([S(pairs[o]!.right)], tb(r), { max: rSize, min: Math.min(14, rSize), valign: "middle", label: "right" });
       });
     },
@@ -1075,7 +1075,7 @@ const defs: SlideDef[] = [
       opts.forEach((o, i) => {
         const bx = boxes[i]!;
         k.card(bx, { bar: false, stroke: true });
-        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - letter) / 2, w: letter, h: letter }, LETTERS[i]!, k.p.accent2, k.p.onAccent, 22);
+        k.badge({ x: bx.x + 0.2, y: bx.y + (bx.h - letter) / 2, w: letter, h: letter }, LETTERS[i]!, k.p.accent2, k.p.onAccent, 22, i + 1);
         k.text([o], tb(bx), { max: size, min: Math.min(14, size), valign: "middle", label: "option" });
       });
     },
@@ -1103,7 +1103,7 @@ const defs: SlideDef[] = [
       pts.forEach((p, i) => {
         const l = lines[i]!;
         const dot = Math.min(0.4, l.h * 0.7);
-        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, "✓", k.p.accent, k.p.onAccent, 16);
+        k.badge({ x: l.x, y: l.y + (l.h - dot) / 2, w: dot, h: dot }, "✓", k.p.accent, k.p.onAccent, 16, i + 1);
         k.text([p], { ...l, x: l.x + 0.6, w: l.w - 0.6 }, { max: size, min: Math.min(14, size), valign: "middle", label: "point" });
       });
     },
@@ -1130,7 +1130,7 @@ const defs: SlideDef[] = [
       const main = { x: a.x, y: a.y + a.h * 0.18, w: a.w, h: a.h * 0.34 };
       k.text([S(d.title)], main, { max: 56, min: 26, bold: true, color: k.p.title, font: k.fonts.head, align: "center", valign: "bottom", label: "title" });
       const barY = main.y + main.h + 0.12;
-      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent);
+      k.rect({ x: a.x + (a.w - 1.4) / 2, y: barY, w: 1.4, h: 0.07 }, k.p.accent, { role: "titleRule" });
       const y = barY + 0.25;
       k.text([S(d.subtitle)], { x: main.x + a.w * 0.08, y, w: main.w * 0.84, h: Math.min(1.2, a.y + a.h - y) }, { max: 22, min: 14, color: k.p.text, align: "center", label: "subtitle" });
     },

@@ -1,3 +1,4 @@
+import { applyColors } from "./colors.js";
 import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, deckFont, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
 import { contrast, distance, isHex, mix, readableOn, saturation, visibleOn } from "./color.js";
@@ -173,6 +174,8 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   // Titul va «Rahmat»: matn xavfsiz hudud ichida markazda (shablondagi sarlavha joyi ishlatilmaydi).
   def.render(slide.data, kit, {});
   kit.finish();
+  // Admin bergan element ranglari (titul va kontent alohida)
+  applyColors(kit.elements, theme.design?.colors?.[cover ? "cover" : "content"]);
   // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).
   const framed = !theme.design?.safe && frameSafe(theme.premium?.content.deco) !== undefined;
   if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });
