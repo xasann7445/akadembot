@@ -1,6 +1,6 @@
 import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type Box, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
-import { isHex, mix, readableOn } from "./color.js";
+import { contrast, isHex, mix, readableOn } from "./color.js";
 import { checkField, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
 import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
@@ -42,8 +42,11 @@ export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
   const design = theme.design ?? {};
   // Panel boʻlsa matn panel ustida oʻqiladi.
   const bg = !cover && theme.premium?.content.panel ? theme.premium.content.panel.color : base.bg;
-  const text = isHex(design.text) ? design.text.toUpperCase() : base.text;
   const title = isHex(design.title) ? design.title.toUpperCase() : base.title;
+  // Import ochiq fonda oq matn qoldirgan boʻlishi mumkin: matn deyarli koʻrinmasa, oʻqiladigan sarlavha rangi olinadi.
+  // (Fon rangi rasm ostida qolgan boʻlishi mumkin, shuning uchun faqat aniq holatda.)
+  const autoText = contrast(base.text, bg) < 1.5 && contrast(title, bg) >= 3 ? title : base.text;
+  const text = isHex(design.text) ? design.text.toUpperCase() : autoText;
   const accent = isHex(design.accent) ? design.accent.toUpperCase() : base.accent;
   return {
     bg,
@@ -128,7 +131,9 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const p = paletteFor(theme, cover);
   const role = theme.premium ? (cover ? theme.premium.cover : theme.premium.content) : undefined;
   const area = areaOf(safeFor(theme, cover));
-  const kit = new Kit(p, { head: theme.headFont, body: theme.bodyFont, mono: "Consolas" }, area, (tex) => math[tex]);
+  // Mayda bezaklar (kontent foni): sarlavha ulardan chetlab oʻtadi.
+  const obstacles = cover ? [] : (role?.deco ?? []).filter((e) => e.kind !== "text" && e.w * e.h < SLIDE_W * SLIDE_H * 0.05);
+  const kit = new Kit(p, { head: theme.headFont, body: theme.bodyFont, mono: "Consolas" }, area, (tex) => math[tex], obstacles);
   const elements: DeckElement[] = [...(role?.deco ?? [])];
   const panel = !cover ? theme.premium?.content.panel : undefined;
   if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });

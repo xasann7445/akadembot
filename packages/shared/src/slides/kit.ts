@@ -112,6 +112,8 @@ export class Kit {
     /** Xavfsiz hudud (duym) */
     readonly area: Box,
     private readonly mathSize: (tex: string) => MathSize | undefined = () => undefined,
+    /** Fondagi mayda bezaklar (belgi, rasmcha): sarlavha ularning ustiga tushmaydi */
+    private readonly obstacles: readonly Box[] = [],
   ) {}
 
   rect(b: Box, fill: string, extra: { radius?: number; transparency?: number; stroke?: { color: string; width: number } } = {}) {
@@ -220,12 +222,33 @@ export class Kit {
    * Slayd sarlavhasi: hudud tepasida, ostida urgʻu chizigʻi. Qolgan (tana) qutini qaytaradi.
    * Sarlavha 2 qatorgacha sigʻadi; uzunligi registry limitida cheklangan.
    */
+  /**
+   * [left, right] oraligʻida, top..bottom qatorida bezaklar egallamagan eng keng boʻlak.
+   * U hudud kengligining yarmidan tor boʻlsa, butun oraliq qaytadi (bezak ustiga tushsa ham).
+   */
+  private freeSpan(left: number, right: number, top: number, bottom: number): { x: number; w: number } {
+    const gap = 0.12;
+    const hits = this.obstacles
+      .filter((o) => o.y < bottom && o.y + o.h > top && o.x < right && o.x + o.w > left)
+      .map((o) => [o.x - gap, o.x + o.w + gap] as const)
+      .sort((p, q) => p[0] - q[0]);
+    if (hits.length === 0) return { x: left, w: right - left };
+    let best = { x: left, w: 0 };
+    let cursor = left;
+    for (const [from, to] of [...hits, [right, right] as const]) {
+      if (from - cursor > best.w) best = { x: cursor, w: Math.min(from, right) - cursor };
+      cursor = Math.max(cursor, to);
+    }
+    return best.w >= (right - left) * 0.5 ? best : { x: left, w: right - left };
+  }
+
   heading(title: string, align: "left" | "center" = "left"): Box {
     const a = this.area;
     const band = Math.min(1.2, a.h * 0.19);
-    this.text([title], { x: a.x, y: a.y, w: a.w, h: band }, { max: 32, min: 20, bold: true, color: this.p.title, font: this.fonts.head, valign: "middle", align, label: "title" });
-    const barW = Math.min(1.2, a.w * 0.1);
-    this.rect({ x: align === "center" ? a.x + (a.w - barW) / 2 : a.x + 0.02, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
+    const t = this.freeSpan(a.x, a.x + a.w, a.y, a.y + band + 0.15);
+    this.text([title], { x: t.x, y: a.y, w: t.w, h: band }, { max: 32, min: 20, bold: true, color: this.p.title, font: this.fonts.head, valign: "middle", align, label: "title" });
+    const barW = Math.min(1.2, t.w * 0.1);
+    this.rect({ x: align === "center" ? t.x + (t.w - barW) / 2 : t.x + 0.02, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
     const top = a.y + band + 0.3;
     return { x: a.x, y: top, w: a.w, h: a.y + a.h - top };
   }
