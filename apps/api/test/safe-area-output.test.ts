@@ -59,12 +59,14 @@ describe("ramkani sudrash (dragSafe)", () => {
   it("tomon va burchaklar: qarama-qarshi tomon joyida, MIN_SAFE dan kichik emas, slayddan chiqmaydi", () => {
     expect(dragSafe(a, "e", 3, 0)).toEqual({ x: 10, y: 10, w: 88, h: 80 });
     expect(dragSafe(a, "e", 30, 0)).toEqual({ x: 10, y: 10, w: 90, h: 80 });
-    expect(dragSafe(a, "e", -30, 0).w).toBe(MIN_SAFE.w);
+    expect(dragSafe(a, "e", -30, 0).w).toBe(55);
+    expect(dragSafe(a, "e", -90, 0).w).toBe(MIN_SAFE.w);
     expect(dragSafe(a, "w", -4, 0)).toEqual({ x: 6, y: 10, w: 89, h: 80 });
-    expect(dragSafe(a, "w", 30, 0)).toEqual({ x: 15, y: 10, w: MIN_SAFE.w, h: 80 });
+    expect(dragSafe(a, "w", 90, 0)).toEqual({ x: 95 - MIN_SAFE.w, y: 10, w: MIN_SAFE.w, h: 80 });
     expect(dragSafe(a, "n", 0, -30)).toEqual({ x: 10, y: 0, w: 85, h: 90 });
-    expect(dragSafe(a, "s", 0, -30)).toEqual({ x: 10, y: 10, w: 85, h: MIN_SAFE.h });
-    expect(dragSafe(a, "nw", 100, 100)).toEqual({ x: 15, y: 14, w: MIN_SAFE.w, h: MIN_SAFE.h });
+    expect(dragSafe(a, "s", 0, -90)).toEqual({ x: 10, y: 10, w: 85, h: MIN_SAFE.h });
+    expect(dragSafe(a, "nw", 100, 100)).toEqual({ x: 95 - MIN_SAFE.w, y: 90 - MIN_SAFE.h, w: MIN_SAFE.w, h: MIN_SAFE.h });
+    expect(MIN_SAFE).toEqual({ w: 45, h: 45 });
     expect(dragSafe(a, "se", 100, 100)).toEqual({ x: 10, y: 10, w: 90, h: 90 });
     for (const h of ["move", "n", "s", "e", "w", "ne", "nw", "se", "sw"] as const)
       for (const [dx, dy] of [[-200, -200], [200, 200], [7.7, -3.3]]) expect(safeProblem(dragSafe(a, h, dx!, dy!)), `${h} ${dx},${dy}`).toBeNull();
@@ -123,7 +125,7 @@ describe("admin saqlagan xavfsiz hudud", () => {
     const admin = await client(env);
     const row = await addTemplate(env);
     expect((await admin.put(`/api/admin/templates/${row.id}/design`).send({ safe: { x: 25, y: 5, w: 80, h: 80 } }).expect(400)).body.error).toBe("invalid_input");
-    expect((await admin.put(`/api/admin/templates/${row.id}/design`).send({ coverSafe: { x: 5, y: 5, w: 60, h: 80 } }).expect(400)).body.error).toBe("safe_too_small");
+    expect((await admin.put(`/api/admin/templates/${row.id}/design`).send({ coverSafe: { x: 5, y: 5, w: 40, h: 80 } }).expect(400)).body.error).toBe("safe_too_small");
     const d = (await admin.get(`/api/admin/templates/${row.id}`).expect(200)).body;
     expect(d.design.safe).toBeUndefined();
     expect(d.design.coverSafe).toBeUndefined();

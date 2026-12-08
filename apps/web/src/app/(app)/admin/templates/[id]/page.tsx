@@ -10,8 +10,7 @@ import {
   PREVIEW_KINDS,
   SLIDE_DEFS,
   SLIDE_KINDS,
-  maxSlide,
-  renderTypedSlide,
+  fitLimits,
   safeFor,
   safeProblem,
   sampleSlides,
@@ -390,13 +389,10 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   // Amaldagi hudud (avtomatik boʻlsa bezaklardan; titul berilmasa kontentniki) — botdagi bilan bir xil hisob.
   const editArea = previewTheme ? safeFor(previewTheme, target === "coverSafe") : d.effective[target];
   const areaProblem = form[target] ? safeProblem(form[target]!) : null;
-  // Sigʻish tekshiruvi: shu hududdagi har tur eng uzun matn bilan (sudrash paytida kechiktirib).
+  // Sigʻish tekshiruvi (botdagi bilan bir xil): har tur eng uzun matn bilan; sudrash paytida kechiktirib.
   const lagging = useDeferredValue(previewTheme);
-  const overflow = useMemo(() => {
-    if (!lagging) return [];
-    const kinds = SLIDE_KINDS.filter((k) => k !== "bullets" && isCover(k) === (target === "coverSafe"));
-    return kinds.filter((k) => renderTypedSlide(maxSlide(k), lagging, 1).warnings.length > 0);
-  }, [lagging, target]);
+  const limits = useMemo(() => (lagging ? fitLimits(lagging) : null), [lagging]);
+  const scaled = limits ? (Object.entries(limits.scale) as [SlideKind, number][]).filter(([k]) => !limits.tight.includes(k)) : [];
 
   return (
     <>
@@ -580,10 +576,25 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 {areaProblem === "safe_too_small" ? `Hudud juda kichik: kamida ${MIN_SAFE.w}×${MIN_SAFE.h}%.` : "Hudud slayddan chiqib ketdi: chap + kenglik va yuqori + balandlik 100 dan oshmasin."}
               </p>
             )}
-            {overflow.length > 0 && (
-              <p role="status" className="rounded-lg bg-amber-500/10 p-2 text-sm text-amber-700 dark:text-amber-300" data-testid="safe-overflow">
-                Bu hududga eng uzun (limitgacha) matn sigʻmaydi: {overflow.map(kindLabel).join(", ")}. Ramka oʻzi kattalashmaydi — kerak boʻlsa kattaroq qiling.
-              </p>
+            {limits && (limits.excluded.length > 0 || limits.tight.length > 0 || scaled.length > 0) && (
+              <div role="status" className="space-y-1 rounded-lg bg-amber-500/10 p-2 text-sm text-amber-800 dark:text-amber-300" data-testid="safe-overflow">
+                <p>Hudud tor: ba'zi turlarga eng uzun matn sigʻmaydi. Ramka oʻzi kattalashmaydi; bot bu shablonda quyidagicha ishlaydi:</p>
+                {limits.excluded.length > 0 && (
+                  <p data-testid="safe-excluded">
+                    <b>Ishlatilmaydi:</b> {limits.excluded.map(kindLabel).join(", ")}
+                  </p>
+                )}
+                {limits.tight.length > 0 && (
+                  <p data-testid="safe-tight">
+                    <b>Eng qisqa matnda ham sigʻmaydi:</b> {limits.tight.map(kindLabel).join(", ")} — hududni kattalashtiring.
+                  </p>
+                )}
+                {scaled.length > 0 && (
+                  <p data-testid="safe-scaled">
+                    <b>Matn qisqaroq yoziladi:</b> {scaled.map(([k, s]) => `${kindLabel(k)} (${Math.round(s * 100)}%)`).join(", ")}
+                  </p>
+                )}
+              </div>
             )}
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-sm text-muted" data-testid="safe-mode">

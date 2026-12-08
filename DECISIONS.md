@@ -191,3 +191,10 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Har oʻzgarishda (kechiktirib) shu hududdagi har tur eng uzun (limitgacha) matn bilan chiziladi; sigʻmasa ogohlantirish chiqadi, ramka avtomatik kattalashmaydi.
 - Tugmalar: «Saqlash» (dizaynni saqlaydi), «Bekor qilish» (shu hudud saqlangan holiga), «Avtomatikka qaytarish» (bezaklardan hisoblanadi).
 - Test (`test/safe-area-output.test.ts`): admin saqlagan hudud bilan bot ish yasaydi, .pptx dagi har bir matn shakli (sahifa raqamidan tashqari) aynan shu hudud ichida, hudud kattalashtirilmagan; PDF aynan shu saqlangan .pptx dan yasaladi (LibreOffice chaqiruvi testda almashtirilgan).
+
+## Xavfsiz hudud minimumi 45×45% va shablonga xos limitlar (2026-12-09)
+- `MIN_SAFE` 80×76% → 45×45% (muharrir, server tekshiruvi, render). Bezakli shablonlarda (masalan Biologiya — 68×74%) matn rasm ustiga chiqmasin.
+- Ixcham maket (`Kit.compact`: hudud 9,6×5,3 duymdan kichik): shrift chegarasi 2 pt past (14 → 12; sarlavha va belgilar oʻzgarmaydi), sarlavha qatori va ichki chekinishlar kichikroq, ustun sarlavhasi pastroq; 4 ta karta tor hududda 2×2.
+- `fitLimits(theme)` (shared): har tur shu shablonda eng uzun matn bilan chiziladi; sigʻmasa maydon limitlari 85/70/55/45% gacha kichraytiriladi (`scaleField`: matn uzunligi, bandlar soni √ bilan; qisqa maydonlar 12 belgidan kam emas). Eng kichigida ham sigʻmagan asosiy tur shu shablonda ishlatilmaydi (kamida 6 tur qolsa); titul, reja, xulosa, rahmat tashlanmaydi (`tight`). Natija botda: AI katalogi kichik limit bilan, ishlatilmaydigan tur katalog va promptlarda yoʻq, tekshiruv/qisqartirish shu limit bilan; AI shunday turni bersa roʻyxatga aylanadi. Natija hudud va dizayndan har safar qayta hisoblanadi (saqlanmaydi).
+- Oʻlchov (neytral dizayn): 68×74% — faqat jadval 85%; 55×60% — 27 tur qisqaroq, `code` ishlatilmaydi; 45×45% — 9 tur ishlatilmaydi.
+- Admin: ramka oʻzgarganda qaysi tur ishlatilmasligi, qaysi biri qisqaroq yozilishi (foizi bilan) va qaysi biriga eng qisqa matn ham sigʻmasligi koʻrsatiladi.

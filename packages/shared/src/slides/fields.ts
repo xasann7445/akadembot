@@ -159,6 +159,21 @@ export function describe(field: Field): string {
   }
 }
 
+/** Maydon limitini kichraytiradi: matn uzunligi va bandlar soni (eng kami saqlanadi). Qisqa maydonlar (sana, javob) 12 belgidan kam qilinmaydi. */
+export function scaleField(f: Field, s: number): Field {
+  if (s >= 1) return f;
+  switch (f.kind) {
+    case "text":
+      return { ...f, max: Math.max(Math.min(f.max, 12), Math.round(f.max * s)) };
+    case "list":
+      return { ...f, max: Math.max(f.min, Math.round(f.max * Math.sqrt(s))), of: scaleField(f.of, s) };
+    case "object":
+      return { ...f, fields: Object.fromEntries(Object.entries(f.fields).map(([k, v]) => [k, scaleField(v, s)])) };
+    default:
+      return f;
+  }
+}
+
 // ---------- maksimal namuna ----------
 
 const WORDS =

@@ -122,7 +122,7 @@ const T = (max = 70) => text(max, { hint: "slide heading" });
 
 /** Bir xil shriftli kartalar: sarlavha (raqam doirasi bilan bir qatorda) va matn. */
 function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o: { headMax?: number; bodyMax?: number; numbered?: boolean } = {}) {
-  const pad = Math.min(0.22, boxes[0]!.w * 0.06);
+  const pad = k.pad(Math.min(0.22, boxes[0]!.w * 0.06));
   const parts = boxes.map((b) => {
     const inner = inset({ ...b, y: b.y + 0.08, h: b.h - 0.08 }, pad, pad * 0.8);
     // Tor karta: raqam tepada, sarlavha uning ostida toʻliq kenglikda (soʻz boʻlinmasin).
@@ -159,8 +159,13 @@ function cards(k: Kit, boxes: Box[], items: { head: string; body: string }[], o:
 }
 
 /** Ustun: rangli sarlavha lentasi va bandlar. */
+/** Ustun sarlavhasi balandligi (ixcham hududda pastroq) */
+const colHead = (k: Kit, b: Box) => (k.compact ? Math.min(0.7, b.h * 0.18) : Math.min(0.95, b.h * 0.2));
+/** Ustunning roʻyxat qismi (sarlavhadan pastda) */
+const colBody = (k: Kit, b: Box): Box => ({ ...b, y: b.y + colHead(k, b), h: b.h - colHead(k, b) });
+
 function column(k: Kit, b: Box, head: string, items: string[], fill: string, size: { head: number; body: number }, badge?: string) {
-  const headH = Math.min(0.95, b.h * 0.2);
+  const headH = colHead(k, b);
   const bx = badge ? headH * 0.62 : 0;
   if (k.style.clean) {
     // Toza: sarlavha urgʻu rangidagi matn, ostida shu rangdagi chiziq; fon lentasi yoʻq.
@@ -173,13 +178,13 @@ function column(k: Kit, b: Box, head: string, items: string[], fill: string, siz
     if (badge) k.badge({ x: b.x + 0.18, y: b.y + (headH - bx) / 2, w: bx, h: bx }, badge, mix(fill, "FFFFFF", 0.85), fill, 22);
     k.text([head], { x: b.x + 0.2 + (bx ? bx + 0.15 : 0), y: b.y, w: b.w - 0.4 - (bx ? bx + 0.15 : 0), h: headH }, { max: size.head, min: 14, bold: true, color: readable(fill, k), font: k.fonts.head, valign: "middle", label: "column.head" });
   }
-  k.text(items, inset({ x: b.x, y: b.y + headH, w: b.w, h: b.h - headH }, 0.22, 0.2), { max: size.body, min: 14, bullet: true, label: "column.items" });
+  k.text(items, inset({ x: b.x, y: b.y + headH, w: b.w, h: b.h - headH }, k.pad(0.22), k.pad(0.2)), { max: size.body, min: 14, bullet: true, label: "column.items" });
 }
 
 const readable = (fill: string, k: Kit) => (fill === k.p.accent ? k.p.onAccent : readableOn(fill));
 
 /** Bir xil oʻlchamli bandlar roʻyxati uchun umumiy shrift. */
-const listSize = (k: Kit, groups: { items: string[]; box: Box }[], max: number) => k.commonSize(groups.map((g) => ({ lines: g.items, box: inset(g.box, 0.22, 0.2), bullet: true })), max, 14);
+const listSize = (k: Kit, groups: { items: string[]; box: Box }[], max: number) => k.commonSize(groups.map((g) => ({ lines: g.items, box: inset(g.box, k.pad(0.22), k.pad(0.2)), bullet: true })), max, 14);
 
 /** Raqamli qatorlar (reja, xulosa): chapda doira, oʻngda matn kartasi. */
 function numberedRows(k: Kit, b: Box, items: string[], o: { columns?: number; max?: number; mark?: (i: number) => string } = {}) {
@@ -357,7 +362,9 @@ const defs: SlideDef[] = [
       render(d, k) {
         const items = LO(d.cards).map((c) => ({ head: S(c.head), body: S(c.text) }));
         const b = k.heading(S(d.title));
-        cards(k, grid(b, items.length, columns, b.w * 0.025, b.h * 0.05), items, { numbered: true, headMax: columns === 4 ? 20 : 22, bodyMax: columns === 4 ? 18 : 20 });
+        // Tor hududda 4 ta karta 2×2 (karta 2,3 duymdan tor boʻlmasin)
+        const cols = columns === 4 && b.w / 4 < 2.3 ? 2 : columns;
+        cards(k, grid(b, items.length, cols, b.w * 0.025, b.h * 0.05), items, { numbered: true, headMax: cols === 4 ? 20 : 22, bodyMax: cols === 4 ? 18 : 20 });
       },
       toList: (d) => ({ title: S(d.title), bullets: LO(d.cards).map((c) => pair(S(c.head), S(c.text))) }),
     }),
@@ -416,7 +423,7 @@ const defs: SlideDef[] = [
       const b = k.heading(S(d.title));
       const sides = [O(d.left), O(d.right)];
       const boxes = cols(b, 2, b.w * 0.035);
-      const body = listSize(k, sides.map((s, i) => ({ items: LS(s.items), box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 20);
+      const body = listSize(k, sides.map((s, i) => ({ items: LS(s.items), box: colBody(k, boxes[i]!) })), 20);
       k.columns(boxes);
       sides.forEach((s, i) => column(k, boxes[i]!, S(s.head), LS(s.items), k.acc(i), { head: 22, body }));
     },
@@ -434,7 +441,7 @@ const defs: SlideDef[] = [
       const list3 = LO(d.columns);
       const boxes = cols(b, list3.length, b.w * 0.025);
       const fills = k.p.accents.length >= 3 ? [0, 1, 2].map((i) => k.acc(i)) : [k.p.accent, k.p.accent2, mix(k.p.accent, k.p.accent2, 0.5)];
-      const body = listSize(k, list3.map((c, i) => ({ items: LS(c.items), box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 19);
+      const body = listSize(k, list3.map((c, i) => ({ items: LS(c.items), box: colBody(k, boxes[i]!) })), 19);
       k.columns(boxes);
       list3.forEach((c, i) => column(k, boxes[i]!, S(c.head), LS(c.items), fills[i]!, { head: 20, body }));
     },
@@ -451,7 +458,7 @@ const defs: SlideDef[] = [
       const b = k.heading(S(d.title));
       const boxes = cols(b, 2, b.w * 0.035);
       const groups = [LS(d.pros), LS(d.cons)];
-      const body = listSize(k, groups.map((items, i) => ({ items, box: { ...boxes[i]!, y: boxes[i]!.y + 0.95, h: boxes[i]!.h - 0.95 } })), 20);
+      const body = listSize(k, groups.map((items, i) => ({ items, box: colBody(k, boxes[i]!) })), 20);
       k.columns(boxes);
       column(k, boxes[0]!, S(d.prosHead), groups[0]!, visibleOn("2E8B57", k.p.bg, 3), { head: 22, body }, "+");
       column(k, boxes[1]!, S(d.consHead), groups[1]!, visibleOn("C0392B", k.p.bg, 3), { head: 22, body }, "−");
@@ -499,7 +506,7 @@ const defs: SlideDef[] = [
       const b = k.heading(S(d.title));
       const [l, m, r] = cols(b, 3, 0.15, [0.45, 0.1, 0.45]);
       const groups = [LS(d.before), LS(d.after)];
-      const body = listSize(k, groups.map((items, i) => ({ items, box: { ...[l!, r!][i]!, y: l!.y + 0.95, h: l!.h - 0.95 } })), 20);
+      const body = listSize(k, groups.map((items, i) => ({ items, box: colBody(k, [l!, r!][i]!) })), 20);
       column(k, l!, S(d.beforeHead), groups[0]!, mix(k.p.text, k.p.bg, 0.35), { head: 22, body });
       column(k, r!, S(d.afterHead), groups[1]!, k.acc(1), { head: 22, body });
       const ah = Math.min(0.9, m!.w * 0.9);

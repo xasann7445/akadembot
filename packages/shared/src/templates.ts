@@ -87,7 +87,7 @@ export function deckFont(font: string | undefined, fallback = "Calibri"): string
 
 export const DEFAULT_SAFE: SafeArea = { x: 5, y: 7, w: 90, h: 86 };
 /** Admin bundan kichik hudud bera olmaydi (server rad etadi): limitlar shu oʻlchamda ham sigʻadigan qilib tanlangan. */
-export const MIN_SAFE = { w: 80, h: 76 };
+export const MIN_SAFE = { w: 45, h: 45 };
 
 /** Admin bergan hudud yaroqlimi: minimal oʻlchamdan kichik emas va slayddan chiqmaydi. Yaroqsizi rad etiladi (oʻzgartirilmaydi). */
 export function safeProblem(a: SafeArea): "safe_too_small" | "invalid_input" | null {

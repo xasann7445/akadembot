@@ -1,7 +1,7 @@
 import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, deckFont, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
 import { contrast, distance, isHex, mix, readableOn, saturation, visibleOn } from "./color.js";
-import { checkField, type FieldIssue } from "./fields.js";
+import { checkField, type Field, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
 import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
 
@@ -210,9 +210,10 @@ const proseOf = (v: unknown, key = ""): string[] =>
   TECH.has(key) ? [] : typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap((x) => proseOf(x)) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => proseOf(x, k)) : [];
 
 /** Slayd maʼlumotini registry boʻyicha tekshiradi: limitlar, tuzilma, {{...}} qoldigʻi, yozuv (lotin/kirill). */
-export function checkSlide(kind: SlideKind, data: unknown, options: { latin?: boolean } = {}): SlideCheck {
+export function checkSlide(kind: SlideKind, data: unknown, options: { latin?: boolean; fields?: Record<string, Field> } = {}): SlideCheck {
   const def = SLIDE_DEFS[kind];
-  const r = checkField({ kind: "object", fields: def.fields }, data);
+  // Shablonga xos (kichraytirilgan) limitlar berilishi mumkin: fieldsOf(kind, limits)
+  const r = checkField({ kind: "object", fields: options.fields ?? def.fields }, data);
   const value = (r.value ?? {}) as SlideValues;
   const issues = [...r.issues];
   if (r.issues.every((i) => i.code !== "missing" && i.code !== "type")) issues.push(...(def.check?.(value) ?? []));

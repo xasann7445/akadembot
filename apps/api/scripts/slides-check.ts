@@ -5,15 +5,16 @@
  *
  * Shablonlar bazadan (admin yuklagan, tayyor): --theme berilmasa hammasi; ular boʻlmasa neytral dizayn.
  *
- * 1) Har bir tur standart va eng kichik (70%) xavfsiz hududda joylashtiriladi; minimal shriftda ham
- *    sigʻmagan matn roʻyxatga chiqadi (boʻlsa, chiqish kodi 1).
+ * 1) Har bir tur shablonning xavfsiz hududida eng uzun matn bilan joylashtiriladi (shablon limitlari — fitLimits
+ *    bilan); eng kichik (MIN_SAFE) hududda qaysi tur qisqartirilishi yoki ishlatilmasligi chiqariladi.
+ *    Ishlatiladigan turga minimal shriftda ham sigʻmagan matn roʻyxatga chiqadi (boʻlsa, chiqish kodi 1).
  * 2) Har bir shablon uchun ikki .pptx yoziladi: max-<id>.pptx (eng uzun matn) va sample-<id>.pptx (haqiqiy namuna).
  * 3) --pdf: LibreOffice bilan PDF (SOFFICE_PATH yoki docker image "akadembot-soffice").
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { FALLBACK_THEME, MIN_SAFE, SLIDE_KINDS, maxSlide, renderTypedSlide, sampleSlides, type DeckTheme, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { FALLBACK_THEME, MIN_SAFE, SLIDE_KINDS, fitLimits, maxSlide, renderTypedSlide, sampleSlides, type DeckTheme, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { attachMath } from "../src/documents/math.js";
 import { findSoffice } from "../src/documents/pdf.js";
 import { buildPptx, setUploadedTemplatesRoot } from "../src/documents/pptx.js";
@@ -37,7 +38,7 @@ const found = rows.map(themeOf).filter((t): t is DeckTheme => Boolean(t));
 const themes: DeckTheme[] = found.length ? found : [FALLBACK_THEME];
 
 const kinds = SLIDE_KINDS.filter((k) => k !== "bullets");
-const maxSlides: TypedSlide[] = kinds.map(maxSlide);
+const maxSlides: TypedSlide[] = kinds.map((k) => maxSlide(k));
 
 let problems = 0;
 const minArea = { x: (100 - MIN_SAFE.w) / 2, y: (100 - MIN_SAFE.h) / 2, w: MIN_SAFE.w, h: MIN_SAFE.h };
@@ -48,7 +49,10 @@ for (const theme of themes) {
     ["standart", theme],
     ["kichik", small(theme)],
   ] as const) {
-    const deck = attachMath({ version: 2, title: "max", theme: t.id, themeData: t, slides: maxSlides });
+    const limits = fitLimits(t);
+    if (limits.excluded.length || limits.tight.length) console.log(`  ${theme.id} [${label}] ishlatilmaydi: ${limits.excluded.join(", ") || "—"}; eng qisqa matnda ham sigʻmaydi: ${limits.tight.join(", ") || "—"}`);
+    const used = kinds.filter((k) => !limits.excluded.includes(k) && !limits.tight.includes(k));
+    const deck = attachMath({ version: 2, title: "max", theme: t.id, themeData: t, slides: used.map((k) => maxSlide(k, limits.scale[k] ?? 1)) });
     for (const [i, slide] of deck.slides.entries()) {
       const { warnings } = renderTypedSlide(slide, t, i, deck.math);
       for (const w of warnings) {

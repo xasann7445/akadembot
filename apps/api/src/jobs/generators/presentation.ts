@@ -1,4 +1,4 @@
-import { SLIDE_DEFS, clampValue, usesLatinScript, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { SLIDE_DEFS, clampValue, fieldsOf, fitLimits, usesLatinScript, type DeckLimits, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { cleanItem } from "../../ai/clean.js";
 import { AiError } from "../../ai/index.js";
 import { mockTypedDeck } from "../../ai/mock-content/typed-deck.js";
@@ -35,7 +35,7 @@ import type { Generator } from "../types.js";
 /** Foydalanuvchiga koʻrinadigan xato: faqat AI umuman yaroqli JSON bermaganda (pul qaytariladi). */
 export const DECK_FAILED = "AI taqdimot matnini yarata olmadi. Toʻlov qaytarildi — birozdan soʻng qayta urinib koʻring.";
 
-const fieldsOf = (kind: keyof typeof SLIDE_DEFS) => ({ kind: "object" as const, fields: SLIDE_DEFS[kind].fields });
+const objectOf = (kind: keyof typeof SLIDE_DEFS, limits?: DeckLimits) => ({ kind: "object" as const, fields: fieldsOf(kind, limits) });
 
 export const presentationGenerator: Generator = async ({ db, ai, answers, job, progress }) => {
   const language = String(answers.language);
@@ -56,10 +56,12 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
     latin: usesLatinScript(language),
   };
   const { theme, dynamic } = await findTheme(db, String(answers.template));
+  // Shablon xavfsiz hududiga sigʻadigan limitlar: AI shu limitlar bilan yozadi, sigʻmaydigan turlar ishlatilmaydi.
+  input.limits = fitLimits(theme);
   const labels = DECK_LABELS[language];
   const spell = orthography(language);
   // Turlar katalogi system promptda: asosiy va tuzatish soʻrovlarida keshdan oʻqiladi.
-  const system = `${systemPrompt(ROLES.presentation, language)}\n\n${deckRules()}`;
+  const system = `${systemPrompt(ROLES.presentation, language)}\n\n${deckRules(input.limits)}`;
   const options = { latin: input.latin, texOk };
 
   await progress(5);
@@ -117,7 +119,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
       console.warn("presentation.more:", error);
       return undefined;
     });
-    if (more) r = review(applyRepair(r, { fixes: [], extra: more.slides.slice(0, need) }), input, options);
+    if (more) r = review(applyRepair(r, { fixes: [], extra: more.slides.slice(0, need) }, input.limits), input, options);
   }
   for (let round = 0; round < MAX_REPAIRS && (r.problems.length || r.missing || r.noSummary); round++) {
     try {
@@ -130,7 +132,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
         strict: false,
         mock: () => ({ fixes: [], extra: [] }),
       });
-      r = review(applyRepair(r, fix), input, options);
+      r = review(applyRepair(r, fix, input.limits), input, options);
     } catch (error) {
       // Tuzatish ishlamasa ham taqdimot bor: qolganini kod tuzatadi.
       if (!(error instanceof AiError)) throw error;
@@ -154,7 +156,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
       // Reja: foydalanuvchi yozgani, aks holda AI bandlari, ular ham boʻlmasa slayd sarlavhalari.
       const ai = Array.isArray(s.data.items) ? (s.data.items as string[]).map(cleanItem).filter(Boolean) : [];
       const items = input.outline.length ? input.outline : ai.length >= 3 ? ai : bodyTitles;
-      const data = clampValue(fieldsOf("plan"), { title: labels?.agenda ?? s.data.title ?? "Reja", items }) as SlideValues;
+      const data = clampValue(objectOf("plan", input.limits), { title: labels?.agenda ?? s.data.title ?? "Reja", items }) as SlideValues;
       if ((data.items as string[]).length >= 3) slides.push({ ...s, data });
       continue;
     }
@@ -166,7 +168,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
     slides.push(s);
   }
   if (!slides.some((s) => s.kind === "summary") && bodyTitles.length >= 3) {
-    slides.push({ kind: "summary", data: clampValue(fieldsOf("summary"), { title: labels?.conclusion ?? "Xulosa", points: bodyTitles.slice(0, 6) }) as SlideValues });
+    slides.push({ kind: "summary", data: clampValue(objectOf("summary", input.limits), { title: labels?.conclusion ?? "Xulosa", points: bodyTitles.slice(0, 6) }) as SlideValues });
   }
   slides.push({ kind: "thanks", data: { title: labels?.thanks ?? "Rahmat!", subtitle: String(coverData.title ?? "") } });
 

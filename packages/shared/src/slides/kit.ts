@@ -139,6 +139,21 @@ export class Kit {
     readonly style: KitStyle = CLEAN_STYLE,
   ) {}
 
+  /** Kichik xavfsiz hudud: shrift chegarasi pastroq, sarlavha qatori va oraliqlar ixchamroq */
+  get compact(): boolean {
+    return this.area.w < 9.6 || this.area.h < 5.3;
+  }
+
+  /** Ixcham hududda shrift chegarasi 2 pt past (12 dan kichik emas); sarlavha va belgilar oʻzgarmaydi */
+  private minFor(min: number, label?: string): number {
+    return this.compact && !FIXED.has(label ?? "") && min > 12 ? Math.max(12, min - 2) : min;
+  }
+
+  /** Ichki chekinish: ixcham hududda kichikroq */
+  pad(v: number): number {
+    return this.compact ? v * 0.55 : v;
+  }
+
   /** i-urgʻu rangi (navbat bilan) */
   acc(i: number): string {
     const list = this.p.accents.length ? this.p.accents : [this.p.accent];
@@ -199,7 +214,7 @@ export class Kit {
     // Kod: boshidagi (NBSP) chekinish va boʻsh qatorlar saqlanadi; trim() NBSP ni ham oʻchiradi.
     const clean = o.mono ? lines.map((l) => l.replace(/[ \t]+$/, "") || "\u00A0") : lines.map((l) => l.trim()).filter(Boolean);
     if (clean.length === 0) return 0;
-    const min = o.min ?? MIN_FONT;
+    const min = this.minFor(o.min ?? MIN_FONT, o.label);
     const w = widthFor(b.w, o);
     const fits = (size: number) => fitsText(clean, w, b.h, size, o);
     // Kam matnda shrift kattalashadi: yuqori chegara koeffitsient bilan, sigʻishi baribir tekshiriladi.
@@ -223,7 +238,8 @@ export class Kit {
   }
 
   /** Bir nechta matnga umumiy shrift: kartalar bir xil koʻrinsin (eng kichigi tanlanadi). */
-  commonSize(texts: { lines: string[]; box: Box; bullet?: boolean; bold?: boolean }[], max: number, min = MIN_FONT): number {
+  commonSize(texts: { lines: string[]; box: Box; bullet?: boolean; bold?: boolean }[], max: number, minFont = MIN_FONT): number {
+    const min = this.minFor(minFont);
     let size = Math.round(max * this.style.boost);
     const fits = (s: number) => texts.every((t) => t.lines.filter(Boolean).length === 0 || fitsText(t.lines.filter(Boolean), widthFor(t.box.w, t), t.box.h, s, t));
     while (size > min && !fits(size)) size -= 1;
@@ -346,7 +362,7 @@ export class Kit {
 
   heading(title: string, align: "left" | "center" = "left"): Box {
     const a = this.area;
-    const band = Math.min(1.2, a.h * 0.19);
+    const band = this.compact ? Math.min(0.95, a.h * 0.17) : Math.min(1.2, a.h * 0.19);
     const t = this.freeSpan(a.x, a.x + a.w, a.y, a.y + band + 0.15);
     this.text([title], { x: t.x, y: a.y, w: t.w, h: band }, { max: 32, min: 20, bold: true, color: this.p.title, font: this.fonts.head, valign: "middle", align, label: "title" });
     const barW = Math.min(1.2, t.w * 0.1);
@@ -354,7 +370,7 @@ export class Kit {
     // Bezak chizigʻi: qisqa qalin urgʻu boʻlagi va (toza uslubda) davomida ingichka chiziq.
     if (this.style.clean && align !== "center") this.line(barX + barW, a.y + band + 0.075, t.x + t.w, a.y + band + 0.075, this.p.line, 0.75);
     this.rect({ x: barX, y: a.y + band + 0.04, w: barW, h: 0.07 }, this.p.accent);
-    const top = a.y + band + 0.3;
+    const top = a.y + band + (this.compact ? 0.2 : 0.3);
     this.bodyStart = this.elements.length;
     this.bodyTop = top;
     return { x: a.x, y: top, w: a.w, h: a.y + a.h - top };

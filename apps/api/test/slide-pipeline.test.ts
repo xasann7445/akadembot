@@ -2,7 +2,11 @@ import type { Job } from "@prisma/client";
 import JSZip from "jszip";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  FULL_LIMITS,
   MIN_SAFE,
+  bodyKindsOf,
+  fieldsOf,
+  fitLimits,
   SAMPLE_DATA,
   SAMPLE_SLIDES,
   SLIDE_DEFS,
@@ -12,6 +16,7 @@ import {
   renderTypedSlide,
   shorten,
   type DeckTheme,
+  type SlideKind,
   type TypedDeck,
   type TypedSlide,
 } from "@akadembot/shared";
@@ -21,7 +26,7 @@ import { attachMath, texOk } from "../src/documents/math.js";
 import { buildPptx } from "../src/documents/pptx.js";
 import { DECK_FAILED, presentationGenerator } from "../src/jobs/generators/presentation.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { AI_BODY_KINDS, MAX_OUTPUT, bodyCount, catalog, deckParts, deckPrompt, deckTokens, type DeckInput, type RawDeck, type RawSlide } from "../src/presentation/typed.js";
+import { AI_BODY_KINDS, MAX_OUTPUT, deckRules, review, settle, bodyCount, catalog, deckParts, deckPrompt, deckTokens, type DeckInput, type RawDeck, type RawSlide } from "../src/presentation/typed.js";
 import { addTemplate, importedTheme, TEST_THEMES } from "./template-fixture.js";
 import { client, db, resetDb, testEnv } from "./helpers.js";
 
@@ -33,18 +38,34 @@ const themes: DeckTheme[] = [...TEST_THEMES];
 beforeAll(async () => {
   themes.push(await importedTheme());
 });
-const minArea = { x: (100 - MIN_SAFE.w) / 2, y: (100 - MIN_SAFE.h) / 2, w: MIN_SAFE.w, h: MIN_SAFE.h };
-const small = (t: DeckTheme): DeckTheme => ({ ...t, design: { ...t.design, safe: minArea, coverSafe: minArea } });
 
 // ---------- registry ----------
 
 describe("slayd turlari", () => {
-  it("har bir tur eng uzun matn bilan ham sigʻadi (standart va eng kichik xavfsiz hudud)", () => {
-    const slides = SLIDE_KINDS.filter((k) => k !== "bullets").map(maxSlide);
+  it("har bir tur eng uzun matn bilan standart hududda sigʻadi", () => {
+    const slides = SLIDE_KINDS.filter((k) => k !== "bullets").map((k) => maxSlide(k));
+    for (const t of themes) {
+      const deck = attachMath({ version: 2, title: "max", theme: t.id, themeData: t, slides });
+      deck.slides.forEach((slide, i) => expect(renderTypedSlide(slide, t, i, deck.math).warnings, `${t.id}/${slide.kind}`).toEqual([]));
+      expect(fitLimits(t), t.id).toEqual(FULL_LIMITS);
+    }
+  });
+
+  it("kichik hududda limitlar shablon uchun kichrayadi yoki tur ishlatilmaydi; qolgani eng uzun matn bilan sigʻadi", () => {
+    const at = (t: DeckTheme, w: number, h: number): DeckTheme => {
+      const a = { x: (100 - w) / 2, y: (100 - h) / 2, w, h };
+      return { ...t, design: { ...t.design, safe: a, coverSafe: a } };
+    };
     for (const theme of themes) {
-      for (const t of [theme, small(theme)]) {
-        const deck = attachMath({ version: 2, title: "max", theme: t.id, themeData: t, slides });
-        deck.slides.forEach((slide, i) => expect(renderTypedSlide(slide, t, i, deck.math).warnings, `${t.id}/${slide.kind}`).toEqual([]));
+      for (const [w, h] of [[68, 74], [55, 60], [MIN_SAFE.w, MIN_SAFE.h]] as const) {
+        const t = at(theme, w, h);
+        const limits = fitLimits(t);
+        const used = SLIDE_KINDS.filter((k) => !limits.excluded.includes(k) && !limits.tight.includes(k));
+        for (const kind of used) expect(renderTypedSlide(maxSlide(kind, limits.scale[kind] ?? 1), t, 1).warnings, `${t.id} ${w}×${h} ${kind}`).toEqual([]);
+        // Kamida 6 ta asosiy tur qoladi; 68×74 va 55×60 da hamma tur sigʻadi (kichraytirilgan limit bilan)
+        expect(bodyKindsOf(limits).length).toBeGreaterThanOrEqual(6);
+        if (w >= 55) expect(limits.tight, `${t.id} ${w}×${h}`).toEqual([]);
+        if (w >= 68) expect(limits.excluded, `${t.id} ${w}×${h}`).toEqual([]);
       }
     }
   });
@@ -383,3 +404,42 @@ describe("admin bergan xavfsiz hudud", () => {
     }
   });
 });
+
+describe("shablonga xos limitlar AI va tekshiruvga yetadi", () => {
+  it("katalogda kichraygan limit, ishlatilmaydigan tur yoʻq; uzun matn qisqartiriladi, ishlatilmaydigan tur roʻyxatga aylanadi", () => {
+    const base = themes[0]!;
+    const a = { x: 27.5, y: 27.5, w: 45, h: 45 };
+    const limits = fitLimits({ ...base, design: { ...base.design, safe: a, coverSafe: a } });
+    expect(limits.excluded.length).toBeGreaterThan(0);
+    const gone = limits.excluded[0]!;
+    const [kind, s] = Object.entries(limits.scale).find(([k]) => (AI_BODY_KINDS as string[]).includes(k)) as [SlideKind, number];
+
+    const rules = deckRules(limits);
+    expect(rules).not.toMatch(new RegExp(`^- ${gone}:`, "m"));
+    expect(deckRules()).toMatch(new RegExp(`^- ${gone}:`, "m"));
+    const titleMax = (SLIDE_DEFS[kind].fields.title as { max: number }).max;
+    expect(rules).toContain(`- ${kind}: ${SLIDE_DEFS[kind].ai}
+  data: { title: text ≤ ${Math.max(12, Math.round(titleMax * s))} chars`);
+    const input = { ...inputOf(answers()), limits };
+    expect(deckPrompt(input)).not.toMatch(new RegExp(`\b${gone}\b`));
+
+    // Toʻliq limitga mos (lekin shu shablonda uzun) matn va ishlatilmaydigan tur
+    const long = maxSlide(kind);
+    const raw: RawSlide[] = [
+      { type: "title", data: { title: "Suv" } },
+      { type: "plan", data: { title: "Reja", items: ["a", "b"] } },
+      { type: kind, data: long.data },
+      { type: gone, data: SAMPLE_DATA[gone] as Record<string, unknown> },
+      { type: "summary", data: SAMPLE_DATA.summary as Record<string, unknown> },
+    ];
+    const opts = { latin: true, texOk };
+    const r = review(raw, input, opts);
+    expect(r.problems.map((p) => p.index)).toEqual(expect.arrayContaining([2, 3]));
+    expect(review(raw, inputOf(answers()), opts).problems.map((p) => p.index)).not.toContain(2);
+    const out = settle(r, input, { ...opts, deckTitle: "Suv" }).slides;
+    const fixed = out.find((x) => x.kind === kind)!;
+    expect(checkSlide(kind, fixed.data, { fields: fieldsOf(kind, limits) }).issues).toEqual([]);
+    expect(out.some((x) => x.kind === gone)).toBe(false);
+  });
+});
+

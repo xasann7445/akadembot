@@ -73,11 +73,11 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await expect(page.getByTestId("safe-x")).toHaveValue("0");
   await drag(page.getByTestId("safe-handle-e"), -600, 0);
   // Juda kichrayib ketmaydi: eng kichik kenglikda toʻxtaydi
-  await expect(page.getByTestId("safe-w")).toHaveValue("80");
+  await expect(page.getByTestId("safe-w")).toHaveValue("45");
   await page.getByTestId("safe-x").fill("15");
   await expect(frame).toHaveAttribute("style", /left: 15%/);
   // Slayddan chiqadigan qiymat saqlanmaydi (ramka oʻzi oʻzgartirilmaydi)
-  await page.getByTestId("safe-x").fill("30");
+  await page.getByTestId("safe-x").fill("60");
   await expect(page.getByTestId("safe-problem")).toBeVisible();
   await expect(page.getByTestId("safe-save")).toBeDisabled();
   await page.getByTestId("safe-x").fill("15");
@@ -89,7 +89,7 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await handle.dispatchEvent("pointerdown", { ...touch, clientX: hb.x + 10, clientY: hb.y + 10 });
   await handle.dispatchEvent("pointermove", { ...touch, clientX: hb.x + 10, clientY: hb.y - 300 });
   await handle.dispatchEvent("pointerup", { ...touch, clientX: hb.x + 10, clientY: hb.y - 300 });
-  await expect(page.getByTestId("safe-h")).toHaveValue("76");
+  await expect(page.getByTestId("safe-h")).toHaveValue("45");
   await page.getByTestId("safe-save").click();
   await expect(page.getByTestId("safe-save")).toBeDisabled();
   // Bekor qilish va avtomatikka qaytarish
@@ -105,13 +105,15 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await expect(page.getByTestId("coverSafe-x")).toHaveValue("15");
   await drag(frame, -400, 0);
   await expect(page.getByTestId("coverSafe-x")).toHaveValue("0");
-  await expect(page.getByTestId("coverSafe-w")).toHaveValue("80");
-  await expect(page.getByTestId("coverSafe-h")).toHaveValue("76");
+  await expect(page.getByTestId("coverSafe-w")).toHaveValue("45");
+  await expect(page.getByTestId("coverSafe-h")).toHaveValue("45");
   await page.getByTestId("safe-save").click();
   await expect(page.getByTestId("safe-save")).toBeDisabled();
   const saved = await page.evaluate(async (id) => (await (await fetch(`/api/admin/templates/${id}`)).json()).design, page.url().split("/").pop());
-  expect(saved.safe).toEqual({ x: 15, y: expect.any(Number), w: 80, h: 76 });
-  expect(saved.coverSafe).toMatchObject({ x: 0, w: 80, h: 76 });
+  expect(saved.safe).toEqual({ x: 15, y: expect.any(Number), w: 45, h: 45 });
+  expect(saved.coverSafe).toMatchObject({ x: 0, w: 45, h: 45 });
+  // Tor hudud: qaysi tur qisqartirilishi yoki ishlatilmasligi koʻrsatiladi
+  await expect(page.getByTestId("safe-overflow")).toBeVisible();
 
   // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
   const names = () => page.evaluate(async () => ((await (await fetch("/api/templates")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));

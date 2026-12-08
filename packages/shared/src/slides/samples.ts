@@ -1,4 +1,4 @@
-import { maxSample } from "./fields.js";
+import { maxSample, scaleField } from "./fields.js";
 import { SLIDE_DEFS, SLIDE_KINDS, type SlideKind, type SlideValues } from "./registry.js";
 import type { TypedSlide } from "./render.js";
 
@@ -270,8 +270,8 @@ export const sampleSlides = (kinds: readonly SlideKind[] = SLIDE_KINDS.filter((k
 export const PREVIEW_KINDS: SlideKind[] = ["title", "cards_3", "comparison_2"];
 
 /** Eng uzun matnli namuna: har bir maydon limitigacha toʻldiriladi (maketni sinash uchun). */
-export function maxSlide(kind: SlideKind): TypedSlide {
-  const data = maxSample({ kind: "object", fields: SLIDE_DEFS[kind].fields }) as SlideValues;
+export function maxSlide(kind: SlideKind, scale = 1): TypedSlide {
+  const data = maxSample(scaleField({ kind: "object", fields: SLIDE_DEFS[kind].fields }, scale)) as SlideValues;
   if (kind === "title") data.meta = ["Tayyorladi: Abdurahmonova Gulnora Akmalovna", "Qabul qildi: Rahimov Botir Sobirovich"];
   if (kind === "table") {
     const heads = (data.heads as string[]).length;
@@ -282,7 +282,7 @@ export function maxSlide(kind: SlideKind): TypedSlide {
     data.variables = (data.variables as { symbol: string }[]).map((v, i) => ({ ...v, symbol: ["x_{1,2}", "D = b^2-4ac", "\\alpha", "\\sum a_i", "f(x)"][i] }));
   }
   if (kind === "solution_steps") data.steps = (data.steps as { math?: string }[]).map((s) => ({ ...s, math: "x = \\frac{5 \\pm \\sqrt{25-24}}{2} = 3" }));
-  if (kind === "fill_blanks") data.sentences = (data.sentences as { text: string }[]).map((s) => ({ ...s, text: `${s.text.slice(0, 100)} ___ ${s.text.slice(0, 13)}`.slice(0, 120) }));
+  if (kind === "fill_blanks") data.sentences = (data.sentences as { text: string }[]).map((s) => ({ ...s, text: `${s.text.slice(0, 100)} ___ ${s.text.slice(0, 13)}`.slice(0, Math.max(12, Math.round(120 * scale))) }));
   if (kind === "quiz") data.answer = 1;
   if (kind === "pie_chart" || kind === "bar_chart" || kind === "line_chart") data.items = (data.items as { value: number }[]).map((it, i) => ({ ...it, value: 100 + i * 37 }));
   if (kind === "statistics") data.stats = (data.stats as { value: string }[]).map((s) => ({ ...s, value: "1 234,5 mln".slice(0, 10) }));

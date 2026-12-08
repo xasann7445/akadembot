@@ -6,13 +6,16 @@
  * buzilgan slayd oddiy roʻyxatga aylanadi. Faqat AI umuman yaroqli JSON bermasa ish yiqiladi.
  */
 import {
-  BODY_KINDS,
+  AI_BODY_KINDS,
   SLIDE_DEFS,
+  bodyKindsOf,
   checkSlide,
   clampValue,
   describe,
+  fieldsOf,
   isSlideKind,
   textsOf,
+  type DeckLimits,
   type FieldIssue,
   type SlideKind,
   type SlideValues,
@@ -20,11 +23,10 @@ import {
 } from "@akadembot/shared";
 import { z } from "zod";
 
-/** Kod yasaydigan yoki tartibi qatʼiy turlar: AI asosiy qismda ishlatmaydi. */
-const FRAME: readonly SlideKind[] = ["title", "plan", "summary", "thanks", "bullets"];
-export const AI_BODY_KINDS: SlideKind[] = BODY_KINDS.filter((k) => !FRAME.includes(k));
-/** AI javobidagi turlar: titul, reja, asosiy qism, xulosa. */
-const AI_KINDS: SlideKind[] = ["title", "plan", ...AI_BODY_KINDS, "summary"];
+/** Kod yasaydigan yoki tartibi qatʼiy turlar (FRAME_KINDS) AI asosiy qismda ishlatmaydi. */
+export { AI_BODY_KINDS };
+/** AI javobidagi turlar: titul, reja, asosiy qism (shu shablonda sigʻadiganlari), xulosa. */
+const aiKinds = (limits?: DeckLimits): SlideKind[] => ["title", "plan", ...bodyKindsOf(limits), "summary"];
 export const MAX_REPAIRS = 2;
 
 /** Matn emas, texnik maydonlar: imlo tuzatilmaydi. */
@@ -53,6 +55,8 @@ export interface DeckInput {
   subject?: string;
   density: string;
   latin: boolean;
+  /** Shablon xavfsiz hududiga mos limitlar (fitLimits): kichraytirilgan limitlar va ishlatilmaydigan turlar */
+  limits?: DeckLimits;
 }
 
 /** Asosiy qism slaydlari soni: rahmat koddan, qolganlari AI dan. */
@@ -69,12 +73,12 @@ const FILL: Record<string, string> = {
 };
 
 /** Turlar katalogi: registrydan avtomatik (AI tavsifi + maydon limitlari). */
-export function catalog(kinds: readonly SlideKind[] = AI_KINDS): string {
-  return kinds.map((k) => `- ${k}: ${SLIDE_DEFS[k].ai}\n  data: ${describe({ kind: "object", fields: SLIDE_DEFS[k].fields })}`).join("\n");
+export function catalog(limits?: DeckLimits, kinds: readonly SlideKind[] = aiKinds(limits)): string {
+  return kinds.map((k) => `- ${k}: ${SLIDE_DEFS[k].ai}\n  data: ${describe({ kind: "object", fields: fieldsOf(k, limits) })}`).join("\n");
 }
 
 /** System prompt qoʻshimchasi (keshlanadi: asosiy va tuzatish soʻrovlarida bir xil). */
-export function deckRules(): string {
+export function deckRules(limits?: DeckLimits): string {
   return [
     "You write presentation content as JSON. Each slide has a \"type\" from the catalog below and a \"data\" object with exactly that type's fields.",
     "Limits are hard: \"≤ N chars\" is the maximum length of that text, \"A-B ×\" is the allowed number of list items. Text that is too long does not fit on the slide.",
@@ -85,7 +89,7 @@ export function deckRules(): string {
     "Plain text only: no Markdown, no bullet characters or numbering at the start of list items.",
     "",
     "Slide type catalog:",
-    catalog(),
+    catalog(limits),
   ].join("\n");
 }
 
@@ -106,7 +110,7 @@ export function deckPrompt(input: DeckInput): string {
       : input.withAgenda
         ? `Organise the content into ${input.chapters} parts; the "plan" items name them in order.`
         : "Choose a logical structure yourself.",
-    `For content slides choose the type that best fits each piece of content, from: ${AI_BODY_KINDS.join(", ")}.`,
+    `For content slides choose the type that best fits each piece of content, from: ${bodyKindsOf(input.limits).join(", ")}.`,
     "Never use the same type for two slides in a row; vary the types across the presentation.",
     `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.`,
     FILL[input.density] ?? FILL.short!,
@@ -177,7 +181,7 @@ export function partPrompt(input: DeckInput, p: DeckPart, before: { type: string
         : input.outline.length
           ? `Follow the user's plan:\n<source>${fenced(input.outline.join("\n"))}</source>`
           : "",
-    `For content slides choose the type that best fits each piece of content, from: ${AI_BODY_KINDS.join(", ")}.`,
+    `For content slides choose the type that best fits each piece of content, from: ${bodyKindsOf(input.limits).join(", ")}.`,
     `Never use the same type for two slides in a row${lastType ? ` (the previous slide is "${lastType}")` : ""}; vary the types.`,
     last ? `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.` : "Do not use practice types (quiz, true_false, fill_blanks, matching, task, discussion) in this part.",
     FILL[input.density] ?? FILL.short!,
@@ -210,6 +214,8 @@ const fmt = (i: FieldIssue) => `${i.path || "data"}: ${i.message}`;
 
 export interface CheckOptions {
   latin: boolean;
+  /** Shablonga xos limitlar */
+  limits?: DeckLimits;
   /** LaTeX toʻgʻriligini tekshiradi (serverda MathJax) */
   texOk: (tex: string) => boolean;
 }
@@ -229,7 +235,7 @@ export function latexOf(kind: SlideKind, data: SlideValues): { path: string; tex
 /** Bitta slayd: tur, maydonlar, formulalar. */
 export function slideIssues(slide: RawSlide, allowed: readonly SlideKind[], options: CheckOptions): { issues: FieldIssue[]; value?: SlideValues } {
   if (!isSlideKind(slide.type) || !allowed.includes(slide.type)) return { issues: [{ path: "type", code: "type", message: `unknown or not allowed type "${slide.type}"` }] };
-  const { value, issues } = checkSlide(slide.type, slide.data, { latin: options.latin });
+  const { value, issues } = checkSlide(slide.type, slide.data, { latin: options.latin, fields: fieldsOf(slide.type, options.limits) });
   for (const { path, tex } of latexOf(slide.type, value)) if (!options.texOk(tex)) issues.push({ path, code: "type", message: "invalid LaTeX" });
   return { issues, value };
 }
@@ -253,7 +259,7 @@ export function review(raw: RawSlide[], input: DeckInput, options: CheckOptions)
   const first = input.withAgenda ? 2 : 1;
   slides.forEach((s, index) => {
     const fixed: SlideKind | undefined = index === 0 ? "title" : input.withAgenda && index === 1 ? "plan" : s === summary ? "summary" : undefined;
-    const { issues } = slideIssues(s, fixed ? [fixed] : AI_BODY_KINDS, options);
+    const { issues } = slideIssues(s, fixed ? [fixed] : bodyKindsOf(input.limits), { ...options, limits: input.limits });
     const out = issues.map(fmt);
     const prev = slides[index - 1];
     if (!fixed && index > first && prev && prev.type === s.type && prev !== summary) out.push(`same type "${s.type}" as the previous slide: choose a different type`);
@@ -268,7 +274,7 @@ export function repairPrompt(input: DeckInput, r: Review): string {
   const lines = [
     `The presentation about <topic>${fenced(input.topic)}</topic> has problems. Fix them and keep the content and language.`,
     "Return in \"fixes\" only the corrected slides with their \"index\" (whole slide: type, data, notes). Keep the type unless the problem is about the type; if a type cannot be fixed, choose another content type from the catalog.",
-    `A content slide always keeps a content type (${AI_BODY_KINDS.join(", ")}); never turn it into title, plan, summary or thanks.`,
+    `A content slide always keeps a content type (${bodyKindsOf(input.limits).join(", ")}); never turn it into title, plan, summary or thanks.`,
   ];
   for (const p of r.problems) lines.push(`\nSlide ${p.index} (${r.slides[p.index]!.type}): ${p.issues.join("; ")}\nCurrent: ${JSON.stringify({ type: r.slides[p.index]!.type, data: r.slides[p.index]!.data })}`);
   const need = r.missing + (r.noSummary ? 1 : 0);
@@ -293,7 +299,7 @@ export function morePrompt(input: DeckInput, r: Review): string {
     `<topic>${fenced(input.topic)}</topic>`,
     `Slides it already has:\n${r.slides.map((s, i) => `${i + 1}. ${s.type}: ${String(s.data.title ?? s.data.question ?? "")}`).join("\n")}`,
     `Return in "slides" exactly ${r.missing} new content slide(s) on parts of the topic not covered yet; they are inserted before the summary. Do not include title, plan, summary or thanks slides.`,
-    `Choose types from: ${AI_BODY_KINDS.join(", ")}. Never use the same type for two slides in a row${before ? ` (the slide before them is "${before}")` : ""}; avoid practice types (quiz, true_false, fill_blanks, matching, task, discussion).`,
+    `Choose types from: ${bodyKindsOf(input.limits).join(", ")}. Never use the same type for two slides in a row${before ? ` (the slide before them is "${before}")` : ""}; avoid practice types (quiz, true_false, fill_blanks, matching, task, discussion).`,
     FILL[input.density] ?? FILL.short!,
     NOTES,
     `"title" at the top level is the presentation title.`,
@@ -301,7 +307,7 @@ export function morePrompt(input: DeckInput, r: Review): string {
 }
 
 /** Tuzatishlarni joyiga qoʻyadi; yangi asosiy slaydlar xulosadan oldin. */
-export function applyRepair(r: Review, out: RepairOut): RawSlide[] {
+export function applyRepair(r: Review, out: RepairOut, limits?: DeckLimits): RawSlide[] {
   const slides = r.slides.map((s, i) => {
     const fix = out.fixes.find((f) => f.index === i);
     return fix ? { type: fix.type, data: fix.data, ...(fix.notes ? { notes: fix.notes } : {}) } : s;
@@ -309,7 +315,7 @@ export function applyRepair(r: Review, out: RepairOut): RawSlide[] {
   const summaryAt = slides.findIndex((s, i) => i > 0 && s.type === "summary");
   // Qoʻshimcha slaydlar: faqat asosiy turlar va (yoʻq boʻlsa) bitta xulosa; titul, reja va rahmat tashlanadi.
   const extra = out.extra
-    .filter((e) => (AI_BODY_KINDS as readonly string[]).includes(e.type) || (e.type === "summary" && r.noSummary))
+    .filter((e) => (bodyKindsOf(limits) as readonly string[]).includes(e.type) || (e.type === "summary" && r.noSummary))
     .map((e) => ({ type: e.type, data: e.data, ...(e.notes ? { notes: e.notes } : {}) }));
   if (summaryAt < 0) return [...slides, ...extra];
   return [...slides.slice(0, summaryAt), ...extra.filter((e) => e.type !== "summary"), slides[summaryAt]!, ...slides.slice(summaryAt + 1)];
@@ -325,10 +331,11 @@ export interface Settled {
 }
 
 /** Roʻyxatga aylantirish: sarlavha va bandlar `bullets` limitlariga moslanadi. */
-function asList(kind: SlideKind | undefined, data: SlideValues, fallbackTitle: string): TypedSlide | null {
+function asList(kind: SlideKind | undefined, data: SlideValues, fallbackTitle: string, limits?: DeckLimits): TypedSlide | null {
   const listed = kind && SLIDE_DEFS[kind] ? SLIDE_DEFS[kind].toList(data) : { title: String(data.title ?? ""), bullets: textsOf(data).filter((t) => t !== data.title) };
-  const value = clampValue({ kind: "object", fields: SLIDE_DEFS.bullets.fields }, { title: listed.title || fallbackTitle, bullets: listed.bullets.filter(Boolean) }) as SlideValues;
-  return checkSlide("bullets", value).issues.length === 0 ? { kind: "bullets", data: value } : null;
+  const fields = fieldsOf("bullets", limits);
+  const value = clampValue({ kind: "object", fields }, { title: listed.title || fallbackTitle, bullets: listed.bullets.filter(Boolean) }) as SlideValues;
+  return checkSlide("bullets", value, { fields }).issues.length === 0 ? { kind: "bullets", data: value } : null;
 }
 
 /**
@@ -342,12 +349,13 @@ export function settle(r: Review, input: DeckInput, options: CheckOptions & { de
   r.slides.forEach((s, index) => {
     const notes = s.notes?.trim() ? { notes: s.notes.trim() } : {};
     const fixed: SlideKind | undefined = index === 0 ? "title" : input.withAgenda && index === 1 ? "plan" : s.type === "summary" && index === r.slides.length - 1 ? "summary" : undefined;
-    const allowed = fixed ? [fixed] : AI_BODY_KINDS;
-    const first = slideIssues(s, allowed, options);
+    const allowed = fixed ? [fixed] : bodyKindsOf(input.limits);
+    const opts = { ...options, limits: input.limits };
+    const first = slideIssues(s, allowed, opts);
     if (first.issues.length === 0) return out.push({ kind: s.type as SlideKind, data: first.value!, ...notes });
     if (isSlideKind(s.type) && allowed.includes(s.type)) {
-      const value = clampValue({ kind: "object", fields: SLIDE_DEFS[s.type].fields }, first.value ?? s.data) as SlideValues;
-      const again = slideIssues({ ...s, data: value }, allowed, options);
+      const value = clampValue({ kind: "object", fields: fieldsOf(s.type, input.limits) }, first.value ?? s.data) as SlideValues;
+      const again = slideIssues({ ...s, data: value }, allowed, opts);
       if (again.issues.length === 0) {
         clamped++;
         return out.push({ kind: s.type, data: again.value!, ...notes });
@@ -355,7 +363,7 @@ export function settle(r: Review, input: DeckInput, options: CheckOptions & { de
     }
     if (fixed === "title") return out.push({ kind: "title", data: { title: clampValue({ kind: "text", max: 80 }, String(s.data.title ?? "") || options.deckTitle || input.topic) as string } });
     if (fixed === "plan") return out.push({ kind: "plan", data: {} });
-    const list = asList(isSlideKind(s.type) ? s.type : undefined, (first.value ?? s.data) as SlideValues, options.deckTitle);
+    const list = asList(isSlideKind(s.type) ? s.type : undefined, (first.value ?? s.data) as SlideValues, options.deckTitle, input.limits);
     if (list) {
       listed++;
       out.push({ ...list, ...notes });
