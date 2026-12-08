@@ -516,10 +516,11 @@ export const slug = (s: string) =>
 
 export const NAMES: Record<string, [string, string, string]> = {
   algebra: ["Algebra", "Алгебра", "Algebra"],
-  biology: ["Biologiya", "Биология", "Biology"],
+  // Fayl nomlari almashgan: biology.pptx da tarix (xarita) dizayni, history.pptx da biologiya (DNK). id lar eski ishlar uchun saqlanadi.
+  biology: ["Tarix", "История", "History"],
   chemistry: ["Kimyo", "Химия", "Chemistry"],
   geography: ["Geografiya", "География", "Geography"],
-  history: ["Tarix", "История", "History"],
+  history: ["Biologiya", "Биология", "Biology"],
   mix: ["Aralash", "Микс", "Mix"],
   physics: ["Fizika", "Физика", "Physics"],
   pre: ["Universal", "Универсальный", "Universal"],

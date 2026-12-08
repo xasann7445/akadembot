@@ -12,11 +12,11 @@ const BUILTINS: { theme: DeckTheme; tier: TemplateTier }[] = PREMIUM_THEMES.map(
 /** Git dagi shablonlarning boshlangʻich kategoriyasi (admin keyin oʻzgartira oladi). */
 const BUILTIN_CATEGORY: Record<string, TemplateCategory> = {
   algebra: "science",
-  biology: "science",
+  biology: "education",
   chemistry: "science",
   physics: "science",
   geography: "science",
-  history: "education",
+  history: "science",
   "history-2": "education",
   "russian-language": "education",
   pre: "business",
@@ -31,9 +31,24 @@ const BUILTIN_CATEGORY: Record<string, TemplateCategory> = {
 };
 const categoryOf = (slug: string): TemplateCategory => BUILTIN_CATEGORY[slug] ?? "minimal";
 
+/**
+ * biology/history nomlari dizaynga mos emas edi (fayllar almashgan). Bazadagi qator hali eski
+ * boshlangʻich qiymatda boʻlsa tuzatiladi; admin oʻzgartirgan nom va kategoriya tegilmaydi.
+ */
+const RENAMED: { slug: string; from: { name: string; category: TemplateCategory }; to: { name: string; category: TemplateCategory } }[] = [
+  { slug: "biology", from: { name: "Biologiya", category: "science" }, to: { name: "Tarix", category: "education" } },
+  { slug: "history", from: { name: "Tarix", category: "education" }, to: { name: "Biologiya", category: "science" } },
+];
+
 /** Git dagi shablonlar bazada qator sifatida turadi: yoqish/oʻchirish va tartiblash uchun. */
 export async function ensureBuiltins(db: Db): Promise<void> {
-  const rows = await db.template.findMany({ where: { builtin: true }, select: { slug: true, category: true } });
+  const rows = await db.template.findMany({ where: { builtin: true }, select: { slug: true, category: true, name: true } });
+  for (const fix of RENAMED) {
+    const row = rows.find((r) => r.slug === fix.slug);
+    if (!row) continue;
+    const data = { ...(row.name === fix.from.name ? { name: fix.to.name } : {}), ...(row.category === fix.from.category ? { category: fix.to.category } : {}) };
+    if (Object.keys(data).length) await db.template.update({ where: { slug: fix.slug }, data });
+  }
   // Migratsiyadan oldingi qatorlarda kategoriya yoʻq: bir marta toʻldiriladi.
   for (const row of rows.filter((r) => !r.category)) await db.template.update({ where: { slug: row.slug }, data: { category: categoryOf(row.slug) } });
   // Koddan olib tashlangan shablonlar qatori ham ketadi (eski ishlar fayllari va natijalari qoladi).

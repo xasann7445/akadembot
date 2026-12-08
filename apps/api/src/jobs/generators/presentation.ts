@@ -9,9 +9,15 @@ import { attachMath, texOk } from "../../documents/math.js";
 import { buildPptx } from "../../documents/pptx.js";
 import { safeName } from "../../files/storage.js";
 import {
+  MAX_OUTPUT,
   MAX_REPAIRS,
   applyRepair,
+  deckParts,
+  deckTokens,
+  partPrompt,
+  partSlides,
   deckPrompt,
+  morePrompt,
   deckRules,
   rawDeckSchema,
   repairPrompt,
@@ -58,37 +64,70 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
   // Turlar katalogi system promptda: asosiy va tuzatish soʻrovlarida keshdan oʻqiladi.
   const system = `${systemPrompt(ROLES.presentation, language)}\n\n${deckRules()}`;
   const options = { latin: input.latin, texOk };
-  const perSlide = premium ? 560 : input.density === "veryDetailed" ? 440 : 360;
 
   await progress(5);
-  let raw: RawDeck | undefined;
-  for (let attempt = 0; !raw; attempt++) {
-    try {
-      raw = await ai.json("presentation.deck", {
-        system,
-        prompt: deckPrompt(input),
-        maxTokens: Math.round(Math.min(32_000, 1000 + input.total * perSlide) * (1 + attempt * 0.5)),
-        name: "presentation",
-        schema: rawDeckSchema,
-        strict: false,
-        mock: () => mockTypedDeck(input),
-      });
-    } catch (error) {
-      // Javob uzilsa bir marta kattaroq limit bilan; boshqa holatda — yaroqli JSON yoʻq: ish yiqiladi (pul qaytadi).
-      if (error instanceof AiError && error.code === "max_tokens" && attempt === 0) continue;
-      console.error("presentation.deck:", error);
-      throw new Error(DECK_FAILED);
+  /** Javob token limitida uzilsa: shu soʻrov ikki baravar limit bilan bir marta takrorlanadi; yana uzilsa undefined. */
+  const askDeck = async (prompt: string, slides: number, mock: () => RawDeck): Promise<RawDeck | undefined> => {
+    const base = deckTokens(input, slides);
+    const limits = [...new Set([base, Math.min(MAX_OUTPUT, base * 2)])];
+    for (const maxTokens of limits) {
+      try {
+        return await ai.json("presentation.deck", { system, prompt, maxTokens, name: "presentation", schema: rawDeckSchema, strict: false, mock });
+      } catch (error) {
+        if (!(error instanceof AiError && error.code === "max_tokens")) throw error;
+        console.warn(`presentation.deck: javob ${maxTokens} token limitida uzildi (${slides} slayd)`);
+      }
     }
+    return undefined;
+  };
+
+  let raw: RawDeck | undefined;
+  try {
+    raw = await askDeck(deckPrompt(input), input.total - 1, () => mockTypedDeck(input));
+    // Butun taqdimot sigʻmadi: qismlarga boʻlib soʻraladi (oldingi qismlar sarlavhalari kontekstda).
+    if (!raw) {
+      const slides: RawDeck["slides"] = [];
+      let title = "";
+      for (const part of deckParts(input)) {
+        const before = slides.map((x) => ({ type: x.type, title: String(x.data.title ?? x.data.question ?? "") }));
+        const got = await askDeck(partPrompt(input, part, before), partSlides(input, part), () => {
+          const m = mockTypedDeck(input);
+          return { title: m.title, slides: m.slides.slice(0, partSlides(input, part)) };
+        }).catch((error: unknown) => {
+          // Keyingi qismlar xatosi: yetishmagan slaydlarni tuzatish bosqichi soʻraydi.
+          if (part.index === 0) throw error;
+          console.warn(`presentation.deck: ${part.index + 1}-qism olinmadi:`, error);
+          return undefined;
+        });
+        if (!got) continue;
+        title ||= got.title;
+        slides.push(...got.slides);
+      }
+      if (slides.length) raw = { title: title || input.topic, slides };
+    }
+  } catch (error) {
+    console.error("presentation.deck:", error);
   }
+  // Yaroqli JSON umuman yoʻq: ish yiqiladi (pul qaytadi).
+  if (!raw) throw new Error(DECK_FAILED);
   await progress(45);
 
   let r: Review = review(raw.slides, input, options);
+  // AI slaydlarni kam qaytarsa: yetishmaganlari alohida soʻraladi (tanlangan son saqlanadi).
+  if (r.missing > 0) {
+    const need = r.missing;
+    const more = await askDeck(morePrompt(input, r), need, () => ({ title: input.topic, slides: mockTypedDeck(input).slides.slice(2, 2 + need) })).catch((error: unknown) => {
+      console.warn("presentation.more:", error);
+      return undefined;
+    });
+    if (more) r = review(applyRepair(r, { fixes: [], extra: more.slides.slice(0, need) }), input, options);
+  }
   for (let round = 0; round < MAX_REPAIRS && (r.problems.length || r.missing || r.noSummary); round++) {
     try {
       const fix = await ai.json("presentation.repair", {
         system,
         prompt: repairPrompt(input, r),
-        maxTokens: Math.min(16_000, 600 + (r.problems.length + r.missing + 1) * perSlide),
+        maxTokens: Math.min(16_000, deckTokens(input, r.problems.length + r.missing + 1)),
         name: "presentation_fix",
         schema: repairSchema,
         strict: false,

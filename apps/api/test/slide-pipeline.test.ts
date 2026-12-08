@@ -22,7 +22,7 @@ import { attachMath, texOk } from "../src/documents/math.js";
 import { buildPptx } from "../src/documents/pptx.js";
 import { DECK_FAILED, presentationGenerator } from "../src/jobs/generators/presentation.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { AI_BODY_KINDS, bodyCount, catalog, deckPrompt, type DeckInput, type RawDeck, type RawSlide } from "../src/presentation/typed.js";
+import { AI_BODY_KINDS, MAX_OUTPUT, bodyCount, catalog, deckParts, deckPrompt, deckTokens, type DeckInput, type RawDeck, type RawSlide } from "../src/presentation/typed.js";
 import { client, db, resetDb, testEnv } from "./helpers.js";
 
 beforeEach(resetDb);
@@ -112,14 +112,14 @@ interface Call {
 }
 
 /** Skriptlangan AI: deck soʻroviga `deck`, tuzatish soʻrovlariga `repair(prompt, n)` javobi. */
-function scripted(deck: (() => unknown) | Error, repair: (prompt: string, n: number) => unknown = () => ({ fixes: [], extra: [] })) {
+function scripted(deck: ((prompt: string) => unknown) | Error, repair: (prompt: string, n: number) => unknown = () => ({ fixes: [], extra: [] })) {
   const calls: Call[] = [];
   const ai = {
     async json<T>(purpose: string, request: JsonRequest<T>): Promise<T> {
       calls.push({ purpose, prompt: request.prompt, maxTokens: request.maxTokens });
       if (purpose === "presentation.deck") {
         if (deck instanceof Error) throw deck;
-        return request.schema.parse(deck());
+        return request.schema.parse(deck(request.prompt));
       }
       return request.schema.parse(repair(request.prompt, calls.filter((c) => c.purpose === "presentation.repair").length));
     },
@@ -196,23 +196,47 @@ describe("taqdimot generatori", () => {
     for (const s of deck.slides) expect(checkSlide(s.kind, s.data, { latin: true }).issues, s.kind).toEqual([]);
   });
 
-  it("ketma-ket bir xil tur va yetishmayotgan slaydlar AI dan soʻraladi", async () => {
+  it("ketma-ket bir xil tur tuzattiriladi; yetishmayotgan slaydlar alohida soʻrovda", async () => {
     const d = goodDeck();
     const same = { ...d, slides: [...d.slides.slice(0, 3), { ...d.slides[2]! }, ...d.slides.slice(4, -2), d.slides.at(-1)!] };
     const { ai, calls } = scripted(
-      () => same,
+      (prompt) => {
+        if (!prompt.includes("more content slide")) return same;
+        expect(prompt).toMatch(/needs 1 more content slide/);
+        expect(prompt).toMatch(/exactly 1 new content slide/);
+        // Titul/xulosa/rahmat qaytsa tashlanadi, faqat asosiy tur qoʻshiladi.
+        return { title: "x", slides: [{ type: "did_you_know", data: SAMPLE_DATA.did_you_know }, { type: "thanks", data: SAMPLE_DATA.thanks }] };
+      },
       (prompt) => {
         expect(prompt).toMatch(/same type .* as the previous slide/);
-        expect(prompt).toMatch(/exactly 1 new slide.*1 new content slide.*not summary, title, plan or thanks/);
-        return { fixes: [{ index: 3, type: "quote", data: SAMPLE_DATA.quote }], extra: [{ type: "did_you_know", data: SAMPLE_DATA.did_you_know }, { type: "thanks", data: SAMPLE_DATA.thanks }, { type: "summary", data: SAMPLE_DATA.summary }] };
+        expect(prompt).toContain('"extra" is an empty list');
+        return { fixes: [{ index: 3, type: "quote", data: SAMPLE_DATA.quote }], extra: [] };
       },
     );
     const kinds = (await run(ai)).slides.map((s) => s.kind);
-    expect(calls).toHaveLength(2);
+    expect(calls.map((c) => c.purpose)).toEqual(["presentation.deck", "presentation.deck", "presentation.repair"]);
     expect(kinds).toHaveLength(10);
     expect(kinds[3]).toBe("quote");
     expect(kinds).toContain("did_you_know");
     expect(kinds.at(-2)).toBe("summary");
+  });
+
+  it("tuzatishda ham yangi slayd kerak boʻlsa: faqat asosiy turlar qoʻshiladi", async () => {
+    const d = goodDeck();
+    const short = { ...d, slides: [...d.slides.slice(0, -2), d.slides.at(-1)!] };
+    const { ai, calls } = scripted(
+      (prompt) => (prompt.includes("more content slide") ? { title: "x", slides: [] } : short),
+      (prompt) => {
+        expect(prompt).toMatch(/exactly 1 new slide.*1 new content slide.*not summary, title, plan or thanks/);
+        return { fixes: [], extra: [{ type: "did_you_know", data: SAMPLE_DATA.did_you_know }, { type: "thanks", data: SAMPLE_DATA.thanks }, { type: "summary", data: SAMPLE_DATA.summary }] };
+      },
+    );
+    const kinds = (await run(ai)).slides.map((s) => s.kind);
+    expect(calls.map((c) => c.purpose)).toEqual(["presentation.deck", "presentation.deck", "presentation.repair"]);
+    expect(kinds).toHaveLength(10);
+    expect(kinds.filter((k) => k === "thanks")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "summary")).toHaveLength(1);
+    expect(kinds.at(-3)).toBe("did_you_know");
   });
 
   it("tuzatish soʻrovi xato bersa ham taqdimot chiqadi (kod tuzatadi)", async () => {
@@ -248,6 +272,41 @@ describe("taqdimot generatori", () => {
     } as Pick<TrackedAi, "json">;
     expect((await run(ai)).slides).toHaveLength(10);
     expect(calls[1]).toBeGreaterThan(calls[0]!);
+  });
+
+  it("ikki marta uzilsa taqdimot qismlarga boʻlib soʻraladi va toʻliq chiqadi", async () => {
+    const full = goodDeck({ slides: 30 });
+    const parts: { prompt: string; maxTokens: number }[] = [];
+    const ai = {
+      async json<T>(purpose: string, request: JsonRequest<T>): Promise<T> {
+        if (purpose === "presentation.deck" && !request.prompt.includes("Create part")) throw new AiError("Javob token limitida uzildi", undefined, "max_tokens");
+        if (purpose !== "presentation.deck") return request.schema.parse({ fixes: [], extra: [] });
+        parts.push({ prompt: request.prompt, maxTokens: request.maxTokens });
+        // Qism soʻrovidagi oraliq: birinchisi titul va reja bilan, oxirgisi xulosa bilan.
+        const [, from, to, all] = /content slides (\d+)-(\d+) of (\d+)/.exec(request.prompt)!.map(Number) as number[];
+        const body = full.slides.slice(2, -1);
+        const slides = [...(from === 1 ? full.slides.slice(0, 2) : []), ...body.slice(from! - 1, to), ...(to === all ? [full.slides.at(-1)!] : [])];
+        return request.schema.parse({ title: full.title, slides });
+      },
+    } as Pick<TrackedAi, "json">;
+    const deck = await run(ai, { slides: 30 });
+    expect(parts.length).toBe(5);
+    expect(parts[0]!.prompt).toContain('"title", then "plan"');
+    expect(parts[1]!.prompt).toContain("Slides already written");
+    expect(parts.at(-1)!.prompt).toContain('"summary" of the whole presentation');
+    expect(deck.slides).toHaveLength(30);
+    expect([deck.slides[0]!.kind, deck.slides[1]!.kind, deck.slides.at(-2)!.kind, deck.slides.at(-1)!.kind]).toEqual(["title", "plan", "summary", "thanks"]);
+  });
+
+  it("token limiti slaydlar soni, hajm va tarif bilan oʻsadi, chegaradan oshmaydi", () => {
+    const base = inputOf(answers());
+    expect(deckTokens({ ...base, density: "veryDetailed" }, 12)).toBeGreaterThan(deckTokens({ ...base, density: "short" }, 12));
+    expect(deckTokens({ ...base, premium: true }, 12)).toBeGreaterThan(deckTokens(base, 12));
+    expect(deckTokens(base, 29)).toBeGreaterThan(deckTokens(base, 12));
+    expect(deckTokens({ ...base, premium: true, density: "veryDetailed" }, 29)).toBeLessThanOrEqual(MAX_OUTPUT);
+    // Railway: 2900 tokenda uzilgan; hozir eng kichik taqdimot ham bundan ancha katta zaxira oladi.
+    expect(deckTokens({ ...base, density: "veryShort" }, 7)).toBeGreaterThanOrEqual(4000);
+    expect(deckParts({ ...base, total: 30 }).map((p) => [p.from, p.to])).toEqual([[1, 6], [7, 12], [13, 18], [19, 24], [25, 26]]);
   });
 
   it("yaroqli JSON umuman boʻlmasa: tushunarli xato", async () => {

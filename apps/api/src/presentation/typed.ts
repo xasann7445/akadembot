@@ -115,6 +115,76 @@ export function deckPrompt(input: DeckInput): string {
     .join("\n");
 }
 
+// ---------- token limiti va boʻlib soʻrash ----------
+
+/**
+ * Bitta slayd uchun chiqish tokeni (zaxirasiz): matn hajmi + maʼruzachi izohi.
+ * Oʻlchangan: oʻzbekcha "batafsil" Premium slayd ≈ 270 token; zaxira deckTokens da.
+ */
+const SLIDE_TOKENS: Record<string, number> = { veryShort: 170, short: 230, detailed: 310, veryDetailed: 400 };
+const NOTE_TOKENS = { premium: 150, standard: 50 };
+/** Bitta soʻrovning yuqori chegarasi (Haiku/Sonnet chiqishi bundan katta boʻlishi mumkin, lekin vaqt va narx uchun). */
+export const MAX_OUTPUT = 32_000;
+
+export const slideTokens = (input: Pick<DeckInput, "density" | "premium">): number => (SLIDE_TOKENS[input.density] ?? SLIDE_TOKENS.short!) + (input.premium ? NOTE_TOKENS.premium : NOTE_TOKENS.standard);
+
+/** Slaydlar uchun max_tokens: 1.8 baravar zaxira (tokenizatsiya, JSON belgilari, kirill/lotin farqi) + 800 qoʻshimcha. */
+export const deckTokens = (input: Pick<DeckInput, "density" | "premium">, slides: number): number => Math.min(MAX_OUTPUT, Math.max(4000, Math.round(800 + slides * slideTokens(input) * 1.8)));
+
+/** Bir qismda nechta asosiy slayd: javob uzilsa taqdimot shunday boʻlaklarda soʻraladi. */
+export const PART_SIZE = 6;
+
+export interface DeckPart {
+  /** 0 dan */
+  index: number;
+  count: number;
+  /** Asosiy slaydlar oraligʻi (1 dan, ikkalasi ham kiradi) */
+  from: number;
+  to: number;
+}
+
+export function deckParts(input: DeckInput, size = PART_SIZE): DeckPart[] {
+  const body = bodyCount(input);
+  const count = Math.max(1, Math.ceil(body / size));
+  const per = Math.ceil(body / count);
+  return Array.from({ length: count }, (_, index) => ({ index, count, from: index * per + 1, to: Math.min(body, (index + 1) * per) }));
+}
+
+/** Slaydlar soni (shu qism javobida): titul/reja birinchi qismda, xulosa oxirgisida. */
+export const partSlides = (input: DeckInput, p: DeckPart): number => p.to - p.from + 1 + (p.index === 0 ? 1 + (input.withAgenda ? 1 : 0) : 0) + (p.index === p.count - 1 ? 1 : 0);
+
+/** Taqdimotning bir qismi: oldingi qismlar sarlavhalari kontekst sifatida beriladi. */
+export function partPrompt(input: DeckInput, p: DeckPart, before: { type: string; title: string }[]): string {
+  const body = bodyCount(input);
+  const first = p.index === 0;
+  const last = p.index === p.count - 1;
+  const n = p.to - p.from + 1;
+  const order = [first ? `"title"` : "", first && input.withAgenda ? `"plan"` : "", `${n} content slides (content slides ${p.from}-${p.to} of ${body})`, last ? `"summary" of the whole presentation` : ""].filter(Boolean).join(", then ");
+  const lastType = before.at(-1)?.type;
+  return [
+    `Create part ${p.index + 1} of ${p.count} of a presentation about the topic below (${body} content slides in total).`,
+    `<topic>${fenced(input.topic)}</topic>`,
+    input.subject ? `School subject: <topic>${fenced(input.subject)}</topic>` : "",
+    `Return exactly ${partSlides(input, p)} slides in this order: ${order}. A thank-you slide is added automatically: do not include it.`,
+    before.length ? `Slides already written in earlier parts (continue from them, do not repeat their content):\n${before.map((s, i) => `${i + 1}. ${s.type}: ${s.title}`).join("\n")}` : "",
+    first && input.outline.length
+      ? `The plan is given by the user; the "plan" items are exactly these lines and the content slides follow them in order:\n<source>${fenced(input.outline.join("\n"))}</source>`
+      : first && input.withAgenda
+        ? `Organise the whole presentation into ${input.chapters} parts; the "plan" items name them in order.`
+        : input.outline.length
+          ? `Follow the user's plan:\n<source>${fenced(input.outline.join("\n"))}</source>`
+          : "",
+    `For content slides choose the type that best fits each piece of content, from: ${AI_BODY_KINDS.join(", ")}.`,
+    `Never use the same type for two slides in a row${lastType ? ` (the previous slide is "${lastType}")` : ""}; vary the types.`,
+    last ? `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.` : "Do not use practice types (quiz, true_false, fill_blanks, matching, task, discussion) in this part.",
+    FILL[input.density] ?? FILL.short!,
+    input.premium ? `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.` : `"notes" for every slide: 1-2 sentences for the speaker.`,
+    `"title" at the top level is the presentation title (≤ 80 chars).`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 // ---------- tekshiruv ----------
 
 export interface Problem {
@@ -206,6 +276,25 @@ export function repairPrompt(input: DeckInput, r: Review): string {
     );
   } else lines.push('\n"extra" is an empty list.');
   return lines.join("\n");
+}
+
+/**
+ * Yetishmayotgan asosiy slaydlar alohida soʻrovda (taqdimot sxemasi bilan): tuzatish soʻrovi ichida
+ * "extra" ni AI koʻpincha boʻsh qaytaradi (jonli sinov: 30 slaydda 2 raund ham boʻsh).
+ */
+export function morePrompt(input: DeckInput, r: Review): string {
+  const summaryAt = r.slides.findIndex((s, i) => i > 0 && s.type === "summary");
+  const before = (summaryAt < 0 ? r.slides : r.slides.slice(0, summaryAt)).at(-1)?.type;
+  return [
+    `A presentation about the topic below needs ${r.missing} more content slide(s).`,
+    `<topic>${fenced(input.topic)}</topic>`,
+    `Slides it already has:\n${r.slides.map((s, i) => `${i + 1}. ${s.type}: ${String(s.data.title ?? s.data.question ?? "")}`).join("\n")}`,
+    `Return in "slides" exactly ${r.missing} new content slide(s) on parts of the topic not covered yet; they are inserted before the summary. Do not include title, plan, summary or thanks slides.`,
+    `Choose types from: ${AI_BODY_KINDS.join(", ")}. Never use the same type for two slides in a row${before ? ` (the slide before them is "${before}")` : ""}; avoid practice types (quiz, true_false, fill_blanks, matching, task, discussion).`,
+    FILL[input.density] ?? FILL.short!,
+    input.premium ? `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.` : `"notes" for every slide: 1-2 sentences for the speaker.`,
+    `"title" at the top level is the presentation title.`,
+  ].join("\n");
 }
 
 /** Tuzatishlarni joyiga qoʻyadi; yangi asosiy slaydlar xulosadan oldin. */

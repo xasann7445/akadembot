@@ -21,6 +21,19 @@ const CONFIRM_TEXT =
 const STALE_TEXT = "Bu havola eskirgan yoki allaqachon ishlatilgan. Saytga qaytib, kirish tugmasini qayta bosing.";
 
 /** Token boʻlmasa null: sayt botsiz ham toʻliq ishlaydi. */
+/** Xato sababi (fetch "fetch failed" ning asl sababi cause da: ECONNRESET, "other side closed" va h.k.). Token yashiriladi. */
+export function errorCause(error: unknown): string {
+  const cause = (error as { cause?: { name?: string; code?: string; message?: string } } | null)?.cause;
+  if (!cause) return "";
+  return [cause.name, cause.code, cause.message].filter(Boolean).join(" ").replace(/bot\d+:[\w-]+/g, "bot***").slice(0, 200);
+}
+
+export const describeError = (error: unknown): string => {
+  const e = error as { name?: string; message?: string } | null;
+  const cause = errorCause(error);
+  return `${e?.name ?? "Error"}: ${(e?.message ?? "").replace(/bot\d+:[\w-]+/g, "bot***").slice(0, 120)}${cause ? ` (sabab: ${cause})` : ""}`;
+};
+
 export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
@@ -57,8 +70,8 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
       console.error("telegram sendDocument:", res.description);
       return "failed";
     } catch (error) {
-      // Xato matnida token boʻlgan URL boʻlishi mumkin, faqat turini yozamiz.
-      console.error("telegram sendDocument:", (error as Error).name);
+      // Xato matnidagi token yashiriladi; asl sabab (cause) ham yoziladi.
+      console.error("telegram sendDocument:", describeError(error));
       return "failed";
     }
   }
@@ -251,33 +264,45 @@ Sayt: ${url}`}`,
   }
 
   /** Long polling. Webhook shart emas, bitta server nusxasi uchun yetarli. */
-  function startPolling() {
+  function startPolling(options: { pause?: (ms: number) => Promise<void> } = {}) {
+    const pause = options.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     let offset = 0;
     let stopped = false;
+    // Ketma-ket tarmoq xatolari: bittasi (Telegram yopgan eski ulanish) jimgina qayta urinadi, takrorlansa logga.
+    let failures = 0;
     console.log("telegram: bot xabarlarni tinglayapti");
     void setupMenu();
-    void (async () => {
+    const loop = async () => {
       while (!stopped) {
         try {
           const res = await call("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query"] }, 40_000);
+          if (failures >= 2) console.log(`telegram polling: tiklandi (${failures} ta xatodan keyin)`);
+          failures = 0;
           if (!res.ok) {
+            // 429 da Telegram aytgan vaqtcha kutiladi.
+            const retry = (res as { parameters?: { retry_after?: number } }).parameters?.retry_after;
             console.error("telegram getUpdates:", res.description);
-            await new Promise((r) => setTimeout(r, 15_000));
+            await pause(retry ? retry * 1000 : 15_000);
             continue;
           }
           for (const update of res.result as Update[]) {
             offset = update.update_id + 1;
-            await handleUpdate(update).catch((error: Error) => console.error("telegram update:", error.name));
+            await handleUpdate(update).catch((error: Error) => console.error("telegram update:", error.name, errorCause(error)));
           }
         } catch (error) {
-          console.error("telegram polling:", (error as Error).name);
-          await new Promise((r) => setTimeout(r, 5_000));
+          failures += 1;
+          if (failures >= 2) console.error(`telegram polling: ${describeError(error)} (ketma-ket ${failures})`);
+          await pause(failures === 1 ? 1_000 : Math.min(60_000, 5_000 * 2 ** Math.min(failures - 2, 4)));
         }
       }
-    })();
-    return () => {
-      stopped = true;
     };
+    const done = loop();
+    return Object.assign(
+      () => {
+        stopped = true;
+      },
+      { done },
+    );
   }
 
   return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };

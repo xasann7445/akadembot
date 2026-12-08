@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MIN_SAFE, PREMIUM_THEMES, SLIDE_KINDS, type AdminTemplateDetailDto, type AdminTemplateDto, type TypedDeck } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
+import { ensureBuiltins } from "../src/templates/themes.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 type PptxClass = typeof pptxModule.default;
@@ -243,4 +244,18 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     await user.post(`/api/admin/templates/${row.id}/test`).send({}).expect(403);
     await user.post(`/api/admin/templates/${row.id}/reanalyze`).send({}).expect(403);
   }, 30_000);
+});
+
+describe("git dagi shablon nomlari", () => {
+  it("biology/history: eski (dizaynga mos boʻlmagan) nom tuzatiladi, admin oʻzgartirgani saqlanadi", async () => {
+    await ensureBuiltins(db);
+    await db.template.update({ where: { slug: "biology" }, data: { name: "Biologiya", category: "science" } });
+    await db.template.update({ where: { slug: "history" }, data: { name: "Mening tarixim", category: "education" } });
+    await ensureBuiltins(db);
+    const rows = await db.template.findMany({ where: { slug: { in: ["biology", "history"] } }, select: { slug: true, name: true, category: true } });
+    const by = Object.fromEntries(rows.map((r) => [r.slug, r]));
+    expect(by.biology).toMatchObject({ name: "Tarix", category: "education" });
+    expect(by.history).toMatchObject({ name: "Mening tarixim", category: "science" });
+    expect(PREMIUM_THEMES.find((t) => t.id === "history")!.name.uz).toBe("Biologiya");
+  });
 });

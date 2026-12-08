@@ -619,9 +619,9 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
  {
   "id": "biology",
   "name": {
-   "uz": "Biologiya",
-   "ru": "Биология",
-   "en": "Biology"
+   "uz": "Tarix",
+   "ru": "История",
+   "en": "History"
   },
   "bg": "FFFFFF",
   "surface": "544A3C",
@@ -1946,9 +1946,9 @@ export const PREMIUM_THEME_DATA: DeckTheme[] = [
  {
   "id": "history",
   "name": {
-   "uz": "Tarix",
-   "ru": "История",
-   "en": "History"
+   "uz": "Biologiya",
+   "ru": "Биология",
+   "en": "Biology"
   },
   "bg": "EEF9F9",
   "surface": "E6F0F0",

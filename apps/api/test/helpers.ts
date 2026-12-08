@@ -32,7 +32,9 @@ export async function resetDb() {
 export async function client(env: Env, as?: string, options: AppOptions = {}) {
   const app = createApp(db, env, options);
   const agent = request.agent(app);
-  const send = (method: "get" | "post" | "put" | "patch" | "delete", url: string) => agent[method](url).set("origin", WEB);
+  // superagent standart "Connection: close" yuboradi: Windows da katta javob (100 KB+) oʻqilayotganda server soketni
+  // yopib ECONNRESET boʻlardi. Brauzer kabi keep-alive.
+  const send = (method: "get" | "post" | "put" | "patch" | "delete", url: string) => agent[method](url).set("origin", WEB).set("connection", "keep-alive");
   await send("post", "/api/auth/dev").send(as ? { as } : {}).expect(200);
   const me = (await send("get", "/api/me").expect(200)).body;
   return {
