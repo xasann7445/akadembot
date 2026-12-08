@@ -114,9 +114,20 @@ export const autoSafe = (deco: readonly DeckElement[] | undefined): SafeArea | u
 /** Admin bergan hudud; boʻlmasa fon ramkasidan avtomatik; boʻlmasa standart. */
 export function safeFor(theme: DeckTheme, cover: boolean): SafeArea {
   const given = cover ? (theme.design?.coverSafe ?? theme.design?.safe) : theme.design?.safe;
-  if (given) return clampSafe(given, DEFAULT_SAFE);
+  // Admin bergan hudud aynan shunday ishlatiladi (kattalashtirilmaydi).
+  if (given) return clampSafe(given, DEFAULT_SAFE, { w: 1, h: 1 });
   const role = cover ? theme.premium?.cover : theme.premium?.content;
   return clampSafe(autoSafe(role?.deco) ?? DEFAULT_SAFE, DEFAULT_SAFE);
+}
+
+/** Sarlavha qutisini hudud bilan kesadi; juda kichik qolsa undefined (sarlavha hudud boʻyicha oddiy joylashadi). */
+function clipBox<T extends { x: number; y: number; w: number; h: number }>(box: T, area: { x: number; y: number; w: number; h: number }): T | undefined {
+  const x = Math.max(box.x, area.x);
+  const y = Math.max(box.y, area.y);
+  const r = Math.min(box.x + box.w, area.x + area.w);
+  const b = Math.min(box.y + box.h, area.y + area.h);
+  if (r - x < 3 || b - y < 0.8) return undefined;
+  return { ...box, x, y, w: r - x, h: b - y };
 }
 
 export interface TypedLayout extends SlideLayout {
@@ -137,7 +148,10 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const elements: DeckElement[] = [...(role?.deco ?? [])];
   const panel = !cover ? theme.premium?.content.panel : undefined;
   if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });
-  const coverTitleBox = cover && theme.premium ? theme.premium.cover.titleBox : undefined;
+  // Admin xavfsiz hudud bergan boʻlsa, shablondagi sarlavha joyi shu hudud bilan kesiladi (hududdan chiqmaydi).
+  const adminSafe = cover ? (theme.design?.coverSafe ?? theme.design?.safe) : theme.design?.safe;
+  const templateBox = cover && theme.premium ? theme.premium.cover.titleBox : undefined;
+  const coverTitleBox = templateBox && adminSafe ? clipBox(templateBox, area) : templateBox;
   const coverRule = coverTitleBox ? ruleUnder(coverTitleBox, role?.deco) : undefined;
   def.render(slide.data, kit, coverTitleBox ? { coverTitleBox, ...(coverRule ? { coverRule } : {}) } : {});
   // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).

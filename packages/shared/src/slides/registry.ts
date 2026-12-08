@@ -233,7 +233,8 @@ function coverBoxes(box: Box, rule: Box | undefined, area: Box, hasSub: boolean,
   // Pastdan yuqoriga: muallif qatorlari, taglavha, qolgani sarlavhaga. Joy yetmasa (past sarlavha joyi) pastga choʻziladi.
   // Sarlavha uchun kamida 1.3 dyuym: eng uzun sarlavha ham 2 qatorda sigʻadi.
   const bottom = Math.min(areaBottom, Math.max(box.y + box.h + 0.8, box.y + 1.3 + 0.1 + subH + metaH + 0.25));
-  const titleH = Math.max(1.3, Math.min(box.h, bottom - box.y - metaH - subH - 0.2));
+  // Sarlavha xavfsiz hudud pastidan chiqmaydi.
+  const titleH = Math.min(Math.max(1.3, Math.min(box.h, bottom - box.y - metaH - subH - 0.2)), Math.max(0.8, areaBottom - box.y));
   const y = box.y + titleH + 0.1;
   return {
     title: { x: box.x, y: box.y, w: box.w, h: titleH },

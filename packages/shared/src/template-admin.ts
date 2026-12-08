@@ -43,7 +43,8 @@ export interface AdminTemplateDetailDto {
   /** Amaldagi qiymatlar (saqlangan yoki avtomatik): formani toʻldirish uchun */
   effective: { safe: SafeArea; coverSafe: SafeArea; text: string; title: string; accent: string };
   /** Hozir fon olingan slaydlar */
-  roles: { cover: number; content: number } | null;
+  /** Fon qayerdan olingan: "layouts" — .pptx dagi "title"/"content" maketlari (nomlari bilan), "slides" — namuna slaydlar */
+  roles: { cover: number; content: number; source: "layouts" | "slides"; layouts?: [string, string] } | null;
   /** Koʻrish uchun: shablon dizayni (admin sozlamalari bilan) */
   theme: DeckTheme | null;
 }

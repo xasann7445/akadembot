@@ -28,7 +28,7 @@ export interface SlideAnalysis {
 export interface Analysis {
   slides: SlideAnalysis[];
   /** Dizayn olingan namuna slaydlar (import natijasi) */
-  picked?: { cover: number; content: number; closing: number };
+  picked?: { cover: number; content: number; closing: number; source?: "layouts" | "slides"; layouts?: [string, string] };
 }
 
 const MARKER = /\{\{\s*([\w.-]+)\s*\}\}/g;

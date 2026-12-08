@@ -355,3 +355,31 @@ it("mock taqdimotdagi har slayd tekshiruvdan oʻtadi (formula LaTeX ham)", () =>
   }
   expect(texOk(String(SAMPLE_DATA.formula.formula))).toBe(true);
 });
+
+describe("admin bergan xavfsiz hudud", () => {
+  it("kattalashtirilmaydi: titul va kontent matni (shablondagi sarlavha joyi ham) hudud ichida qoladi", () => {
+    const base = themes[themes.length - 1]!;
+    expect(base.premium).toBeTruthy();
+    // Shablondagi titul sarlavhasi hududdan chapda va yuqorida boshlanadi
+    const safe = { x: 15, y: 12, w: 80, h: 78 };
+    const theme = {
+      ...base,
+      premium: { ...base.premium!, cover: { ...base.premium!.cover, titleBox: { x: 0.2, y: 0.2, w: 12.9, h: 2.4, align: "left" as const } } },
+      design: { safe, coverSafe: safe },
+    };
+    const area = { x: (safe.x / 100) * 13.333, y: (safe.y / 100) * 7.5, r: ((safe.x + safe.w) / 100) * 13.333, b: ((safe.y + safe.h) / 100) * 7.5 };
+    for (const kind of ["title", "thanks", "cards_3", "comparison_2"] as const) {
+      const layout = renderTypedSlide(maxSlide(kind), theme as never, 1);
+      const texts = layout.elements.filter((e) => e.kind === "text");
+      expect(texts.length).toBeGreaterThan(0);
+      for (const t of texts) {
+        // Sahifa raqami hudud ostida turadi (dizayn boʻyicha), qolgan hamma matn hudud ichida
+        if ((t as { lines: string[] }).lines.join("") === "2") continue;
+        expect(t.x, `${kind}: chap chegara`).toBeGreaterThanOrEqual(area.x - 0.01);
+        expect(t.y, `${kind}: yuqori chegara`).toBeGreaterThanOrEqual(area.y - 0.01);
+        expect(t.x + t.w, `${kind}: oʻng chegara`).toBeLessThanOrEqual(area.r + 0.01);
+        expect(t.y + t.h, `${kind}: pastki chegara`).toBeLessThanOrEqual(area.b + 0.01);
+      }
+    }
+  });
+});

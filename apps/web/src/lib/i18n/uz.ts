@@ -76,6 +76,7 @@ export const uz = {
     active_job_exists: "Avvalgi ishingiz hali tayyorlanmoqda. Tugashini kuting.",
     price_changed: "Narx oʻzgardi. Yangi narxni koʻrib, qayta tasdiqlang.",
     service_unavailable: "Bu xizmat hozircha mavjud emas.",
+    safe_too_small: "Xavfsiz hudud juda kichik: kenglik kamida 80%, balandlik kamida 76% boʻlsin.",
     no_templates: "Hozircha taqdimot dizaynlari yoʻq. Administrator shablon qoʻshgach, qayta urinib koʻring.",
     invalid_input: "Maʼlumot notoʻgʻri kiritilgan.",
     not_found: "Topilmadi.",

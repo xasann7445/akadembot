@@ -136,7 +136,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(res.body).toMatchObject({ category: "business", description: "Biznes uslubi", status: "processing", enabled: false });
     const d = await ready(admin, res.body.id);
     expect(d.slides).toHaveLength(2);
-    expect(d.roles).toEqual({ cover: 0, content: 1 });
+    expect(d.roles).toEqual({ cover: 0, content: 1, source: "slides" });
     expect(d.theme!.premium!.cover.bg).toBe("0B3D2E");
     expect(d.theme!.premium!.content.bg).toBe("F4F1EA");
     await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(200);
@@ -155,10 +155,16 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     // Belgilar tahlilda koʻrinadi
     expect(d.slides[1]).toMatchObject({ markers: ["title", "bullets"] });
 
-    const out = (await putDesign(admin, d.id, { text: "#123456", title: "aa0000", accent: "00AA00", safe: { x: 2, y: 2, w: 40, h: 40 } }).expect(200)).body as AdminTemplateDetailDto;
+    // Minimal oʻlchamdan kichik yoki slayddan chiqadigan hudud jimgina oʻzgartirilmaydi: rad etiladi
+    expect((await putDesign(admin, d.id, { safe: { x: 2, y: 2, w: 40, h: 40 } }).expect(400)).body.error).toBe("safe_too_small");
+    expect((await putDesign(admin, d.id, { coverSafe: { x: 30, y: 5, w: 80, h: 80 } }).expect(400)).body.error).toBe("invalid_input");
+    const safe = { x: 7.5, y: 9, w: MIN_SAFE.w + 1.5, h: MIN_SAFE.h + 2 };
+    const out = (await putDesign(admin, d.id, { text: "#123456", title: "aa0000", accent: "00AA00", safe, coverSafe: safe }).expect(200)).body as AdminTemplateDetailDto;
     expect(out.design).toMatchObject({ text: "123456", title: "AA0000", accent: "00AA00" });
-    // Minimal oʻlchamdan kichik hudud kattalashtiriladi
-    expect(out.effective.safe).toMatchObject({ w: MIN_SAFE.w, h: MIN_SAFE.h });
+    // Admin bergan hudud aynan shunday saqlanadi va ishlatiladi (kattalashtirilmaydi)
+    expect(out.design.safe).toEqual(safe);
+    expect(out.effective.safe).toEqual(safe);
+    expect(out.effective.coverSafe).toEqual(safe);
     expect(out.effective.text).toBe("123456");
     await putDesign(admin, d.id, { text: "qizil" }).expect(400);
     await putDesign(admin, d.id, { safe: { x: 0, y: 0, w: 120, h: 50 } }).expect(400);
@@ -173,7 +179,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(job.status).toBe("done");
     expect((job.result as TypedDeck).themeData?.design).toMatchObject({ text: "123456", accent: "00AA00" });
 
-    const reset = (await putDesign(admin, d.id, { text: null, title: null, accent: null, safe: null }).expect(200)).body as AdminTemplateDetailDto;
+    const reset = (await putDesign(admin, d.id, { text: null, title: null, accent: null, safe: null, coverSafe: null }).expect(200)).body as AdminTemplateDetailDto;
     expect(reset.design).toEqual({});
     expect(await db.auditLog.count({ where: { action: "template.design" } })).toBe(2);
   }, 120_000);
@@ -182,11 +188,11 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     const admin = await client(env);
     const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx").expect(201);
     const d = await ready(admin, res.body.id);
-    expect(d.roles).toEqual({ cover: 0, content: 1 });
+    expect(d.roles).toEqual({ cover: 0, content: 1, source: "slides" });
     const out = (await putDesign(admin, d.id, { coverSlide: 4, contentSlide: 2 }).expect(200)).body;
     expect(out.status).toBe("processing");
     const again = await ready(admin, d.id);
-    expect(again.roles).toEqual({ cover: 4, content: 2 });
+    expect(again.roles).toEqual({ cover: 4, content: 2, source: "slides" });
     expect(again.design).toMatchObject({ coverSlide: 4, contentSlide: 2 });
     await putDesign(admin, d.id, { contentSlide: 99 }).expect(400);
     await ready(admin, d.id);
@@ -205,7 +211,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(replaced.body).toMatchObject({ status: "processing", enabled: false });
     const fresh = await ready(admin, d.id);
     expect(fresh.design).toEqual({ accent: "00AA00" });
-    expect(fresh.roles).toEqual({ cover: 0, content: 1 });
+    expect(fresh.roles).toEqual({ cover: 0, content: 1, source: "slides" });
     expect(fresh.enabled).toBe(false);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", Buffer.from("zip emas"), "buzuq.pptx").expect(400);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", await markedPptx(), "rasm.png").expect(400);

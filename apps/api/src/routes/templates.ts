@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { DEFAULT_SAFE, SLIDE_KINDS, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { DEFAULT_SAFE, SLIDE_KINDS, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -121,7 +121,9 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
         title: content?.title ?? "111111",
         accent: content?.accent ?? "0E6E5C",
       },
-      roles: analysis?.picked ? { cover: analysis.picked.cover, content: analysis.picked.content } : null,
+      roles: analysis?.picked
+        ? { cover: analysis.picked.cover, content: analysis.picked.content, source: analysis.picked.source ?? "slides", ...(analysis.picked.layouts ? { layouts: analysis.picked.layouts } : {}) }
+        : null,
       theme,
     };
   };
@@ -194,7 +196,14 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const next: StoredTemplateDesign = { ...before };
     const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
     for (const key of ["text", "title", "accent"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
-    for (const key of ["safe", "coverSafe"] as const) if (body[key] !== undefined) next[key] = body[key] ? clampSafe(body[key]) : undefined;
+    for (const key of ["safe", "coverSafe"] as const) {
+      if (body[key] === undefined) continue;
+      const area = body[key];
+      // Kichik yoki slayddan chiqadigan hudud jimgina oʻzgartirilmaydi: admin aniq xato koʻradi.
+      const problem = area ? safeProblem(area) : null;
+      if (problem) throw new HttpError(400, problem);
+      next[key] = area ? clampSafe(area, DEFAULT_SAFE, { w: 1, h: 1 }) : undefined;
+    }
     for (const key of ["coverSlide", "contentSlide"] as const) {
       if (body[key] === undefined) continue;
       if (body[key] !== null && body[key]! >= slides) throw new HttpError(400, "invalid_input");

@@ -43,14 +43,25 @@ export interface TemplateDesign {
 }
 
 export const DEFAULT_SAFE: SafeArea = { x: 5, y: 7, w: 90, h: 86 };
-/** Admin bundan kichik hudud bera olmaydi: limitlar shu oʻlchamda ham sigʻadigan qilib tanlangan. */
+/** Admin bundan kichik hudud bera olmaydi (server rad etadi): limitlar shu oʻlchamda ham sigʻadigan qilib tanlangan. */
 export const MIN_SAFE = { w: 80, h: 76 };
 
-/** Foizlarni chegaralaydi: hudud slayddan chiqmaydi va minimal oʻlchamdan kichik boʻlmaydi. */
-export function clampSafe(input: Partial<SafeArea> | undefined, fallback: SafeArea = DEFAULT_SAFE): SafeArea {
+/** Admin bergan hudud yaroqlimi: minimal oʻlchamdan kichik emas va slayddan chiqmaydi. Yaroqsizi rad etiladi (oʻzgartirilmaydi). */
+export function safeProblem(a: SafeArea): "safe_too_small" | "invalid_input" | null {
+  if (a.w < MIN_SAFE.w || a.h < MIN_SAFE.h) return "safe_too_small";
+  if (a.x + a.w > 100.05 || a.y + a.h > 100.05) return "invalid_input";
+  return null;
+}
+
+/**
+ * Foizlarni chegaralaydi: hudud slayddan chiqmaydi va `min` dan kichik boʻlmaydi.
+ * Avtomatik hudud (bezaklardan hisoblangan) uchun min = MIN_SAFE; admin bergan hudud uchun
+ * min yoʻq — u saqlashda tekshirilgan va kattalashtirilmaydi.
+ */
+export function clampSafe(input: Partial<SafeArea> | undefined, fallback: SafeArea = DEFAULT_SAFE, min: { w: number; h: number } = MIN_SAFE): SafeArea {
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-  const w = Math.min(100, Math.max(MIN_SAFE.w, n(input?.w, fallback.w)));
-  const h = Math.min(100, Math.max(MIN_SAFE.h, n(input?.h, fallback.h)));
+  const w = Math.min(100, Math.max(min.w, n(input?.w, fallback.w)));
+  const h = Math.min(100, Math.max(min.h, n(input?.h, fallback.h)));
   const x = Math.min(100 - w, Math.max(0, n(input?.x, fallback.x)));
   const y = Math.min(100 - h, Math.max(0, n(input?.y, fallback.y)));
   const r = (v: number) => Math.round(v * 10) / 10;

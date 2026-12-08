@@ -508,16 +508,22 @@ interface SlideInfo {
   bg: { color: string; image?: DeckElement | null };
   raws: Raw[];
   deco: DeckElement[];
+  /** Fon rasmi (deco ichida birinchi) */
+  bgDeco?: DeckElement;
+  /** Fon shu faylning oʻzida berilgan (maket uchun: masterdan meros emas) */
+  ownBg?: boolean;
 }
 
 async function readSlide(zip: JSZip, slidePath: string, theme: Record<string, string>, no: number, masterBg: string): Promise<SlideInfo> {
   const xml = parseXml(await readEntry(zip, slidePath, LIMITS.maxXml, "string"));
-  const relPath = slidePath.replace("slides/", "slides/_rels/") + ".rels";
+  // Slayd, maket (slideLayout) va master uchun bir xil: rels fayli shu papkaning _rels ichida.
+  const folder = path.posix.dirname(slidePath);
+  const relPath = `${folder}/_rels/${path.posix.basename(slidePath)}.rels`;
   const rels: Rel = {};
   const relFile = zip.file(relPath);
   if (relFile) {
     for (const r of kids(parseXml(await readEntry(zip, relPath, LIMITS.maxXml, "string")), "Relationship")) {
-      if (r.attrs.Target) rels[r.attrs.Id!] = path.posix.normalize(path.posix.join("ppt/slides", r.attrs.Target));
+      if (r.attrs.Target && r.attrs.TargetMode !== "External") rels[r.attrs.Id!] = path.posix.normalize(path.posix.join(folder, r.attrs.Target));
     }
   }
   const cSld = child(xml, "cSld")!;
@@ -534,6 +540,7 @@ async function readSlide(zip: JSZip, slidePath: string, theme: Record<string, st
   walk(child(cSld, "spTree")!, { sx: 1, sy: 1, tx: 0, ty: 0 }, { theme }, raws);
   const ordered = bgImage ? [bgImage, ...raws] : raws;
   const deco: DeckElement[] = [];
+  let bgDeco: DeckElement | undefined;
   let i = 0;
   for (const raw of ordered) {
     // Matnli quti: faqat fon/chizigʻi boʻlsa shakli olinadi.
@@ -543,14 +550,73 @@ async function readSlide(zip: JSZip, slidePath: string, theme: Record<string, st
       tick();
       const el = await rasterize(shape, zip, rels, no, i++);
       if (el) deco.push(el);
+      if (el && raw === bgImage) bgDeco = el;
     } catch (error) {
       if (error instanceof ImportError) throw error;
       // Bitta shaklni oʻqib boʻlmasa, qolganlari davom etadi.
       console.warn(`  ! slayd ${no}: shakl oʻtkazib yuborildi (${(error as Error).message})`);
     }
   }
-  return { bg: { color: bgColor }, raws, deco };
+  return { bg: { color: bgColor }, raws, deco, ...(bgDeco ? { bgDeco } : {}), ownBg: Boolean(bgPr) || Boolean(child(child(cSld, "bg"), "bgRef")) };
 }
+
+/** Maket: nomi yoki turi boʻyicha ("title" — titul, "content" — kontent). */
+interface LayoutFile {
+  path: string;
+  name: string;
+  type: string;
+  showMaster: boolean;
+}
+
+async function listLayouts(zip: JSZip): Promise<LayoutFile[]> {
+  const out: LayoutFile[] = [];
+  const files = Object.keys(zip.files).filter((f) => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(f));
+  files.sort((a, b) => Number(a.match(/(\d+)\.xml$/)![1]) - Number(b.match(/(\d+)\.xml$/)![1]));
+  for (const f of files.slice(0, 60)) {
+    tick();
+    const xml = parseXml(await readEntry(zip, f, LIMITS.maxXml, "string"));
+    out.push({ path: f, name: (child(xml, "cSld")?.attrs.name ?? "").trim().toLowerCase(), type: xml.attrs.type ?? "", showMaster: xml.attrs.showMasterSp !== "0" });
+  }
+  return out;
+}
+
+/** Titul va kontent maketlari: avval nomi ("title", "content"), keyin PowerPoint turi (title, obj). */
+export function pickLayouts(layouts: LayoutFile[]): { cover: LayoutFile; content: LayoutFile } | null {
+  const byName = (n: string) => layouts.find((l) => l.name === n);
+  const cover = byName("title") ?? layouts.find((l) => l.type === "title");
+  const content = byName("content") ?? layouts.find((l) => l.type === "obj") ?? layouts.find((l) => l.type === "tx");
+  return cover && content && cover !== content ? { cover, content } : null;
+}
+
+/** Maketning master fayli (rels orqali; topilmasa 1-master). */
+async function masterOf(zip: JSZip, layoutPath: string): Promise<string | null> {
+  const relPath = `ppt/slideLayouts/_rels/${path.posix.basename(layoutPath)}.rels`;
+  if (zip.file(relPath)) {
+    const rel = kids(parseXml(await readEntry(zip, relPath, LIMITS.maxXml, "string")), "Relationship").find((r) => r.attrs.Type?.endsWith("/slideMaster"));
+    if (rel?.attrs.Target) {
+      const target = path.posix.normalize(path.posix.join("ppt/slideLayouts", rel.attrs.Target));
+      if (zip.file(target)) return target;
+    }
+  }
+  return zip.file("ppt/slideMasters/slideMaster1.xml") ? "ppt/slideMasters/slideMaster1.xml" : null;
+}
+
+/** Maket koʻrinishi: fon (maketniki yoki masterdan), master bezaklari (yashirilmagan boʻlsa) va maket bezaklari. */
+function layoutLook(layout: SlideInfo, master: SlideInfo | null, showMaster: boolean): SlideInfo {
+  const own = layout.ownBg || !master;
+  const bgDeco = own ? layout.bgDeco : master!.bgDeco;
+  const masterShapes = master && showMaster ? master.deco.filter((e) => e !== master.bgDeco) : [];
+  const layoutShapes = layout.deco.filter((e) => e !== layout.bgDeco);
+  return {
+    bg: { color: own ? layout.bg.color : master!.bg.color },
+    raws: [...layout.raws, ...(master && showMaster ? master.raws : [])],
+    deco: [...(bgDeco ? [bgDeco] : []), ...masterShapes, ...layoutShapes],
+    ...(bgDeco ? { bgDeco } : {}),
+  };
+}
+
+/** Maketda dizayn bormi: fon rangi oq emas yoki bezak bor (Canva maketlari odatda boʻsh). */
+const designed = (info: SlideInfo) => info.deco.length > 0 || info.bg.color !== "FFFFFF";
 
 
 type Region = { x: number; y: number; r: number; b: number };
@@ -679,6 +745,10 @@ export interface PickedRoles {
   cover: number;
   content: number;
   closing: number;
+  /** Fon qayerdan olindi: "title"/"content" maketlaridan yoki namuna slaydlardan */
+  source?: "layouts" | "slides";
+  /** source = layouts: titul va kontent maketlari nomi */
+  layouts?: [string, string];
 }
 
 export interface ImportResult {
@@ -787,13 +857,31 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
     infos.push(await readSlide(zip, sp, theme, i + 1, masterBg));
   }
 
-  // Rollar: shablon faqat fon beradi — titul = 1-slayd, kontent = 2-slayd (admin boshqasini tanlashi mumkin).
-  // Rahmat slaydi titul fonida chiziladi.
+  // Rollar: shablon faqat fon beradi. Avval "title" va "content" maketlari (slideLayout) olinadi;
+  // maket boʻlmasa yoki boʻsh boʻlsa (Canva fayli) titul = 1-slayd, kontent = 2-slayd.
+  // Admin fon slaydini qoʻlda tanlasa, shu slaydlar ishlatiladi. Rahmat slaydi titul fonida chiziladi.
+  const manual = options.roles?.cover !== undefined || options.roles?.content !== undefined;
+  let fromLayouts: { cover: SlideInfo; content: SlideInfo; names: [string, string] } | null = null;
+  const layouts = manual ? null : pickLayouts(await listLayouts(zip));
+  if (layouts) {
+    const masters = new Map<string, SlideInfo>();
+    const look = async (l: LayoutFile, no: number) => {
+      const mp = await masterOf(zip, l.path);
+      if (mp && !masters.has(mp)) masters.set(mp, await readSlide(zip, mp, theme, 900 + masters.size, "FFFFFF"));
+      const master = mp ? masters.get(mp)! : null;
+      return layoutLook(await readSlide(zip, l.path, theme, no, master?.bg.color ?? masterBg), master, l.showMaster);
+    };
+    const cover = await look(layouts.cover, 801);
+    const content = await look(layouts.content, 802);
+    if (designed(cover) || designed(content)) fromLayouts = { cover, content, names: [layouts.cover.name || layouts.cover.type, layouts.content.name || layouts.content.type] };
+  }
   const chosen = (index: number | undefined, auto: SlideInfo) => (index !== undefined && infos[index] ? infos[index]! : auto);
-  const coverInfo = chosen(options.roles?.cover, infos[0]!);
-  const contentInfo = chosen(options.roles?.content, infos[1]!);
+  const coverInfo = fromLayouts?.cover ?? chosen(options.roles?.cover, infos[0]!);
+  const contentInfo = fromLayouts?.content ?? chosen(options.roles?.content, infos[1]!);
   const closingInfo = coverInfo;
-  const picked: PickedRoles = { cover: infos.indexOf(coverInfo), content: infos.indexOf(contentInfo), closing: infos.indexOf(closingInfo) };
+  const picked: PickedRoles = fromLayouts
+    ? { cover: 0, content: 1, closing: 0, source: "layouts", layouts: fromLayouts.names }
+    : { cover: infos.indexOf(coverInfo), content: infos.indexOf(contentInfo), closing: infos.indexOf(closingInfo), source: "slides" };
 
   const role = async (info: SlideInfo, mode: "top" | "big", clip: boolean): Promise<PremiumRole> => {
     const deco = info.deco.filter((e) => !clip || isBackground(e) || overlap(e, ZONE) < 0.2);

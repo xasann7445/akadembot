@@ -421,16 +421,27 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
         {d.slides.length > 1 && (
           <fieldset className="rounded-xl border border-line p-3">
             <legend className="px-1 text-sm font-semibold">Fon slaydlari</legend>
+            {d.roles?.source === "layouts" && (
+              <p className="mb-2 text-sm text-muted" data-testid="roles-layouts">
+                Fon .pptx dagi maketlardan olindi: «{d.roles.layouts?.[0]}» (titul) va «{d.roles.layouts?.[1]}» (kontent). Slayd tanlansa, fon shu slayddan olinadi.
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
-                  ["coverSlide", "Titul va «Rahmat» foni", d.roles?.cover ?? 0],
-                  ["contentSlide", "Kontent foni", d.roles?.content ?? 1],
+                  ["coverSlide", "Titul va «Rahmat» foni", d.roles?.cover ?? 0, d.roles?.layouts?.[0]],
+                  ["contentSlide", "Kontent foni", d.roles?.content ?? 1, d.roles?.layouts?.[1]],
                 ] as const
-              ).map(([key, label, current]) => (
+              ).map(([key, label, current, layout]) => (
                 <label key={key} className="space-y-1 text-sm">
                   {label}
-                  <select className="field" value={form[key] ?? current} onChange={(e) => change({ [key]: Number(e.target.value) })} data-testid={`role-${key}`}>
+                  <select
+                    className="field"
+                    value={form[key] ?? (d.roles?.source === "layouts" ? "" : current)}
+                    onChange={(e) => change({ [key]: e.target.value === "" ? null : Number(e.target.value) })}
+                    data-testid={`role-${key}`}
+                  >
+                    {d.roles?.source === "layouts" && <option value="">«{layout}» maketi</option>}
                     {d.slides.map((s) => (
                       <option key={s.index} value={s.index}>
                         {s.index + 1}-slayd{s.summary ? ` — ${s.summary.slice(0, 40)}` : ""}

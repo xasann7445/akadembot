@@ -70,3 +70,53 @@ describe("shablon importi (admin yuklashi ishlatadigan kutubxona)", () => {
     expect([meta.width, meta.height]).toEqual([640, 360]);
   }, 120_000);
 });
+
+/** "title" va "content" maketli shablon: slaydlar fonidan farqli rangda (maket ustun boʻlishi kerak). */
+async function layoutTemplate(): Promise<Buffer> {
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  pptx.defineSlideMaster({ title: "title", background: { color: "112233" }, objects: [{ rect: { x: 0, y: 6.8, w: 13.333, h: 0.7, fill: { color: "F2B441" } } }] });
+  pptx.defineSlideMaster({ title: "content", background: { color: "F0E6D2" }, objects: [{ rect: { x: 0, y: 0, w: 0.4, h: 7.5, fill: { color: "2E7D32" } } }] });
+  for (const [master, bg] of [["title", "FF0000"], ["content", "00FF00"]] as const) {
+    const s = pptx.addSlide({ masterName: master });
+    s.background = { color: bg };
+  }
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+}
+
+describe("fon maketlari", () => {
+  const run = (pptx: Buffer, dir: string, roles?: { cover?: number; content?: number }) =>
+    importTemplate({
+      pptx,
+      id: dir,
+      name: { uz: dir, ru: dir, en: dir },
+      assetsDir: path.join(sandbox, dir, "assets"),
+      previewDir: path.join(sandbox, dir, "previews"),
+      assetRef: (file) => `@${dir}/${file}`,
+      previewUrl: (n) => `/p/${n}.jpg`,
+      ...(roles ? { roles } : {}),
+    });
+
+  it('"title" va "content" maketlari boʻlsa fon ulardan olinadi (slaydlar emas)', async () => {
+    const { theme, picked } = await run(await layoutTemplate(), "maket");
+    expect(picked).toMatchObject({ source: "layouts", layouts: ["title", "content"] });
+    expect(theme.premium!.cover.bg).toBe("112233");
+    expect(theme.premium!.content.bg).toBe("F0E6D2");
+    expect(theme.premium!.cover.deco.some((e) => e.kind === "rect" && (e as { fill?: string }).fill === "F2B441")).toBe(true);
+    expect(theme.premium!.content.deco.some((e) => e.kind === "rect" && (e as { fill?: string }).fill === "2E7D32")).toBe(true);
+  });
+
+  it("admin fon slaydini tanlasa, maket emas slayd ishlatiladi", async () => {
+    const { theme, picked } = await run(await layoutTemplate(), "qolda", { cover: 0, content: 1 });
+    expect(picked.source).toBe("slides");
+    expect(theme.premium!.cover.bg).toBe("FF0000");
+    expect(theme.premium!.content.bg).toBe("00FF00");
+  });
+
+  it("maket yoʻq yoki boʻsh (Canva): 1-slayd titul, 2-slayd kontent", async () => {
+    const { theme, picked } = await run(await makeTemplate(), "canva");
+    expect(picked).toMatchObject({ source: "slides", cover: 0, content: 1 });
+    expect(theme.premium!.cover.bg).toBe("102A43");
+    expect(theme.premium!.content.bg).toBe("FFF8E7");
+  });
+});

@@ -77,7 +77,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
       message: { error: "rate_limited" },
     });
 
-  app.use("/api", limiter(240), sameOrigin(env), loadSession(db));
+  // Productionda 240/daqiqa (IP boʻyicha). development da koʻproq: e2e da hamma soʻrov bitta IP dan (Next proksi) keladi.
+  app.use("/api", limiter(env.NODE_ENV === "development" ? 2400 : 240), sameOrigin(env), loadSession(db));
   // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
   app.use("/api/auth/telegram", telegramLoginRoutes(db, env, bot));
   app.use("/api/auth", limiter(env.NODE_ENV === "development" ? 400 : 40), authRoutes(db, env)); // development: e2e bir daqiqada koʻp test kirish qiladi

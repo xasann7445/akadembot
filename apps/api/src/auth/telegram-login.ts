@@ -39,7 +39,8 @@ export function telegramLoginRoutes(db: Db, env: Env, bot: Bot | null = null) {
   });
 
   // Telegram Mini App: imzolangan initData bilan avtomatik kirish. Token javobda: cookie ishlamasa ham sessiya bor.
-  router.post("/webapp", limit(30), async (req, res) => {
+  // Productionda 30/daqiqa; development da (e2e: bitta IP dan bir daqiqada koʻp Mini App kirishi) koʻproq.
+  router.post("/webapp", limit(env.NODE_ENV === "development" ? 300 : 30), async (req, res) => {
     res.set("cache-control", "no-store");
     res.json(await webAppLogin(db, env, req, res, req.body?.initData));
   });
