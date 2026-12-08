@@ -1,7 +1,7 @@
 import { findLanguage } from "./languages.js";
 import type { L, Locale } from "./locale.js";
 import type { ServiceId } from "./services.js";
-import { DOC_THEMES, PREMIUM_THEMES, RANDOM_TEMPLATE } from "./templates.js";
+import { DOC_THEMES, RANDOM_TEMPLATE } from "./templates.js";
 
 export type StepType =
   | "choice"
@@ -60,7 +60,7 @@ export interface WizardStep {
   default?: AnswerValue;
   minLength?: number;
   maxLength?: number;
-  templates?: "presentation" | "document" | "premium";
+  templates?: "presentation" | "document";
   showIf?: { field: string; equals: string };
   /** Davom etishda AI aniqroq mavzu taklif qiladi */
   suggest?: boolean;
@@ -164,7 +164,7 @@ export function validateAnswers(config: WizardConfig, input: Record<string, unkn
 }
 
 /** Tanlovni odam oʻqiydigan matnga aylantiradi (xulosa jadvali, chat). */
-export function describeAnswer(step: WizardStep, value: AnswerValue | undefined, locale: Locale): string {
+export function describeAnswer(step: WizardStep, value: AnswerValue | undefined, locale: Locale, templateNames: Record<string, string> = {}): string {
   if (isEmpty(value)) return "—";
   const option = (v: string) => step.options?.find((o) => o.value === v)?.label[locale] ?? v;
   switch (step.type) {
@@ -178,9 +178,9 @@ export function describeAnswer(step: WizardStep, value: AnswerValue | undefined,
       return step.unit ? `${value} ${step.unit[locale]}` : String(value);
     case "templates": {
       if (value === RANDOM_TEMPLATE) return { uz: "Tasodifiy", ru: "Случайный", en: "Random" }[locale];
-      const themes: readonly { id: string; name: L }[] =
-        step.templates === "document" ? DOC_THEMES : PREMIUM_THEMES;
-      return themes.find((t) => t.id === value)?.name[locale] ?? String(value);
+      // Taqdimot shablonlari bazada (admin yuklagan): nomlarini chaqiruvchi beradi.
+      if (step.templates !== "document") return templateNames[String(value)] ?? String(value);
+      return DOC_THEMES.find((t) => t.id === value)?.name[locale] ?? String(value);
     }
     case "file":
       return (value as FileRef[]).map((f) => f.name).join(", ");

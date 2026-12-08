@@ -21,7 +21,7 @@ import { api, errorCode } from "@/lib/api";
 import { downloadFile, sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
-import { CATEGORY_OPTIONS, StatusBadge, TIER_LABEL } from "@/components/admin/template-parts";
+import { CATEGORY_OPTIONS, StatusBadge } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
@@ -88,21 +88,19 @@ export default function TemplatePage() {
 
       <MetaForm d={d} busy={busy} onSave={(body) => run(() => api(`/admin/templates/${d.id}`, { method: "PATCH", body }))} />
 
-      {!d.builtin && <FileSection d={d} onDone={refresh} />}
+      <FileSection d={d} onDone={refresh} />
 
       {d.status === "ready" && <DesignSection key={d.updatedAt} d={d} onSaved={refresh} />}
 
-      {!d.builtin && (
-        <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
-          <div>
-            <h2 className="font-semibold">Shablonni oʻchirish</h2>
-            <p className="text-sm text-muted">Ishlatilgan shablon nofaol qilinadi, ishlatilmagani butunlay oʻchadi.</p>
-          </div>
-          <button type="button" disabled={busy || d.status === "processing"} className="btn border border-line text-red-600" data-testid="delete-template" onClick={() => setRemove(true)}>
-            <Trash2 className="size-4" aria-hidden="true" /> Oʻchirish
-          </button>
-        </section>
-      )}
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
+        <div>
+          <h2 className="font-semibold">Shablonni oʻchirish</h2>
+          <p className="text-sm text-muted">Ishlatilgan shablon nofaol qilinadi, ishlatilmagani butunlay oʻchadi.</p>
+        </div>
+        <button type="button" disabled={busy || d.status === "processing"} className="btn border border-line text-red-600" data-testid="delete-template" onClick={() => setRemove(true)}>
+          <Trash2 className="size-4" aria-hidden="true" /> Oʻchirish
+        </button>
+      </section>
 
       <Modal open={remove} title="Shablonni oʻchirish" onClose={() => setRemove(false)}>
         {d.usedBy > 0 ? (
@@ -139,7 +137,7 @@ export default function TemplatePage() {
 
 function MetaForm({ d, busy, onSave }: { d: Detail; busy: boolean; onSave: (body: object) => Promise<boolean> }) {
   const initial = useMemo(
-    () => ({ name: d.name, description: d.description ?? "", category: d.category ?? "minimal", tier: d.tier, position: String(d.position), source: d.source ?? "", license: d.license ?? "", author: d.author ?? "" }),
+    () => ({ name: d.name, description: d.description ?? "", category: d.category ?? "minimal", position: String(d.position), source: d.source ?? "", license: d.license ?? "", author: d.author ?? "" }),
     [d],
   );
   const [form, setForm] = useState(initial);
@@ -152,10 +150,9 @@ function MetaForm({ d, busy, onSave }: { d: Detail; busy: boolean; onSave: (body
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const body = {
-      ...(d.builtin ? {} : { name: form.name }),
+      name: form.name,
       description: form.description || null,
       category: form.category,
-      tier: form.tier,
       position: Number(form.position) || 0,
       source: form.source || null,
       license: form.license || null,
@@ -167,28 +164,16 @@ function MetaForm({ d, busy, onSave }: { d: Detail; busy: boolean; onSave: (body
     <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-5" aria-label="Asosiy maʼlumotlar">
       <h2 className="font-semibold">Asosiy maʼlumotlar</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        {!d.builtin && (
-          <label className="space-y-1 text-sm">
-            Nomi
-            <input className="field" value={form.name} maxLength={80} onChange={set("name")} required data-testid="meta-name" />
-          </label>
-        )}
+        <label className="space-y-1 text-sm">
+          Nomi
+          <input className="field" value={form.name} maxLength={80} onChange={set("name")} required data-testid="meta-name" />
+        </label>
         <label className="space-y-1 text-sm">
           Kategoriya
           <select className="field" value={form.category} onChange={set("category")} data-testid="meta-category">
             {CATEGORY_OPTIONS.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          Daraja
-          <select className="field" value={form.tier} onChange={set("tier")} data-testid="tier-select">
-            {Object.entries(TIER_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
               </option>
             ))}
           </select>
@@ -433,7 +418,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
           })}
         </div>
 
-        {!d.builtin && d.slides.length > 1 && (
+        {d.slides.length > 1 && (
           <fieldset className="rounded-xl border border-line p-3">
             <legend className="px-1 text-sm font-semibold">Fon slaydlari</legend>
             <div className="grid gap-3 sm:grid-cols-2">

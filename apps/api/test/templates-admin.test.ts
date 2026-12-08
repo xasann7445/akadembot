@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import pptxModule from "pptxgenjs";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PREMIUM_THEMES, SAMPLE_SLIDES, type AdminTemplateDto, type SlideData } from "@akadembot/shared";
+import { SAMPLE_SLIDES, type AdminTemplateDto, type SlideData } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { buildPptx } from "../src/documents/pptx.js";
 import { processNextJob } from "../src/jobs/worker.js";
@@ -58,8 +58,9 @@ describe("Admin: shablon yuklash", () => {
   it("toʻgʻri .pptx: processing → ready, 3 preview, yashirin; koʻrsatilgach wizardda chiqadi", async () => {
     const admin = await client(env);
     const user = await client(env, "oddiy");
-    const res = await upload(admin, await makePptx(), "Sinov shablon.pptx", { tier: "premium", source: "https://example.test", license: "CC0", author: "Muallif" }).expect(201);
-    expect(res.body).toMatchObject({ name: "Sinov shablon", slug: "sinov-shablon", status: "processing", enabled: false, builtin: false, tier: "premium", license: "CC0" });
+    const res = await upload(admin, await makePptx(), "Sinov shablon.pptx", { source: "https://example.test", license: "CC0", author: "Muallif" }).expect(201);
+    expect(res.body).toMatchObject({ name: "Sinov shablon", slug: "sinov-shablon", status: "processing", enabled: false, license: "CC0" });
+    expect(res.body).not.toHaveProperty("tier");
     const ready = await settle(admin, res.body.id);
     expect(ready).toMatchObject({ status: "ready", error: null, enabled: false });
     expect(ready.previews).toHaveLength(3);
@@ -73,11 +74,11 @@ describe("Admin: shablon yuklash", () => {
     expect(existsSync(path.join(folder, "previews", "preview-3.jpg"))).toBe(true);
 
     // Yangi shablon yashirin: wizardda yoʻq
-    const before = (await user.get("/api/templates?tier=premium").expect(200)).body.items as { id: string }[];
-    expect(before.map((t) => t.id)).not.toContain("sinov-shablon");
-    expect(before.length).toBe(PREMIUM_THEMES.length);
+    // Ichki shablonlar yoʻq: admin yoqmaguncha roʻyxat boʻsh
+    const before = (await user.get("/api/templates").expect(200)).body.items as { id: string }[];
+    expect(before).toEqual([]);
     await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
-    const after = (await user.get("/api/templates?tier=premium").expect(200)).body.items as { id: string; previews: string[] }[];
+    const after = (await user.get("/api/templates").expect(200)).body.items as { id: string; previews: string[] }[];
     expect(after.map((t) => t.id)).toContain("sinov-shablon");
     expect(after.find((t) => t.id === "sinov-shablon")!.previews).toHaveLength(3);
 
@@ -92,7 +93,7 @@ describe("Admin: shablon yuklash", () => {
     await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
 
     const me = await rich();
-    const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", tier: "premium", premiumTemplate: "sinov-shablon", density: "short", slides: 8, chapters: 4, template: "random" };
+    const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "tpl-key-0001" }).expect(201)).body;
     expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: "sinov-shablon" });
     await processNextJob(deps);
@@ -116,23 +117,20 @@ describe("Admin: shablon yuklash", () => {
     expect(got.headers["cache-control"]).toContain("max-age");
   }, 120_000);
 
-  it("yashirin yoki yoʻq shablon bilan ish yaratilmaydi; ichki shablonni yashirish mumkin", async () => {
+  it("yashirin yoki yoʻq shablon bilan ish yaratilmaydi; yashirilsa wizarddan yoʻqoladi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await makePptx()).expect(201);
     await settle(admin, res.body.id);
     const me = await rich();
-    const answers = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", tier: "premium", premiumTemplate: "sinov-shablon", density: "short", slides: 8, chapters: 4, template: "random" };
+    const answers = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     // yashirin
     await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0001" }).expect(400);
-    // ichki Premium shablon yashirilsa wizardda yoʻq
-    const rows = await list(admin);
-    const builtin = rows.find((t) => t.builtin)!;
-    await admin.patch(`/api/admin/templates/${builtin.id}`).send({ enabled: false }).expect(200);
-    const visible = (await me.get("/api/templates?tier=premium").expect(200)).body.items as { id: string }[];
-    expect(visible.map((t) => t.id)).not.toContain(builtin.slug);
-    await me.post("/api/jobs").send({ service: "presentation", answers: { ...answers, premiumTemplate: builtin.slug }, requestKey: "hid-key-0002" }).expect(400);
-    // ichki shablon oʻchirilmaydi
-    await admin.delete(`/api/admin/templates/${builtin.id}`).expect(400);
+    // yoqilsa ishlaydi, qayta yashirilsa wizarddan yoʻqoladi
+    await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
+    expect(((await me.get("/api/templates").expect(200)).body.items as { id: string }[]).map((t) => t.id)).toEqual(["sinov-shablon"]);
+    await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: false }).expect(200);
+    expect((await me.get("/api/templates").expect(200)).body.items).toEqual([]);
+    await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0002" }).expect(400);
   }, 90_000);
 
   it("tartibni oʻzgartirish, tahrirlash, oʻchirish (fayllar bilan) va audit", async () => {
@@ -162,7 +160,7 @@ describe("Admin: shablon yuklash", () => {
     expect((await list(admin)).find((t) => t.id === res.body.id)!.usedBy).toBe(0);
 
     const me = await rich();
-    const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", tier: "premium", premiumTemplate: "sinov-shablon", density: "short", slides: 8, chapters: 4, template: "random" };
+    const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "del-key-0001" }).expect(201)).body;
     await processNextJob(deps);
     expect((await list(admin)).find((t) => t.id === res.body.id)!.usedBy).toBe(1);
@@ -174,7 +172,7 @@ describe("Admin: shablon yuklash", () => {
     expect(del).toMatchObject({ usedBy: 1, softDeleted: true });
     // roʻyxatda nofaol sifatida qoladi, wizarddan yoʻqoladi, fayllar joyida
     expect((await list(admin)).find((t) => t.id === res.body.id)).toMatchObject({ enabled: false, usedBy: 1 });
-    expect((await me.get("/api/templates?tier=premium").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
+    expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
     expect(existsSync(path.join(folder, "assets", file))).toBe(true);
     expect(existsSync(path.join(folder, "source.pptx"))).toBe(true);
     await me.get(`/api/templates/${res.body.id}/asset/${file}`).expect(200);
@@ -258,7 +256,7 @@ describe("Admin: xavfsizlik", () => {
     // 60 MB dan katta
     const huge = Buffer.alloc(LIMITS.maxBytes + 1024 * 1024, 1);
     await upload(admin, huge, "katta.pptx").expect(413);
-    expect(await db.template.count({ where: { builtin: false } })).toBe(0);
+    expect(await db.template.count()).toBe(0);
   }, 90_000);
 
   it("DOCTYPE/ENTITY li XML rad etiladi (failed)", async () => {
@@ -291,48 +289,15 @@ describe("Shrift moslashtirish jadvali", () => {
     expect(mapFont("", "body")).toBe("Calibri");
   });
 
-  it("ichki shablonlar sukut boʻyicha ikkala darajada; admin darajani oʻzgartiradi", async () => {
+  it("ichki shablon yoʻq: roʻyxat boʻsh, ilova qayta ishga tushsa ham hech narsa yaratilmaydi", async () => {
     const admin = await client(env);
-    const me = await rich();
-    const rows = await list(admin);
-    expect(rows.length).toBe(PREMIUM_THEMES.length);
-    expect(rows.every((t) => t.builtin && t.tier === "both")).toBe(true);
-    const ids = async (tier: string) => ((await me.get(`/api/templates?tier=${tier}`).expect(200)).body.items as { id: string }[]).map((t) => t.id);
-    expect(await ids("standard")).toHaveLength(rows.length);
-    expect(await ids("premium")).toHaveLength(rows.length);
+    expect(await list(admin)).toEqual([]);
+    await client(testEnv(), "qayta");
+    expect(await list(admin)).toEqual([]);
+    expect(await db.template.count()).toBe(0);
+  });
 
-    const first = rows[0]!;
-    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "premium" }).expect(200);
-    expect(await ids("standard")).not.toContain(first.slug);
-    expect(await ids("premium")).toContain(first.slug);
-    const std = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", tier: "standard", density: "short", slides: 8, chapters: 4, template: first.slug };
-    await me.post("/api/jobs").send({ service: "presentation", answers: std, requestKey: "tier-key-0001" }).expect(400);
-    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "standard" }).expect(200);
-    expect(await ids("premium")).not.toContain(first.slug);
-    expect(await ids("standard")).toContain(first.slug);
-    await admin.patch(`/api/admin/templates/${first.id}`).send({ tier: "yoq" }).expect(400);
-  }, 60_000);
-
-  it("daraja uchun yoqilgan shablon qolmasa: wizardda tez orada (tiers=false), ish yaratilmaydi", async () => {
-    const admin = await client(env);
-    const me = await rich();
-    const rows = await list(admin);
-    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: true, premium: true });
-    for (const t of rows) await admin.patch(`/api/admin/templates/${t.id}`).send({ tier: "premium" }).expect(200);
-    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: false, premium: true });
-    const std = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", tier: "standard", density: "short", slides: 8, chapters: 4, template: "random" };
-    const res = await me.post("/api/jobs").send({ service: "presentation", answers: std, requestKey: "tier-key-0002" }).expect(400);
-    expect(res.body.error).toBe("service_unavailable");
-    for (const t of rows) await admin.patch(`/api/admin/templates/${t.id}`).send({ enabled: false }).expect(200);
-    expect((await me.get("/api/templates/tiers").expect(200)).body).toEqual({ standard: false, premium: false });
-    expect((await me.post("/api/jobs").send({ service: "presentation", answers: { ...std, tier: "premium" }, requestKey: "tier-key-0003" }).expect(400)).body.error).toBe("service_unavailable");
-  }, 90_000);
-
-  it("eski (olib tashlangan) Standart shablon: qatori tozalanadi, eski taqdimot xatosiz chiziladi", async () => {
-    const admin = await client(env);
-    await db.template.create({ data: { slug: "zumrad", name: "Zumrad", tier: "standard", status: "ready", enabled: true, builtin: true, position: 0 } });
-    expect((await list(admin)).map((t) => t.slug)).not.toContain("zumrad");
-    expect(await db.template.count({ where: { slug: "zumrad" } })).toBe(0);
+  it("eski (olib tashlangan) shablon nomi bilan eski taqdimot xatosiz chiziladi", async () => {
     const buffer = await buildPptx({ title: "Eski", theme: "zumrad", slides: [SAMPLE_SLIDES[0]!, SAMPLE_SLIDES[2]!] }, new Map());
     expect(Object.keys((await JSZip.loadAsync(buffer)).files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))).toHaveLength(2);
   });

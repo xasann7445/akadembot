@@ -1,6 +1,5 @@
 import type { PremiumDesign } from "./deck.js";
 import { l, type L } from "./locale.js";
-import { PREMIUM_THEME_DATA } from "./premium-themes.generated.js";
 
 /** Taqdimot dizayni. Ranglar # belgisiz (pptx talabi). */
 export interface DeckTheme {
@@ -59,8 +58,8 @@ export function clampSafe(input: Partial<SafeArea> | undefined, fallback: SafeAr
 }
 
 /**
- * Taqdimot shablonlari faqat `templates/premium/*.pptx` dan import qilinganlar va admin panel orqali yuklanganlar.
- * Bu shablon ishlatilmaydi: faqat dizayni topilmaydigan eski ishlar (oʻchirilgan shablon) koʻrsatilishi uchun.
+ * Taqdimot shablonlari faqat admin panel orqali yuklanadi (dizayn ish natijasiga `themeData` boʻlib yoziladi).
+ * Bu shablon ishlatilmaydi: faqat dizayni topilmaydigan eski ishlar (oʻchirilgan yoki avvalgi ichki shablon) koʻrsatilishi uchun.
  */
 export const FALLBACK_THEME: DeckTheme = {
   id: "fallback",
@@ -78,11 +77,11 @@ export const FALLBACK_THEME: DeckTheme = {
 };
 
 export const RANDOM_TEMPLATE = "random";
-/** `npm run templates:import` bilan templates/premium/*.pptx dan yasalgan Premium shablonlar. */
-export const PREMIUM_THEMES: readonly DeckTheme[] = PREMIUM_THEME_DATA;
-
-/** Eski yoki oʻchirilgan shablon nomi xato bermaydi: neytral dizayn qaytariladi. */
-export const findDeckTheme = (id: string): DeckTheme => PREMIUM_THEMES.find((t) => t.id === id) ?? FALLBACK_THEME;
+/**
+ * Dizayni natijada saqlanmagan eski taqdimot (avvalgi ichki shablonlar) xato bermaydi: neytral dizayn qaytariladi.
+ * Yuklab olinadigan .pptx fayl bunga bogʻliq emas: u yaratilganda saqlangan.
+ */
+export const findDeckTheme = (id: string): DeckTheme => ({ ...FALLBACK_THEME, id });
 
 /** Referat va mustaqil ish uchun hujjat shabloni. */
 export interface DocTheme {

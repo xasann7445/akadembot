@@ -2,7 +2,7 @@ import type { AdminServiceStatDto, AdminStatsDto, AdminTotals } from "@akadembot
 import type { Db } from "../db.js";
 import { getSetting } from "../lib/settings.js";
 
-const SERVICE_KEYS = ["essay", "referat", "independent_work", "presentation_standard", "presentation_premium", "summary"];
+const SERVICE_KEYS = ["essay", "referat", "independent_work", "presentation", "summary"];
 const DAY = 86_400_000;
 /** Toshkent vaqti: UTC+5, yozgi vaqt yoʻq. */
 const OFFSET = 5 * 3_600_000;
@@ -30,8 +30,7 @@ export async function adminStats(db: Db, now = Date.now()): Promise<Omit<AdminSt
   ]);
 
   const unit = await db.$queryRaw<{ key: string; jobs: number; price: number; cost: number }[]>`
-    SELECT CASE WHEN j."service" = 'presentation' THEN 'presentation_' || CASE WHEN j."input"->>'tier' = 'premium' THEN 'premium' ELSE 'standard' END
-                WHEN j."service" = 'independent' THEN 'independent_work' ELSE j."service" END AS key,
+    SELECT CASE WHEN j."service" = 'independent' THEN 'independent_work' ELSE j."service" END AS key,
            count(*)::float8 AS jobs, avg(j."price")::float8 AS price,
            avg(COALESCE((SELECT sum(u."costUsd") FROM "ApiUsage" u WHERE u."jobId" = j."id"), 0))::float8 AS cost
     FROM "Job" j WHERE j."chargeState" = 'CAPTURED' AND j."finishedAt" >= ${from} GROUP BY 1`;

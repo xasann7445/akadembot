@@ -35,7 +35,6 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await page.getByTestId("new-template").click();
   await page.getByTestId("template-file").setInputFiles({ name: "E2E Shablon.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await makePptx() });
   await expect(page.getByLabel("Nomi")).toHaveValue("E2E Shablon");
-  await page.getByLabel("Daraja").first().selectOption("standard");
   await page.getByTestId("new-category").selectOption("business");
   await page.getByTestId("template-upload").click();
 
@@ -59,7 +58,7 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await expect(page.getByTestId("safe-x")).toHaveValue("8");
 
   // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
-  const names = () => page.evaluate(async () => ((await (await fetch("/api/templates?tier=standard")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
+  const names = () => page.evaluate(async () => ((await (await fetch("/api/templates")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
   expect(await names()).not.toContain("E2E Shablon");
   await page.getByTestId("toggle-enabled").click();
   await expect(page.getByTestId("toggle-enabled")).toContainText("Nofaol qilish");
@@ -96,8 +95,6 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await stepIs(user, "teacher");
   await skip(user);
   await choose(user, "planMode", /AI tuzsin/);
-  await stepIs(user, "tier");
-  await next(user);
   await stepIs(user, "chapters");
   await next(user);
   await choose(user, "density", /^Qisqa/);

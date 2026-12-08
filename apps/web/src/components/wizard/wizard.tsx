@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import {
   calcPrice,
-  isRealOnly,
   formatSom,
   defaultAnswers,
   isEmpty,
@@ -106,6 +105,9 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const { t, locale } = usePreferences();
   const { service } = config;
   const pricing = useLoad<Settings>("/pricing");
+  // Taqdimot: admin hali shablon qoʻshmagan boʻlsa buyurtma berib boʻlmaydi (oldindan aytiladi).
+  const templates = useLoad<{ available: boolean }>(service === "presentation" ? "/templates/available" : null);
+  const noTemplates = templates.data?.available === false;
 
   const initialAnswers = useCallback((): Answers => ({ ...defaultAnswers(config), ...profileAnswers(config, me.name) }), [config, me.name]);
   const [state, setState] = useState<{ answers: Answers; index: number }>(() => ({ answers: initialAnswers(), index: 0 }));
@@ -125,8 +127,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const position = Math.min(index, steps.length - 1);
   const step = steps[position]!;
   const price = pricing.data ? calcPrice(service, answers, pricing.data) : null;
-  // Premium faqat asosiy balansdan toʻlanadi.
-  const spendable = isRealOnly(service, answers) ? me.realBalance : me.realBalance + me.bonusBalance;
+  const spendable = me.realBalance + me.bonusBalance;
 
   const loadDraft = useCallback(async () => {
     setPhase("loading");
@@ -285,6 +286,12 @@ export function Wizard({ config }: { config: WizardConfig }) {
         </span>
       </div>
 
+      {noTemplates && (
+        <p role="status" className="mt-4 rounded-xl border border-line bg-surface-2 p-3 text-sm" data-testid="no-templates-banner">
+          {t.wizard.noTemplates}
+        </p>
+      )}
+
       <section key={step.id} data-step={step.id} className="card animate-fade-up mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-bold">
           {step.title[locale]}
@@ -348,7 +355,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
           <button
             type="button"
             onClick={() => void create()}
-            disabled={busy !== null || price === null || price > spendable}
+            disabled={busy !== null || price === null || price > spendable || noTemplates}
             className="btn bg-brand text-on-brand hover:bg-brand-strong"
           >
             {busy === "create" && <Spinner />}

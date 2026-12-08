@@ -1,19 +1,7 @@
 /**
- * Premium shablon importi: templates/premium/*.pptx → pptxgenjs shablonlari.
- *
- *   npm run templates:import
- *
- * Har bir .pptx dan (XML) fon, rasm va shakllar, ranglar, shriftlar va sarlavha joylari
- * ajratib olinadi. Natija:
- *   packages/shared/src/premium-themes.generated.ts  – shablonlar (maketlar, ranglar)
- *   apps/api/assets/premium/<id>/*                   – bezak rasmlari (server .pptx yasaganda ishlatadi)
- *   apps/web/public/premium/<id>/*                   – xuddi shu rasmlar + preview-1..3.jpg (brauzer uchun)
- * Manba .pptx fayllar katta, shuning uchun git ga kirmaydi; tayyor natija kiradi.
- */
-/**
  * Shablon importi kutubxonasi: .pptx (bufer) → { theme JSON, bezak rasmlari, 3 ta preview }.
  *
- * `npm run templates:import` (git dagi shablonlar) va admin paneldagi yuklash shu funksiyani ishlatadi.
+ * Admin paneldagi yuklash shu funksiyani ishlatadi; natija FILES_DIR/templates/<id>/ da.
  * Har bir .pptx dan (XML) fon, rasm va shakllar, ranglar, shriftlar va sarlavha joylari ajratib olinadi.
  * Bir vaqtda faqat bitta import ishlaydi (navbat), har biriga vaqt chegarasi bor.
  */
@@ -514,26 +502,6 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || "shablon";
 
-export const NAMES: Record<string, [string, string, string]> = {
-  algebra: ["Algebra", "Алгебра", "Algebra"],
-  // Fayl nomlari almashgan: biology.pptx da tarix (xarita) dizayni, history.pptx da biologiya (DNK). id lar eski ishlar uchun saqlanadi.
-  biology: ["Tarix", "История", "History"],
-  chemistry: ["Kimyo", "Химия", "Chemistry"],
-  geography: ["Geografiya", "География", "Geography"],
-  history: ["Biologiya", "Биология", "Biology"],
-  mix: ["Aralash", "Микс", "Mix"],
-  physics: ["Fizika", "Физика", "Physics"],
-  pre: ["Universal", "Универсальный", "Universal"],
-  "russian-language": ["Rus tili", "Русский язык", "Russian language"],
-  "beige-and-sage-green": ["Bej va yashil", "Бежевый и зелёный", "Beige and sage"],
-  "black-and-orange-dark": ["Qora va toʻq sariq", "Чёрный и оранжевый", "Black and orange"],
-  "blue-white": ["Koʻk va oq", "Синий и белый", "Blue and white"],
-  "gray-and-black": ["Kulrang va qora", "Серый и чёрный", "Gray and black"],
-  "green-monochromatic": ["Yashil monoxrom", "Зелёный монохром", "Green monochrome"],
-  "history-2": ["Tarix 2", "История 2", "History 2"],
-  "peach-and-green": ["Shaftoli va yashil", "Персиковый и зелёный", "Peach and green"],
-  white: ["Oq", "Белый", "White"],
-};
 
 
 interface SlideInfo {

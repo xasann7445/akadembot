@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import { isTypedDeck, layoutToSvg, renderDeckSlide, slideTitle, type AnyDeck } from "@akadembot/shared";
 
-/** Git dagi shablon rasmi /premium da, admin yuklaganniki ("@<id>/<fayl>") API orqali. */
+/** Shablon rasmi ("@<id>/<fayl>") API orqali; avvalgi ichki shablonlar rasmi endi yoʻq (eski natijada chizilmaydi). */
 const assetUrl = (asset: string) => {
-  if (!asset.startsWith("@")) return `/premium/${asset}`;
+  if (!asset.startsWith("@")) return null;
   const [id, file] = asset.slice(1).split("/");
   return `/api/templates/${id}/asset/${file}`;
 };

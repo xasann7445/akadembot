@@ -1,11 +1,12 @@
 import JSZip from "jszip";
-import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, renderDeckSlide, validateAnswers, type SlideData, type TypedDeck, type TypedSlide } from "@akadembot/shared";
-import { existsSync } from "node:fs";
+import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, renderDeckSlide, validateAnswers, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
-import { PREMIUM_ASSETS, buildPptx, imageSize } from "../src/documents/pptx.js";
+import { buildPptx, imageSize } from "../src/documents/pptx.js";
 import { processNextJob } from "../src/jobs/worker.js";
+import { addTemplate, importedTheme, TEST_THEMES } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 const env = testEnv({ SOFFICE_PATH: "/yoq/soffice" });
@@ -20,7 +21,6 @@ const answers = (extra: object = {}) => ({
   subject: "Ekologiya",
   teacher: "N. Rahimova",
   planMode: "ai",
-  tier: "standard",
   chapters: 4,
   density: "short",
   template: "random",
@@ -30,6 +30,7 @@ const answers = (extra: object = {}) => ({
 
 async function generate(extra: object = {}) {
   const me = await client(env);
+  await addTemplate(env);
   const job = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: "deck-key-0001" }).expect(201)).body;
   await processNextJob(deps);
   return { me, job: (await me.get(`/api/jobs/${job.id}`).expect(200)).body };
@@ -50,7 +51,9 @@ describe("taqdimot", () => {
     expect(kinds.at(-1)).toBe("thanks");
     // Bir tur ketma-ket takrorlanmaydi
     expect(kinds.some((k, i) => i > 0 && k === kinds[i - 1])).toBe(false);
-    expect(PREMIUM_THEMES.map((t) => t.id)).toContain(job.result.theme);
+    // Dizayn admin yuklagan shablondan va natijaga yoziladi (shablon keyin oʻchsa ham ochiladi).
+    expect(job.result.theme).toBe("test-shablon");
+    expect(job.result.themeData?.id).toBe("test-shablon");
     expect(job.pdfAvailable).toBe(false);
 
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
@@ -76,10 +79,13 @@ describe("taqdimot", () => {
     expect(wizardDefault.planMode).toBe("none");
     expect(visibleSteps(presentationWizard, wizardDefault).map((s) => s.id)).not.toContain("chapters");
     expect(visibleSteps(presentationWizard, { ...wizardDefault, planMode: "ai" }).map((s) => s.id)).toContain("chapters");
-    for (const extra of [{ planMode: "none", slides: 10 }, { planMode: "none", slides: 10, tier: "premium", premiumTemplate: "random" }]) {
-      const me = await client(env, `rejasiz-${"tier" in extra ? "p" : "s"}`);
+    await addTemplate(env);
+    // Eski mijozdan kelgan `tier` javobi eʼtiborsiz qoldiriladi.
+    for (const [n, extra] of [{ planMode: "none", slides: 10 }, { planMode: "none", slides: 10, tier: "premium", premiumTemplate: "random" }].entries()) {
+      const me = await client(env, `rejasiz-${n}`);
       await db.user.update({ where: { id: me.id }, data: { realBalance: 20_000 } });
-      const created = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: `plan-key-${"tier" in extra ? "p" : "s"}001` }).expect(201)).body;
+      const created = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: `plan-key-${n}0001` }).expect(201)).body;
+      expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).not.toHaveProperty("tier");
       await processNextJob(deps);
       const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
       const kinds = (job.result.slides as TypedSlide[]).map((x) => x.kind);
@@ -111,9 +117,9 @@ describe("taqdimot", () => {
 
   it("har bir shablon (va zaxira dizayn) barcha maketlarni chiza oladi", async () => {
     const layouts = DECK_LAYOUTS;
-    for (const theme of [...PREMIUM_THEMES, FALLBACK_THEME]) {
+    for (const theme of [...TEST_THEMES, await importedTheme(), FALLBACK_THEME]) {
       const slides = layouts.map((layout) => ({ ...SAMPLE_SLIDES[2]!, layout }));
-      const buffer = await buildPptx({ title: "T", theme: theme.id, slides }, new Map());
+      const buffer = await buildPptx({ title: "T", theme: theme.id, themeData: theme, slides }, new Map());
       expect(slideFiles(await JSZip.loadAsync(buffer))).toHaveLength(layouts.length);
       slides.forEach((slide, i) => {
         for (const el of layoutSlide(slide, theme, i).elements) {
@@ -135,82 +141,98 @@ describe("taqdimot", () => {
     expect(imageSize(Buffer.from("matn"))).toBeNull();
   });
 
-describe("Premium daraja", () => {
-  const premium = (extra: object = {}) => answers({ tier: "premium", premiumTemplate: "random", ...extra });
-  const rich = async (extra: object = {}) => {
+describe("bitta taqdimot turi", () => {
+  const rich = async (extra: object = {}, key = "one-key-0001") => {
     const me = await client(env);
     await db.user.update({ where: { id: me.id }, data: { realBalance: 20_000 } });
-    const job = (await me.post("/api/jobs").send({ service: "presentation", answers: premium(extra), requestKey: "premium-key-001" }).expect(201)).body;
+    const job = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: key }).expect(201)).body;
     return { me, job };
   };
 
-  it("PRO daraja yoʻq, Premium ochiq va 6 000 soʻm", () => {
-    expect(validateAnswers(presentationWizard, answers({ tier: "pro" })).errors.tier).toBe("invalid");
-    expect(validateAnswers(presentationWizard, premium()).ok).toBe(true);
-    expect(DEFAULT_SETTINGS["price.presentation.premium"]).toBe(6000);
-    expect(calcPrice("presentation", { tier: "premium" }, { ...DEFAULT_SETTINGS })).toBe(6000);
-    expect(calcPrice("presentation", { tier: "standard" }, { ...DEFAULT_SETTINGS })).toBe(3000);
-    expect(JSON.stringify(presentationWizard)).not.toMatch(/"pro"|PRO/);
+  it("wizardda tarif qadami yoʻq, narx bitta (boshlangʻich 3 000) va admin sozlamasidan", async () => {
+    expect(presentationWizard.steps.map((s) => s.id)).not.toContain("tier");
+    expect(presentationWizard.steps.map((s) => s.id)).not.toContain("premiumTemplate");
+    expect(JSON.stringify(presentationWizard)).not.toMatch(/Premium|Standart|Standard/);
+    expect(validateAnswers(presentationWizard, answers()).ok).toBe(true);
+    expect(DEFAULT_SETTINGS["price.presentation"]).toBe(3000);
+    expect(calcPrice("presentation", { tier: "premium" }, { ...DEFAULT_SETTINGS })).toBe(3000);
+    expect(calcPrice("presentation", {}, { ...DEFAULT_SETTINGS, "price.presentation": 4500 })).toBe(4500);
+
+    const admin = await client(env);
+    await admin.put("/api/admin/settings").send({ values: { "price.presentation": 4500 } }).expect(200);
+    await addTemplate(env);
+    const me = await client(env, "narx");
+    await db.user.update({ where: { id: me.id }, data: { realBalance: 20_000 } });
+    const job = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(), requestKey: "price-key-001" }).expect(201)).body;
+    expect((await db.job.findUniqueOrThrow({ where: { id: job.id } })).price).toBe(4500);
   });
 
-  it("faqat asosiy balansdan: bonus yetsa ham rad etiladi, narx 6 000", async () => {
+  it("bonus balans bilan ham toʻlanadi", async () => {
+    await addTemplate(env);
     const me = await client(env);
-    await db.user.update({ where: { id: me.id }, data: { realBalance: 2000, bonusBalance: 50_000 } });
-    const res = await me.post("/api/jobs").send({ service: "presentation", answers: premium(), requestKey: "premium-key-001" }).expect(402);
-    expect(res.body.error).toBe("insufficient_funds");
-    await db.user.update({ where: { id: me.id }, data: { realBalance: 8000 } });
-    const job = (await me.post("/api/jobs").send({ service: "presentation", answers: premium(), requestKey: "premium-key-002" }).expect(201)).body;
+    await db.user.update({ where: { id: me.id }, data: { realBalance: 0, bonusBalance: 50_000 } });
+    const job = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(), requestKey: "bonus-key-001" }).expect(201)).body;
     const row = await db.job.findUniqueOrThrow({ where: { id: job.id } });
-    expect([row.price, row.paidReal, row.paidBonus]).toEqual([6000, 6000, 0]);
-    expect((await db.user.findUniqueOrThrow({ where: { id: me.id } })).bonusBalance).toBe(50_000);
+    expect([row.price, row.paidReal, row.paidBonus]).toEqual([3000, 0, 3000]);
   });
 
-  it("Premium shablon: turli slayd turlari, rasmsiz, har slaydda izoh", async () => {
+  it("turli slayd turlari, rasmsiz, har slaydda maʼruzachi izohi", async () => {
+    await addTemplate(env);
     const { me, job: created } = await rich({ slides: 16, density: "short" });
     await processNextJob(deps);
     const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
     expect(job.status).toBe("done");
     const result = job.result as TypedDeck;
-    expect(PREMIUM_THEMES.map((t) => t.id)).toContain(result.theme);
-    // Turli slayd turlari
     expect(new Set(result.slides.map((x) => x.kind)).size).toBeGreaterThanOrEqual(10);
-    const body = result.slides.slice(2, -2);
-    // Premiumda har slaydda ma'ruzachi izohi bor
-    expect(body.every((x) => (x.notes ?? "").length > 10)).toBe(true);
+    expect(result.slides.slice(2, -2).every((x) => (x.notes ?? "").length > 10)).toBe(true);
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
     expect(slideFiles(zip)).toHaveLength(16);
   });
 
-  it("Premium shablonni oʻzi tanlaydi; oʻchirilgan shablon nomi qabul qilinmaydi", async () => {
-    const pick = PREMIUM_THEMES[1]!.id;
-    const { me, job: created } = await rich({ premiumTemplate: pick });
-    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: pick });
-    await me.post("/api/jobs").send({ service: "presentation", answers: premium({ premiumTemplate: "zumrad" }), requestKey: "premium-key-009" }).expect(400);
-    // Oʻchirilgan (endi yoʻq) Standart shablon nomi qabul qilinmaydi
-    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "zumrad" }), requestKey: "premium-key-010" }).expect(400);
+  it("shablonni oʻzi tanlaydi; yoʻq yoki oʻchirilgan shablon qabul qilinmaydi; nomi ish javobiga yoziladi", async () => {
+    await addTemplate(env, { name: "Birinchi" });
+    await addTemplate(env, { name: "Ikkinchi", colors: ["222222", "FAFAFA"] });
+    await addTemplate(env, { name: "Yashirin", enabled: false });
+    const { me, job: created } = await rich({ template: "ikkinchi" });
+    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: "ikkinchi", templateName: "Ikkinchi" });
+    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "zumrad" }), requestKey: "pick-key-0009" }).expect(400);
+    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "yashirin" }), requestKey: "pick-key-0010" }).expect(400);
+    // Avvalgi ichki shablon nomi ham endi yoʻq
+    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "biology" }), requestKey: "pick-key-0011" }).expect(400);
+    expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).toEqual(["birinchi", "ikkinchi"]);
   });
 
-  it("har bir Premium shablon barcha maketlarni chizadi, bezaklar fayli bor", async () => {
-    expect(PREMIUM_THEMES.length).toBeGreaterThan(0);
-    for (const theme of PREMIUM_THEMES) {
-      const slides: SlideData[] = DECK_LAYOUTS.map((layout) => ({
-        layout,
-        title: "Sarlavha",
-        subtitle: "Taglavha",
-        bullets: ["Birinchi", "Ikkinchi", "Uchinchi"],
-        stats: [{ value: "1", label: "a" }, { value: "2", label: "b" }],
-        steps: [1, 2, 3, 4].map((n) => ({ head: String(n), text: "Matn" })),
-        table: { heads: ["A", "B"], rows: [["1", "2"], ["3", "4"]] },
-      }));
-      const zip = await JSZip.loadAsync(await buildPptx({ title: "T", theme: theme.id, slides }, new Map()));
-      expect(slideFiles(zip)).toHaveLength(slides.length);
-      const roles = [theme.premium!.cover, theme.premium!.content, theme.premium!.closing];
-      for (const role of roles) {
-        for (const el of role.deco) if (el.kind === "picture") expect(existsSync(path.join(PREMIUM_ASSETS, el.asset))).toBe(true);
-        expect(role.title).toMatch(/^[0-9A-F]{6}$/);
-      }
-      expect(theme.previews).toHaveLength(3);
-    }
+  it("shablon yoʻq: xizmat mavjud emasligi aniq aytiladi, ish yaratilmaydi, pul yechilmaydi", async () => {
+    const me = await client(env);
+    expect((await me.get("/api/templates/available").expect(200)).body).toEqual({ available: false });
+    expect((await me.get("/api/templates").expect(200)).body.items).toEqual([]);
+    const res = await me.post("/api/jobs").send({ service: "presentation", answers: answers(), requestKey: "none-key-0001" }).expect(400);
+    expect(res.body.error).toBe("no_templates");
+    expect(await db.job.count()).toBe(0);
+    await addTemplate(env, { enabled: false });
+    expect((await me.get("/api/templates/available").expect(200)).body).toEqual({ available: false });
+    await addTemplate(env, { name: "Yoqilgan" });
+    expect((await me.get("/api/templates/available").expect(200)).body).toEqual({ available: true });
+  });
+
+  it("eski taqdimot (avvalgi ichki shablon, Premium tarif) ochiladi va fayli yuklanadi", async () => {
+    const me = await client(env);
+    const deck: TypedDeck = { version: 2, title: "Eski", theme: "biology", slides: [{ kind: "title", data: { title: "Eski taqdimot" } }, { kind: "thanks", data: { title: "Rahmat!" } }] };
+    const job = await db.job.create({
+      data: { userId: me.id, service: "presentation", title: "Eski", status: "DONE", progress: 100, chargeState: "CAPTURED", price: 6000, paidReal: 6000, input: { ...answers(), tier: "premium", premiumTemplate: "biology", template: "biology" }, result: deck as never, finishedAt: new Date() },
+    });
+    const storagePath = path.posix.join("old", "eski.pptx");
+    mkdirSync(path.join(env.FILES_DIR, "old"), { recursive: true });
+    const file = await buildPptx(deck);
+    writeFileSync(path.join(env.FILES_DIR, storagePath), file);
+    await db.generatedFile.create({ data: { jobId: job.id, userId: me.id, kind: "PPTX", name: "eski.pptx", storagePath, size: file.length } });
+
+    const got = (await me.get(`/api/jobs/${job.id}`).expect(200)).body;
+    expect(got.status).toBe("done");
+    // Dizayn endi yoʻq: neytral dizayn bilan chiziladi
+    expect(renderDeckSlide(got.result as TypedDeck, 0).elements.length).toBeGreaterThan(0);
+    expect((await download(me.get(`/api/files/${got.files[0].id}`))).length).toBe(file.length);
+    expect((await me.get("/api/jobs").expect(200)).body.jobs.some((j: { id: string }) => j.id === job.id)).toBe(true);
   });
 });
 });

@@ -119,7 +119,7 @@ export async function runJob(deps: WorkerDeps, job: Job) {
       job,
       folder,
       answers: job.input as unknown as Answers,
-      ai: trackedAi(db, deps.ai, { userId: job.userId, jobId: job.id, service: job.service, tier: (job.input as { tier?: unknown } | null)?.tier }),
+      ai: trackedAi(db, deps.ai, { userId: job.userId, jobId: job.id, service: job.service }),
       async progress(percent) {
         await db.job.updateMany({ where: owned(job), data: { progress: Math.round(percent), lockedAt: new Date() } });
         hub.update(job.id);

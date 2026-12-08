@@ -48,10 +48,9 @@ describe("wizard tekshiruvi", () => {
 });
 
 describe("balans yadrosi", () => {
-  it("avval bonusni sarflaydi, Premium uchun faqat asosiy balans", () => {
+  it("avval bonusni sarflaydi, qolgani asosiy balansdan", () => {
     expect(splitCharge(3000, { realBalance: 5000, bonusBalance: 1000 })).toEqual({ paidBonus: 1000, paidReal: 2000 });
-    expect(splitCharge(3000, { realBalance: 5000, bonusBalance: 1000 }, true)).toEqual({ paidBonus: 0, paidReal: 3000 });
-    expect(splitCharge(3000, { realBalance: 1000, bonusBalance: 5000 }, true)).toBeNull();
+    expect(splitCharge(3000, { realBalance: 1000, bonusBalance: 1000 })).toBeNull();
   });
 
   it("hold, capture va refund bir martadan ishlaydi", async () => {

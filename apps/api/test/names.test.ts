@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, download, essayAnswers, resetDb, testEnv } from "./helpers.js";
+import { addTemplate } from "./template-fixture.js";
 
 const env = testEnv();
 const deps = { db, env, ai: createProvider(env) };
@@ -63,6 +64,8 @@ async function generate(service: (typeof SERVICES)[number], names: { author?: st
 }
 
 describe("titul", () => {
+  // Taqdimot uchun kamida bitta yoqilgan shablon kerak (ichki shablonlar yoʻq).
+  beforeEach(() => addTemplate(env).then(() => undefined));
   it.each(SERVICES)("%s: faqat kiritilgan ism yoziladi", async (service) => {
     const { text } = await generate(service, { author: "xasan" });
     expect(text).toContain("Tayyorladi:");

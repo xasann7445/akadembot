@@ -33,14 +33,6 @@ export const SERVICES: readonly ServiceInfo[] = [
   { id: "crossword", category: "tests", available: false },
 ];
 
-export const PRESENTATION_TIERS = [
-  { id: "standard", available: true },
-  { id: "premium", available: true },
-] as const;
-
-/** Faqat asosiy balansdan toʻlanadigan daraja (bonus ishlamaydi). */
-export const isRealOnly = (service: string, answers: Record<string, unknown>) => service === "presentation" && answers.tier === "premium";
-
 /** Serverda yoziladigan matnlar (chat) uchun nomlar. */
 export const SERVICE_NAMES = {
   presentation: l("Taqdimot", "Презентация", "Presentation"),

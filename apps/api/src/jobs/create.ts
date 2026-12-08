@@ -1,5 +1,5 @@
 import { Prisma, type Job } from "@prisma/client";
-import { calcPrice, findService, isRealOnly, findWizard, validateAnswers, type ServiceId } from "@akadembot/shared";
+import { calcPrice, findService, findWizard, validateAnswers, type ServiceId } from "@akadembot/shared";
 import { holdFunds } from "../billing/ledger.js";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
@@ -44,7 +44,7 @@ export async function createJob(db: Db, userId: string, input: CreateJobInput, a
           requestKey: input.requestKey,
         },
       });
-      await holdFunds(tx, { userId, jobId: job.id, price, realOnly: isRealOnly(service.id, answers) });
+      await holdFunds(tx, { userId, jobId: job.id, price });
       await tx.draft.deleteMany({ where: { userId, service: service.id } });
       return tx.job.findUniqueOrThrow({ where: { id: job.id } });
     });

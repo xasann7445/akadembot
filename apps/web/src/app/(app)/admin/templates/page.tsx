@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
-import { CATEGORY_OPTIONS, StatusBadge, TIER_LABEL, categoryLabel, dateOf } from "@/components/admin/template-parts";
+import { CATEGORY_OPTIONS, StatusBadge, categoryLabel, dateOf } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
@@ -28,7 +28,6 @@ export default function TemplatesAdmin() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [tier, setTier] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
@@ -46,7 +45,6 @@ export default function TemplatesAdmin() {
   const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
   if (search) params.set("q", search);
   if (category) params.set("category", category);
-  if (tier) params.set("tier", tier);
   if (status) params.set("status", status);
   const { data, failed, reload } = useLoad<Data>(`/admin/templates?${params}`);
   const { busy, error, run } = useAction(reload);
@@ -96,12 +94,6 @@ export default function TemplatesAdmin() {
               </option>
             ))}
           </select>
-          <select className="field" aria-label="Daraja" value={tier} onChange={filter(setTier)} data-testid="filter-tier">
-            <option value="">Barcha darajalar</option>
-            <option value="standard">Standart</option>
-            <option value="premium">Premium</option>
-            <option value="both">Standart + Premium</option>
-          </select>
           <select className="field" aria-label="Holat" value={status} onChange={filter(setStatus)} data-testid="filter-status">
             <option value="">Barcha holatlar</option>
             <option value="active">Faol</option>
@@ -121,7 +113,6 @@ export default function TemplatesAdmin() {
               <th className="p-3">Preview</th>
               <th className="p-3">Nomi</th>
               <th className="p-3">Kategoriya</th>
-              <th className="p-3">Daraja</th>
               <th className="p-3">Holat</th>
               <th className="p-3">Yaratilgan</th>
               <th className="p-3 text-right">Amallar</th>
@@ -144,7 +135,6 @@ export default function TemplatesAdmin() {
                   </Link>
                   <p className="text-xs text-muted">
                     {t.slug}
-                    {t.builtin ? " · ichki" : ""}
                     {t.usedBy > 0 ? ` · ${t.usedBy} ta ish` : ""}
                   </p>
                   {t.status === "failed" && t.error && (
@@ -154,7 +144,6 @@ export default function TemplatesAdmin() {
                   )}
                 </td>
                 <td className="p-3">{categoryLabel(t.category)}</td>
-                <td className="p-3">{TIER_LABEL[t.tier]}</td>
                 <td className="p-3">
                   <StatusBadge template={t} />
                 </td>
@@ -176,18 +165,16 @@ export default function TemplatesAdmin() {
                     <Link href={`/admin/templates/${t.id}`} className="btn border border-line" aria-label={`${t.name}: koʻrish va tahrirlash`}>
                       <Pencil className="size-4" aria-hidden="true" /> <span className="hidden xl:inline">Koʻrish / tahrirlash</span>
                     </Link>
-                    {!t.builtin && (
-                      <button type="button" disabled={busy || t.status === "processing"} className="btn border border-line text-red-600" aria-label={`${t.name}: oʻchirish`} onClick={() => setRemove(t)}>
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    )}
+                    <button type="button" disabled={busy || t.status === "processing"} className="btn border border-line text-red-600" aria-label={`${t.name}: oʻchirish`} onClick={() => setRemove(t)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </td>
               </tr>
             ))}
             {data.items.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-6 text-center text-muted">
+                <td colSpan={6} className="p-6 text-center text-muted">
                   Shablon topilmadi.
                 </td>
               </tr>
@@ -242,7 +229,6 @@ function CreateForm({ maxMb }: { maxMb: number }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("minimal");
-  const [tier, setTier] = useState("both");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -267,7 +253,6 @@ function CreateForm({ maxMb }: { maxMb: number }) {
     form.set("name", name);
     form.set("description", description);
     form.set("category", category);
-    form.set("tier", tier);
     form.set("file", file);
     setError(null);
     setProgress(0);
@@ -312,14 +297,6 @@ function CreateForm({ maxMb }: { maxMb: number }) {
                 {c.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          Daraja
-          <select className="field" value={tier} onChange={(e) => setTier(e.target.value)}>
-            <option value="both">Ikkalasi (Standart va Premium)</option>
-            <option value="premium">Premium</option>
-            <option value="standard">Standart</option>
           </select>
         </label>
         <label className="space-y-1 text-sm">

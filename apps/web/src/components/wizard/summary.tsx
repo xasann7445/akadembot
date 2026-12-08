@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Pencil, Wallet } from "lucide-react";
-import { describeAnswer, formatSom, isRealOnly, visibleSteps, type Answers, type WizardConfig } from "@akadembot/shared";
+import { describeAnswer, formatSom, visibleSteps, type Answers, type TemplateDto, type WizardConfig } from "@akadembot/shared";
+import { useLoad } from "@/lib/use-load";
 import { useAuth } from "../auth";
 import { usePreferences } from "../preferences";
 import { Skeleton } from "../ui";
@@ -20,9 +21,10 @@ export function Summary({
 }) {
   const { me } = useAuth();
   const { t, locale } = usePreferences();
-  // Premium faqat asosiy balansdan toʻlanadi.
-  const realOnly = isRealOnly(config.service, answers);
-  const balance = realOnly ? me.realBalance : me.realBalance + me.bonusBalance;
+  const balance = me.realBalance + me.bonusBalance;
+  // Taqdimot shablonlari bazada: xulosada slug emas, nomi koʻrsatiladi.
+  const templates = useLoad<{ items: TemplateDto[] }>(config.service === "presentation" ? "/templates" : null);
+  const templateNames = Object.fromEntries((templates.data?.items ?? []).map((x) => [x.id, x.name[locale]]));
   const som = (n: number) => `${formatSom(n)} ${t.common.som}`;
 
   return (
@@ -33,7 +35,7 @@ export function Summary({
             <div key={step.id} className="flex items-start gap-3 px-4 py-2.5">
               <dt className="w-28 shrink-0 text-sm text-muted sm:w-44">{step.label[locale]}</dt>
               <dd className="min-w-0 flex-1 whitespace-pre-line break-words text-sm font-medium">
-                {describeAnswer(step, answers[step.id], locale)}
+                {describeAnswer(step, answers[step.id], locale, templateNames)}
               </dd>
               <button type="button" onClick={() => onEdit(index)} aria-label={`${t.wizard.edit}: ${step.label[locale]}`} className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text">
                 <Pencil className="size-3.5" />
@@ -53,7 +55,6 @@ export function Summary({
               {som(price)}
             </span>
           </p>
-          {realOnly && <p className="mt-1 text-sm text-muted">{t.wizard.realOnly}</p>}
           <p className="mt-2 flex justify-between text-sm">
             <span className="text-muted">{t.wizard.balance}</span>
             <span className="tabular-nums">{som(balance)}</span>

@@ -18,20 +18,17 @@ import { slideSvg } from "../documents/slide-svg.js";
 import type { Analysis } from "../templates/analyze.js";
 import { LIMITS } from "../templates/import.js";
 import type { Templates } from "../templates/service.js";
-import { ensureBuiltins, storedDesign, themeOf, templateUsage, tierAvailability, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
+import { storedDesign, templatesAvailable, themeOf, templateUsage, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
 
 const id = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
-const tier = z.enum(["standard", "premium"]);
-const anyTier = z.enum(["standard", "premium", "both"]);
 const text = (max: number) => z.string().trim().max(max).optional();
 const category = z.enum(TEMPLATE_CATEGORIES);
-const uploadFields = z.object({ name: text(80), description: text(500), category: category.optional(), tier: anyTier.default("both"), source: text(300), license: text(200), author: text(120) });
+const uploadFields = z.object({ name: text(80), description: text(500), category: category.optional(), source: text(300), license: text(200), author: text(120) });
 const patchBody = z
   .object({
     name: z.string().trim().min(1).max(80),
     description: z.string().trim().max(500).nullable(),
     category,
-    tier: anyTier,
     source: text(300).nullable(),
     license: text(200).nullable(),
     author: text(120).nullable(),
@@ -42,7 +39,6 @@ const patchBody = z
 const listQuery = z.object({
   q: z.string().trim().max(80).optional(),
   category: category.optional(),
-  tier: anyTier.optional(),
   status: z.enum(["active", "inactive", "processing", "failed"]).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(15),
@@ -82,14 +78,14 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   const router = Router();
 
   // ----- Ommaviy: wizard uchun roʻyxat, rasm va preview -----
-  router.get("/templates", requireAuth, async (req, res) => {
-    const t = parse(z.object({ tier }), { tier: req.query.tier });
-    const list = await visibleTemplates(db, t.tier);
-    res.json({ items: list.map((x) => toPublicDto(x.row, x.theme, t.tier)) satisfies TemplateDto[] });
+  router.get("/templates", requireAuth, async (_req, res) => {
+    const list = await visibleTemplates(db);
+    res.json({ items: list.map((x) => toPublicDto(x.row, x.theme)) satisfies TemplateDto[] });
   });
 
-  router.get("/templates/tiers", requireAuth, async (_req, res) => {
-    res.json(await tierAvailability(db));
+  /** Taqdimot xizmati ishlaydimi: kamida bitta yoqilgan shablon bor. */
+  router.get("/templates/available", requireAuth, async (_req, res) => {
+    res.json({ available: await templatesAvailable(db) });
   });
 
   const sendFile = (kind: "assets" | "previews", ext: RegExp) => (req: import("express").Request, res: import("express").Response) => {
@@ -135,12 +131,10 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     attachMath({ version: 2, title: "Namuna", theme: theme.id, themeData: theme, slides: sampleSlides(kinds) });
 
   admin.get("/", async (req, res) => {
-    await ensureBuiltins(db);
     const q = parse(listQuery, req.query);
     const where: Prisma.TemplateWhereInput = {
       ...(q.q ? { name: { contains: q.q, mode: "insensitive" } } : {}),
       ...(q.category ? { category: q.category } : {}),
-      ...(q.tier ? { tier: q.tier } : {}),
       ...(q.status === "active" ? { enabled: true, status: "ready" } : q.status === "inactive" ? { enabled: false, status: "ready" } : q.status ? { status: q.status } : {}),
     };
     const [total, rows] = await Promise.all([
@@ -157,7 +151,7 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const fields = parse(uploadFields, req.body ?? {});
     if (!/\.pptx$/i.test(file.originalname)) throw new HttpError(400, "template_not_pptx");
     const row = await templates.upload({ file: file.buffer, filename: file.originalname, ...fields, adminId: req.user!.id });
-    await audit(db, req.user!.id, "template.upload", row.id, { slug: row.slug, name: row.name, tier: row.tier, size: file.size });
+    await audit(db, req.user!.id, "template.upload", row.id, { slug: row.slug, name: row.name, size: file.size });
     res.status(201).json(toAdminDto(row));
   });
 
@@ -181,7 +175,6 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const row = await find(req.params.id);
     const { position, ...body } = parse(patchBody, req.body);
     if (body.enabled) assertActivatable(row);
-    if (row.builtin && body.name !== undefined) throw new HttpError(400, "invalid_input");
     const updated = await db.template.update({ where: { id: row.id }, data: { ...body, ...(position === undefined ? {} : { position }) } });
     const action = body.enabled === undefined ? "template.update" : body.enabled ? "template.enable" : "template.disable";
     await audit(db, req.user!.id, action, row.id, { slug: row.slug, ...body, ...(position === undefined ? {} : { position }) } as never);
@@ -204,7 +197,7 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     for (const key of ["safe", "coverSafe"] as const) if (body[key] !== undefined) next[key] = body[key] ? clampSafe(body[key]) : undefined;
     for (const key of ["coverSlide", "contentSlide"] as const) {
       if (body[key] === undefined) continue;
-      if (row.builtin || (body[key] !== null && body[key]! >= slides)) throw new HttpError(400, "invalid_input");
+      if (body[key] !== null && body[key]! >= slides) throw new HttpError(400, "invalid_input");
       next[key] = body[key] ?? undefined;
     }
     const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
@@ -232,7 +225,6 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const file = req.file;
     if (!file) throw new HttpError(400, "invalid_input");
     if (!/\.pptx$/i.test(file.originalname)) throw new HttpError(400, "template_not_pptx");
-    if (row.builtin) throw new HttpError(400, "template_builtin");
     const updated = await templates.replaceFile(row.id, file.buffer);
     await audit(db, req.user!.id, "template.replace", row.id, { slug: row.slug, size: file.size });
     res.json(toAdminDto(updated));
@@ -273,7 +265,6 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   /** Qayta tahlil: tayyor shablonning faylini qayta oʻqiydi (avval yuklangan shablonlarda tahlil yoʻq). */
   admin.post("/:id/reanalyze", async (req, res) => {
     const row = await find(req.params.id);
-    if (row.builtin) throw new HttpError(400, "template_builtin");
     const updated = await templates.reimport(row.id);
     await audit(db, req.user!.id, "template.reanalyze", row.id, { slug: row.slug });
     res.json(toAdminDto(updated));
@@ -293,7 +284,6 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
    */
   admin.delete("/:id", async (req, res) => {
     const row = await find(req.params.id);
-    if (row.builtin) throw new HttpError(400, "template_builtin");
     if (row.status === "processing") throw new HttpError(409, "template_busy");
     const usedBy = await templateUsage(db, row.slug);
     if (usedBy > 0) {

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
 import { mockIntent } from "../src/chat/intent.js";
 import { processNextJob } from "../src/jobs/worker.js";
+import { addTemplate } from "./template-fixture.js";
 import { client, db, resetDb, testEnv } from "./helpers.js";
 
 const env = testEnv();
@@ -31,6 +32,7 @@ describe("niyatni aniqlash (mock)", () => {
 describe("chat orqali buyurtma", () => {
   it("savollarni birma-bir beradi, narxni koʻrsatib oddiy ish yaratadi", async () => {
     const me = await client(env);
+    await addTemplate(env);
     let thread = await start(me, "Fizikadan 10 sahifalik taqdimot");
     expect(thread.state).toMatchObject({ service: "presentation", phase: "asking", stepId: "language" });
     expect(thread.state.answers).toMatchObject({ slides: 10, subject: "Fizika" });
@@ -52,7 +54,7 @@ describe("chat orqali buyurtma", () => {
       asked.push(thread.state.stepId);
       thread = await post(me, id, "answer", { stepId: thread.state.stepId, value: null });
     }
-    expect(asked).toEqual(["tier", "density", "template"]);
+    expect(asked).toEqual(["density", "template"]);
     expect(thread.state.phase).toBe("confirm");
     expect(await db.job.count()).toBe(0);
 
@@ -69,6 +71,27 @@ describe("chat orqali buyurtma", () => {
     const list = (await me.get("/api/chat/threads").expect(200)).body;
     expect(list).toHaveLength(1);
     expect((await me.get(`/api/chat/threads/${id}`).expect(200)).body.messages.length).toBeGreaterThan(10);
+  });
+
+  it("tanlangan shablon chatda nomi bilan yoziladi; shablon yoʻq boʻlsa ish yaratilmaydi", async () => {
+    const me = await client(env);
+    const template = await addTemplate(env, { name: "Yashil dizayn" });
+    let thread = await start(me, "Fizikadan 10 sahifalik taqdimot");
+    const id = thread.id;
+    for (const text of ["Oʻzbekcha (lotin)", "Nyuton qonunlari", "xasan", "oʻtkazib yuborish"]) thread = await post(me, id, "messages", { text });
+    while (thread.state.phase === "asking") {
+      const value = thread.state.stepId === "template" ? template.slug : null;
+      thread = await post(me, id, "answer", { stepId: thread.state.stepId, value });
+    }
+    const said = (await me.get(`/api/chat/threads/${id}`).expect(200)).body.messages.map((m: { content: string }) => m.content);
+    expect(said).toContain("Yashil dizayn");
+    expect(said).not.toContain(template.slug);
+
+    // Admin shablonni yashirdi: tasdiqlashda tushunarli xato, pul yechilmaydi
+    await db.template.update({ where: { id: template.id }, data: { enabled: false } });
+    const res = await me.post(`/api/chat/threads/${id}/confirm`).send({ expectedPrice: 3000 }).expect(400);
+    expect(res.body.error).toBe("invalid_input");
+    expect(await db.job.count()).toBe(0);
   });
 
   it("notoʻgʻri va eskirgan javoblarni qabul qilmaydi", async () => {

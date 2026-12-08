@@ -20,25 +20,20 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await stepIs(page, "teacher");
   await skip(page);
   await choose(page, "planMode", /AI tuzsin/);
-  await stepIs(page, "tier");
-  // Premium ochiq, PRO yoʻq; farqlar kartada koʻrinadi
-  await expect(page.getByRole("radio", { name: /Premium/ })).toBeEnabled();
-  await expect(page.getByRole("radio", { name: /Premium/ })).toContainText("maʼruzachi izohi");
-  await expect(page.getByRole("radio", { name: /Premium/ })).toContainText("Faqat asosiy balansdan");
-  await expect(page.getByTestId("tier-price-premium")).toContainText("6 000");
-  await expect(page.getByTestId("tier-price-standard")).toContainText("3 000");
-  await expect(page.getByRole("radio", { name: /PRO/ })).toHaveCount(0);
-  await next(page);
+  // Tarif tanlash qadami yoʻq: bitta taqdimot turi
   await stepIs(page, "chapters");
+  await expect(page.locator('[data-step="tier"]')).toHaveCount(0);
+  await expect(page.getByText(/Standart|Premium/)).toHaveCount(0);
   await next(page);
   await choose(page, "density", /^Qisqa/);
   await stepIs(page, "template");
   await shot(page, "05-shablonlar", true);
-  await choose(page, "template", "Universal");
+  await choose(page, "template", "Sinov dizayni");
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");
   await expect(page.getByTestId("price")).toHaveText("3 000 soʻm");
+  await expect(page.getByText(/Premium|asosiy balansdan/)).toHaveCount(0);
   await finishJob(page);
   await done(page);
 

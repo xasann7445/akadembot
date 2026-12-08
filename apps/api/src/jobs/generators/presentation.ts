@@ -39,7 +39,6 @@ const fieldsOf = (kind: keyof typeof SLIDE_DEFS) => ({ kind: "object" as const, 
 
 export const presentationGenerator: Generator = async ({ db, ai, answers, job, progress }) => {
   const language = String(answers.language);
-  const premium = answers.tier === "premium";
   const withAgenda = answers.planMode === "ai" || answers.planMode === "manual";
   const input: DeckInput = {
     topic: String(answers.topic),
@@ -53,9 +52,7 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
       .slice(0, 7),
     chapters: Number(answers.chapters) || 4,
     ...(answers.subject ? { subject: String(answers.subject) } : {}),
-    // Premium: matn kamida "Batafsil".
-    density: premium && ["veryShort", "short"].includes(String(answers.density)) ? "detailed" : String(answers.density),
-    premium,
+    density: String(answers.density),
     latin: usesLatinScript(language),
   };
   const { theme, dynamic } = await findTheme(db, String(answers.template));

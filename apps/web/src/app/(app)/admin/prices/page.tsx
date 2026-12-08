@@ -4,8 +4,7 @@ import type { SettingKey } from "@akadembot/shared";
 import { SettingsForm } from "@/components/admin/settings-form";
 
 const FIELDS: [SettingKey, string][] = [
-  ["price.presentation.standard", "Taqdimot: Standart (soʻm)"],
-  ["price.presentation.premium", "Taqdimot: Premium (soʻm, faqat asosiy balansdan)"],
+  ["price.presentation", "Taqdimot (soʻm)"],
   ["price.essay.base", "Insho: asosiy narx"],
   ["price.essay.baseWords", "Insho: asosiy narxga kiradigan soʻz"],
   ["price.essay.stepWords", "Insho: qoʻshimcha qadam (soʻz)"],

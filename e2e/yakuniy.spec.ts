@@ -23,12 +23,10 @@ async function presentationSteps(page: Page) {
   await stepIs(page, "teacher");
   await skip(page);
   await choose(page, "planMode", /AI tuzsin/);
-  for (const id of ["tier", "chapters"]) {
-    await stepIs(page, id);
-    await next(page);
-  }
+  await stepIs(page, "chapters");
+  await next(page);
   await choose(page, "density", /^Qisqa/);
-  await choose(page, "template", "Universal");
+  await choose(page, "template", "Sinov dizayni");
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");

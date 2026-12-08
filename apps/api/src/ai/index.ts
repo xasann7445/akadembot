@@ -30,7 +30,7 @@ ${text}` : system;
 
 async function instructionFor(db: Db, context: AiContext, purpose: string): Promise<string | undefined> {
   try {
-    return (await db.aiInstruction.findUnique({ where: { slot: aiSlot(context.service, purpose, context.tier) } }))?.text;
+    return (await db.aiInstruction.findUnique({ where: { slot: aiSlot(context.service, purpose) } }))?.text;
   } catch {
     return undefined;
   }
@@ -40,15 +40,13 @@ export interface AiContext {
   userId: string;
   jobId?: string;
   service?: string;
-  /** Taqdimot darajasi (standard | premium): model sozlamasini tanlaydi */
-  tier?: unknown;
 }
 
 /** Admin shu xizmat uchun tanlagan model (deploysiz oʻzgaradi). */
 async function providerFor(db: Db, provider: AiProvider, context: AiContext, purpose: string): Promise<AiProvider> {
   if (!provider.withModel) return provider;
   try {
-    const key = aiModelKey(context.service, purpose, context.tier);
+    const key = aiModelKey(context.service, purpose);
     const index = await getSetting(db, key);
     const model = AI_MODELS[index];
     return model && model !== provider.model ? provider.withModel(model) : provider;

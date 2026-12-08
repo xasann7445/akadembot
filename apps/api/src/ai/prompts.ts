@@ -50,8 +50,7 @@ export function baseSystemPrompt(slot: AiModelSlot, language = "uz"): string {
     case "referat":
     case "independent_work":
       return systemPrompt(ROLES.referat, language);
-    case "presentation_standard":
-    case "presentation_premium":
+    case "presentation":
       return systemPrompt(ROLES.presentation, language);
     case "topic_suggest":
       return systemPrompt(ROLES.topic, language);

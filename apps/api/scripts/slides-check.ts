@@ -1,7 +1,9 @@
 /**
  * Slayd turlarini AI siz tekshirish: har bir tur eng uzun (limitgacha) matn bilan chiziladi.
  *
- *   npm run slides:check -- [--out papka] [--theme id,id] [--pdf]
+ *   npm run slides:check -- [--out papka] [--theme slug,slug] [--pdf]
+ *
+ * Shablonlar bazadan (admin yuklagan, tayyor): --theme berilmasa hammasi; ular boʻlmasa neytral dizayn.
  *
  * 1) Har bir tur standart va eng kichik (70%) xavfsiz hududda joylashtiriladi; minimal shriftda ham
  *    sigʻmagan matn roʻyxatga chiqadi (boʻlsa, chiqish kodi 1).
@@ -11,10 +13,13 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { MIN_SAFE, PREMIUM_THEMES, SLIDE_KINDS, maxSlide, renderTypedSlide, sampleSlides, type DeckTheme, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { FALLBACK_THEME, MIN_SAFE, SLIDE_KINDS, maxSlide, renderTypedSlide, sampleSlides, type DeckTheme, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { attachMath } from "../src/documents/math.js";
 import { findSoffice } from "../src/documents/pdf.js";
-import { buildPptx } from "../src/documents/pptx.js";
+import { buildPptx, setUploadedTemplatesRoot } from "../src/documents/pptx.js";
+import { prisma } from "../src/db.js";
+import { loadEnv } from "../src/env.js";
+import { themeOf } from "../src/templates/themes.js";
 
 const args = process.argv.slice(2);
 const opt = (name: string) => {
@@ -23,8 +28,13 @@ const opt = (name: string) => {
 };
 const out = path.resolve(opt("out") ?? "storage/slides-check");
 mkdirSync(out, { recursive: true });
-const themeIds = (opt("theme") ?? "algebra,white,black-and-orange-dark").split(",");
-const themes = themeIds.map((id) => PREMIUM_THEMES.find((t) => t.id === id)).filter((t): t is DeckTheme => Boolean(t));
+const env = loadEnv();
+setUploadedTemplatesRoot(path.join(env.FILES_DIR, "templates"));
+const slugs = opt("theme")?.split(",");
+const rows = await prisma.template.findMany({ where: { status: "ready", ...(slugs ? { slug: { in: slugs } } : {}) }, orderBy: { position: "asc" } });
+await prisma.$disconnect();
+const found = rows.map(themeOf).filter((t): t is DeckTheme => Boolean(t));
+const themes: DeckTheme[] = found.length ? found : [FALLBACK_THEME];
 
 const kinds = SLIDE_KINDS.filter((k) => k !== "bullets");
 const maxSlides: TypedSlide[] = kinds.map(maxSlide);

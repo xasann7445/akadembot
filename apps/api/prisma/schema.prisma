@@ -521,14 +521,14 @@ model Template {
   /// Wizard javobida va theme.id da ishlatiladi
   slug         String   @unique
   name         String
-  /// standard | premium
+  /// Ishlatilmaydi (taqdimot bitta tur). Ustun eski maʼlumot uchun qoldirilgan
   tier         String   @default("premium")
   /// processing | ready | failed
   status       String   @default("processing")
   error        String?
   /// Saytda koʻrsatilsin (yangi yuklangan shablon yashirin)
   enabled      Boolean  @default(false)
-  /// Git dagi shablon: theme kodda, oʻchirib boʻlmaydi
+  /// Ishlatilmaydi (ichki shablonlar olib tashlangan). Ustun eski maʼlumot uchun qoldirilgan
   builtin      Boolean  @default(false)
   theme        Json?
   source       String?

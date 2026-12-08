@@ -11,7 +11,6 @@
     "test": "vitest run",
     "summary:sample": "tsx --env-file-if-exists=.env scripts/summary-sample.ts",
     "ai:samples": "tsx --env-file-if-exists=.env scripts/ai-samples.ts",
-    "templates:import": "tsx scripts/import-templates.ts",
     "slides:check": "tsx scripts/slides-check.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

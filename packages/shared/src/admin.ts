@@ -15,7 +15,7 @@ export interface AdminTotals {
 
 /** Xizmat boʻyicha oʻrtacha unit-iqtisod (oxirgi 30 kun, yakunlangan va haqi olingan ishlar). */
 export interface AdminServiceStatDto {
-  /** Masalan "essay", "presentation_premium" */
+  /** Masalan "essay", "presentation" */
   key: string;
   jobs: number;
   /** Oʻrtacha narx, soʻm */

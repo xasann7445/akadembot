@@ -7,6 +7,7 @@ import { toParagraphs } from "../src/documents/common.js";
 import { countWords } from "../src/documents/words.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, essayAnswers, resetDb, testEnv } from "./helpers.js";
+import { addTemplate } from "./template-fixture.js";
 
 const env = testEnv();
 beforeEach(resetDb);
@@ -131,6 +132,7 @@ describe("hajm nazorati", () => {
 });
 
 describe("taqdimotning doimiy sarlavhalari", () => {
+  beforeEach(() => addTemplate(env).then(() => undefined));
   it.each([
     ["uz", "Reja", "Xulosa", "Eʼtiboringiz uchun rahmat!"],
     ["ru", "План", "Заключение", "Спасибо за внимание!"],

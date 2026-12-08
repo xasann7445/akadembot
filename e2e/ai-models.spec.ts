@@ -22,7 +22,8 @@ test("admin AI modelini tanlaydi (saqlanadi), dashboardda xizmatlar jadvali bor"
   await page.goto("/admin");
   const table = page.getByTestId("service-stats");
   await expect(table).toContainText("Insho");
-  await expect(table).toContainText("Taqdimot: Premium");
+  await expect(table).toContainText("Taqdimot");
+  await expect(table).not.toContainText("Premium");
   expect(errors).toEqual([]);
 });
 

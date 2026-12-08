@@ -34,9 +34,9 @@ describe("AI modellari", () => {
     expect(costUsd("anthropic", "claude-opus-5-5", small)).toBeCloseTo(1.2);
   });
 
-  it("xizmat kaliti: taqdimot darajasi, mustaqil ish, mavzu taklifi, chat", () => {
-    expect(aiModelKey("presentation", "presentation.deck", "premium")).toBe("ai.model.presentation_premium");
-    expect(aiModelKey("presentation", "presentation.deck", "standard")).toBe("ai.model.presentation_standard");
+  it("xizmat kaliti: taqdimot (bitta), mustaqil ish, mavzu taklifi, chat", () => {
+    expect(aiModelKey("presentation", "presentation.deck")).toBe("ai.model.presentation");
+    expect(aiModelKey("presentation", "presentation.repair")).toBe("ai.model.presentation");
     expect(aiModelKey("independent", "referat.section")).toBe("ai.model.independent_work");
     expect(aiModelKey("essay", "topic.suggest")).toBe("ai.model.topic_suggest");
     expect(aiModelKey("chat", "chat.intent")).toBe("ai.model.chat");
@@ -84,19 +84,18 @@ describe("AI modellari", () => {
     const admin = await client(env);
     const systems: string[] = [];
     const spy = (): AiProvider => ({ ...fake(), text: async (r) => (systems.push(r.system), { value: "ok", usage }) , json: async (r) => (systems.push(r.system), { value: {} as never, usage }) });
-    const ask = (service: string, tier?: string) => trackedAi(db, spy(), { userId: admin.id, service, tier }).text("x", { system: "BASE", prompt: "", maxTokens: 5, mock: () => "" });
+    const ask = (service: string) => trackedAi(db, spy(), { userId: admin.id, service }).text("x", { system: "BASE", prompt: "", maxTokens: 5, mock: () => "" });
 
     await ask("essay");
-    await admin.put("/api/admin/ai-instructions").send({ values: { essay: "Qisqa yoz", presentation_premium: "Premium qoida" } }).expect(200);
+    await admin.put("/api/admin/ai-instructions").send({ values: { essay: "Qisqa yoz", presentation: "Taqdimot qoidasi" } }).expect(200);
     await ask("essay");
     await ask("referat");
-    await ask("presentation", "premium");
-    await ask("presentation", "standard");
-    expect(systems).toEqual(["BASE", "BASE\n\nQo'shimcha qoidalar:\nQisqa yoz", "BASE", "BASE\n\nQo'shimcha qoidalar:\nPremium qoida", "BASE"]);
+    await ask("presentation");
+    expect(systems).toEqual(["BASE", "BASE\n\nQo'shimcha qoidalar:\nQisqa yoz", "BASE", "BASE\n\nQo'shimcha qoidalar:\nTaqdimot qoidasi"]);
 
     const list = (await admin.get("/api/admin/ai-instructions").expect(200)).body;
     expect(list.max).toBe(50_000);
-    expect(list.items).toHaveLength(8);
+    expect(list.items).toHaveLength(7);
     expect(list.items.find((i: { slot: string }) => i.slot === "essay").text).toBe("Qisqa yoz");
     // boʻsh matn qoidani oʻchiradi
     await admin.put("/api/admin/ai-instructions").send({ values: { essay: "  " } }).expect(200);

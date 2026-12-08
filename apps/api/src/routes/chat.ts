@@ -11,6 +11,7 @@ import type { Db } from "../db.js";
 import { createJob } from "../jobs/create.js";
 import { resolveAnswers } from "../jobs/resolve.js";
 import { HttpError } from "../lib/errors.js";
+import { visibleTemplates } from "../templates/themes.js";
 import { parse } from "../lib/validate.js";
 
 const textBody = z.object({ text: z.string().trim().min(1).max(3000) });
@@ -94,7 +95,9 @@ export function chatRoutes(db: Db, ai: AiProvider, onJobCreated: () => void, ava
       const resolved = await resolveAnswers(db, userId, findWizard(state.service!)!, { [step.id]: value as never });
       checked = resolved[step.id]!;
     }
-    const result = applyAnswer(state, step, checked, locale);
+    // Taqdimot shablonlari bazada: javob matnida slug emas, nomi yoziladi.
+    const names = step.templates === "presentation" ? Object.fromEntries((await visibleTemplates(db)).map(({ row, theme }) => [row.slug, theme.name[locale]])) : {};
+    const result = applyAnswer(state, step, checked, locale, names);
     if (!result) throw new HttpError(400, "invalid_input");
     return { state: result.state, messages: [said(spoken ?? result.label), answered(question(result.state, locale))] };
   }

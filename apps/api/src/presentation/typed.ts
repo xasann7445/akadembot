@@ -52,12 +52,14 @@ export interface DeckInput {
   chapters: number;
   subject?: string;
   density: string;
-  premium: boolean;
   latin: boolean;
 }
 
 /** Asosiy qism slaydlari soni: rahmat koddan, qolganlari AI dan. */
 export const bodyCount = (input: Pick<DeckInput, "total" | "withAgenda">): number => Math.max(1, input.total - 3 - (input.withAgenda ? 1 : 0));
+
+/** Maʼruzachi izohi: hamma taqdimotda, har slaydga. */
+const NOTES = `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.`;
 
 const FILL: Record<string, string> = {
   veryShort: "Keep every text short: about 40% of its limit, and use the smallest allowed number of list items.",
@@ -108,7 +110,7 @@ export function deckPrompt(input: DeckInput): string {
     "Never use the same type for two slides in a row; vary the types across the presentation.",
     `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.`,
     FILL[input.density] ?? FILL.short!,
-    input.premium ? `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.` : `"notes" for every slide: 1-2 sentences for the speaker.`,
+    NOTES,
     `"title" at the top level is the presentation title (≤ 80 chars).`,
   ]
     .filter(Boolean)
@@ -122,14 +124,15 @@ export function deckPrompt(input: DeckInput): string {
  * Oʻlchangan: oʻzbekcha "batafsil" Premium slayd ≈ 270 token; zaxira deckTokens da.
  */
 const SLIDE_TOKENS: Record<string, number> = { veryShort: 170, short: 230, detailed: 310, veryDetailed: 400 };
-const NOTE_TOKENS = { premium: 150, standard: 50 };
+/** Maʼruzachi izohi (3–5 gap) har slaydda: hamma taqdimotga qoʻshiladi. */
+const NOTE_TOKENS = 150;
 /** Bitta soʻrovning yuqori chegarasi (Haiku/Sonnet chiqishi bundan katta boʻlishi mumkin, lekin vaqt va narx uchun). */
 export const MAX_OUTPUT = 32_000;
 
-export const slideTokens = (input: Pick<DeckInput, "density" | "premium">): number => (SLIDE_TOKENS[input.density] ?? SLIDE_TOKENS.short!) + (input.premium ? NOTE_TOKENS.premium : NOTE_TOKENS.standard);
+export const slideTokens = (input: Pick<DeckInput, "density">): number => (SLIDE_TOKENS[input.density] ?? SLIDE_TOKENS.short!) + NOTE_TOKENS;
 
 /** Slaydlar uchun max_tokens: 1.8 baravar zaxira (tokenizatsiya, JSON belgilari, kirill/lotin farqi) + 800 qoʻshimcha. */
-export const deckTokens = (input: Pick<DeckInput, "density" | "premium">, slides: number): number => Math.min(MAX_OUTPUT, Math.max(4000, Math.round(800 + slides * slideTokens(input) * 1.8)));
+export const deckTokens = (input: Pick<DeckInput, "density">, slides: number): number => Math.min(MAX_OUTPUT, Math.max(4000, Math.round(800 + slides * slideTokens(input) * 1.8)));
 
 /** Bir qismda nechta asosiy slayd: javob uzilsa taqdimot shunday boʻlaklarda soʻraladi. */
 export const PART_SIZE = 6;
@@ -178,7 +181,7 @@ export function partPrompt(input: DeckInput, p: DeckPart, before: { type: string
     `Never use the same type for two slides in a row${lastType ? ` (the previous slide is "${lastType}")` : ""}; vary the types.`,
     last ? `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.` : "Do not use practice types (quiz, true_false, fill_blanks, matching, task, discussion) in this part.",
     FILL[input.density] ?? FILL.short!,
-    input.premium ? `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.` : `"notes" for every slide: 1-2 sentences for the speaker.`,
+    NOTES,
     `"title" at the top level is the presentation title (≤ 80 chars).`,
   ]
     .filter(Boolean)
@@ -292,7 +295,7 @@ export function morePrompt(input: DeckInput, r: Review): string {
     `Return in "slides" exactly ${r.missing} new content slide(s) on parts of the topic not covered yet; they are inserted before the summary. Do not include title, plan, summary or thanks slides.`,
     `Choose types from: ${AI_BODY_KINDS.join(", ")}. Never use the same type for two slides in a row${before ? ` (the slide before them is "${before}")` : ""}; avoid practice types (quiz, true_false, fill_blanks, matching, task, discussion).`,
     FILL[input.density] ?? FILL.short!,
-    input.premium ? `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.` : `"notes" for every slide: 1-2 sentences for the speaker.`,
+    NOTES,
     `"title" at the top level is the presentation title.`,
   ].join("\n");
 }

@@ -7,15 +7,14 @@ import { pickTemplate } from "../templates/themes.js";
 export async function resolveAnswers(db: Db, userId: string, wizard: WizardConfig, answers: Answers): Promise<Answers> {
   const resolved = { ...answers };
   if (wizard.service === "presentation") {
-    // Standart va Premium shablonlari alohida qadamlarda; generator bitta `template` oʻqiydi.
-    const premium = resolved.tier === "premium";
-    const picked = premium ? resolved.premiumTemplate : resolved.template;
-    // Faqat tayyor va saytda yoqilgan shablonlar (git dagi va admin yuklaganlar).
-    const slug = await pickTemplate(db, premium ? "premium" : "standard", !picked || picked === RANDOM_TEMPLATE ? undefined : String(picked));
-    // Daraja uchun yoqilgan shablon yoʻq: ish yaratilmaydi (wizardda bu daraja "Tez orada").
-    if (!slug) throw new HttpError(400, !picked || picked === RANDOM_TEMPLATE ? "service_unavailable" : "invalid_input");
-    resolved.template = slug;
-    delete resolved.premiumTemplate;
+    // Faqat tayyor va admin panelda yoqilgan shablonlar.
+    const picked = resolved.template;
+    const random = !picked || picked === RANDOM_TEMPLATE;
+    const template = await pickTemplate(db, random ? undefined : String(picked));
+    // Yoqilgan shablon umuman yoʻq: ish yaratilmaydi (wizardda tushunarli xabar). Tanlangani yoʻqolgan boʻlsa — xato.
+    if (!template) throw new HttpError(400, random ? "no_templates" : "invalid_input");
+    resolved.template = template.slug;
+    resolved.templateName = template.name;
   }
   // Fayl javoblari faqat shu foydalanuvchining yuklamalariga ishora qila oladi.
   for (const step of wizard.steps.filter((s) => s.type === "file")) {

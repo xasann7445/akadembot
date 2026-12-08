@@ -171,33 +171,6 @@ export const presentationWizard: WizardConfig = {
     teacher,
     ...presentationPlanSteps,
     {
-      id: "tier",
-      type: "choice",
-      title: l("Sifat darajasini tanlang", "Выберите уровень качества", "Choose the quality level"),
-      label: l("Daraja", "Тариф", "Tier"),
-      default: "standard",
-      options: [
-        option("standard", "Standart", "Стандарт", "Standard", {
-          priceKey: "price.presentation.standard",
-          features: [
-            l("Tayyor dizayn shablonlari", "Готовые шаблоны дизайна", "Ready-made design templates"),
-            l("Mavzuga mos 37 xil slayd turi: kartalar, taqqoslash, vaqt chizigʻi, diagrammalar", "37 типов слайдов под тему: карточки, сравнение, таймлайн, диаграммы", "37 slide types picked for the topic: cards, comparisons, timelines, charts"),
-            l("Reja, xulosa va «Rahmat» slaydlari", "Слайды плана, выводов и «Спасибо»", "Outline, summary and thank-you slides"),
-            l("Bonus balans bilan toʻlash mumkin", "Можно оплатить бонусами", "Bonus balance accepted"),
-          ],
-        }),
-        option("premium", "Premium", "Премиум", "Premium", {
-          priceKey: "price.presentation.premium",
-          features: [
-            l("Alohida Premium shablonlar", "Эксклюзивные Premium-шаблоны", "Exclusive Premium templates"),
-            l("Har doim batafsil matn", "Всегда подробный текст", "Always detailed text"),
-            l("Har slaydga toʻliq maʼruzachi izohi (3–5 gap)", "Полные заметки докладчика к каждому слайду (3–5 предложений)", "Full speaker notes for every slide (3–5 sentences)"),
-            l("Faqat asosiy balansdan (bonus ishlamaydi)", "Только с основного баланса (бонусы не действуют)", "Paid balance only (bonus not accepted)"),
-          ],
-        }),
-      ],
-    },
-    {
       id: "chapters",
       showIf: { field: "planMode", equals: "ai" },
       type: "slider",
@@ -229,16 +202,6 @@ export const presentationWizard: WizardConfig = {
       title: l("Dizaynni tanlang", "Выберите дизайн", "Pick a design"),
       label: l("Dizayn", "Дизайн", "Design"),
       default: "random",
-      showIf: { field: "tier", equals: "standard" },
-    },
-    {
-      id: "premiumTemplate",
-      type: "templates",
-      templates: "premium",
-      title: l("Premium shablonni tanlang", "Выберите Premium-шаблон", "Pick a Premium template"),
-      label: l("Premium shablon", "Premium-шаблон", "Premium template"),
-      default: "random",
-      showIf: { field: "tier", equals: "premium" },
     },
     {
       id: "slides",

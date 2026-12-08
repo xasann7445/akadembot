@@ -64,7 +64,7 @@ function PriceList() {
   const { data } = useLoad<Settings>("/pricing");
   if (!data) return <SkeletonList rows={1} />;
   const rows = [
-    [t.services.presentation.name, fill(t.topup.pricePresentation, { base: formatSom(data["price.presentation.standard"]) })],
+    [t.services.presentation.name, fill(t.topup.pricePresentation, { base: formatSom(data["price.presentation"]) })],
     [
       t.services.essay.name,
       fill(t.topup.priceEssay, {

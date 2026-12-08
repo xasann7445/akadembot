@@ -17,3 +17,15 @@ await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).joi
 await db.$disconnect();
 
 await import("../apps/api/dist/index.js");
+
+// Ichki shablonlar yoʻq: admin yuklagandek bitta kichik test shabloni qoʻshiladi va yoqiladi
+// (ilova seed i emas, faqat e2e muhiti). Shablonsiz holat API testlarida tekshiriladi.
+const { readFileSync } = await import("node:fs");
+const { loadEnv } = await import("../apps/api/dist/env.js");
+const { prisma } = await import("../apps/api/dist/db.js");
+const { createTemplates } = await import("../apps/api/dist/templates/service.js");
+const templates = createTemplates(prisma, loadEnv());
+const row = await templates.upload({ file: readFileSync("e2e/fixtures/template.pptx"), filename: "sinov.pptx", name: "Sinov dizayni", category: "science", adminId: "e2e" });
+await templates.idle();
+await prisma.template.update({ where: { id: row.id }, data: { enabled: true } });
+console.log("e2e: test shabloni tayyor");

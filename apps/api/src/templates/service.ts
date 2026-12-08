@@ -26,7 +26,6 @@ interface Upload {
   name?: string;
   description?: string;
   category?: TemplateCategory;
-  tier: "standard" | "premium" | "both";
   source?: string;
   license?: string;
   author?: string;
@@ -47,7 +46,7 @@ export function createTemplates(db: Db, env: Env) {
 
   async function run(id: string) {
     const row = await db.template.findUnique({ where: { id } });
-    if (!row || row.builtin || !row.sourcePath) return;
+    if (!row || !row.sourcePath) return;
     try {
       const pptx = await readFile(path.join(env.FILES_DIR, row.sourcePath));
       // Admin fon slaydlarini qoʻlda tanlagan boʻlsa, dizayn shu slaydlardan olinadi.
@@ -109,7 +108,6 @@ export function createTemplates(db: Db, env: Env) {
           name,
           description: input.description || null,
           category: input.category ?? "minimal",
-          tier: input.tier,
           status: "processing",
           position,
           source: input.source || null,
@@ -129,7 +127,7 @@ export function createTemplates(db: Db, env: Env) {
     /** Faylni almashtiradi: yangi fayl qayta tahlil qilinadi. Shablon tayyor boʻlguncha yashirinadi. */
     async replaceFile(id: string, file: Buffer): Promise<Template> {
       const row = await db.template.findUnique({ where: { id } });
-      if (!row || row.builtin) throw new HttpError(404, "not_found");
+      if (!row) throw new HttpError(404, "not_found");
       if (row.status === "processing") throw new HttpError(409, "template_busy");
       await check(file);
       const sourcePath = path.posix.join("templates", row.id, "source.pptx");
@@ -145,7 +143,7 @@ export function createTemplates(db: Db, env: Env) {
     /** Qayta import (xato boʻlganda yoki namuna slaydlar oʻzgarganda). */
     async reimport(id: string): Promise<Template> {
       const row = await db.template.findUnique({ where: { id } });
-      if (!row || row.builtin) throw new HttpError(404, "not_found");
+      if (!row) throw new HttpError(404, "not_found");
       if (row.status === "processing") throw new HttpError(409, "template_busy");
       const updated = await db.template.update({ where: { id }, data: { status: "processing", error: null } });
       void enqueue(id);
@@ -158,7 +156,7 @@ export function createTemplates(db: Db, env: Env) {
 
     /** Server qayta ishga tushganda yarim qolgan importlar davom ettiriladi. */
     async resume() {
-      const rows = await db.template.findMany({ where: { status: "processing", builtin: false }, select: { id: true } });
+      const rows = await db.template.findMany({ where: { status: "processing" }, select: { id: true } });
       for (const { id } of rows) void enqueue(id);
     },
 

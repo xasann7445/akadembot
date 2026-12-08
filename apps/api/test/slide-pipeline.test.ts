@@ -1,9 +1,8 @@
 import type { Job } from "@prisma/client";
 import JSZip from "jszip";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   MIN_SAFE,
-  PREMIUM_THEMES,
   SAMPLE_DATA,
   SAMPLE_SLIDES,
   SLIDE_DEFS,
@@ -23,12 +22,17 @@ import { buildPptx } from "../src/documents/pptx.js";
 import { DECK_FAILED, presentationGenerator } from "../src/jobs/generators/presentation.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { AI_BODY_KINDS, MAX_OUTPUT, bodyCount, catalog, deckParts, deckPrompt, deckTokens, type DeckInput, type RawDeck, type RawSlide } from "../src/presentation/typed.js";
+import { addTemplate, importedTheme, TEST_THEMES } from "./template-fixture.js";
 import { client, db, resetDb, testEnv } from "./helpers.js";
 
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
 
-const themes = PREMIUM_THEMES.filter((t) => ["algebra", "white", "black-and-orange-dark"].includes(t.id));
+// Kodda yozilgan ikki mavzu va test shablonidan import qilingani (bezak, xavfsiz hudud bilan).
+const themes: DeckTheme[] = [...TEST_THEMES];
+beforeAll(async () => {
+  themes.push(await importedTheme());
+});
 const minArea = { x: (100 - MIN_SAFE.w) / 2, y: (100 - MIN_SAFE.h) / 2, w: MIN_SAFE.w, h: MIN_SAFE.h };
 const small = (t: DeckTheme): DeckTheme => ({ ...t, design: { ...t.design, safe: minArea, coverSafe: minArea } });
 
@@ -80,7 +84,7 @@ describe("slayd turlari", () => {
 
 // ---------- generator (skriptlangan AI) ----------
 
-const answers = (extra: Record<string, unknown> = {}) => ({ language: "uz", topic: "Suv resurslari", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "ai", tier: "standard", density: "short", slides: 10, chapters: 4, template: "random", ...extra });
+const answers = (extra: Record<string, unknown> = {}) => ({ language: "uz", topic: "Suv resurslari", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "ai", density: "short", slides: 10, chapters: 4, template: "random", ...extra });
 const inputOf = (a: Record<string, unknown>): DeckInput => ({
   topic: String(a.topic),
   language: "uz",
@@ -89,7 +93,6 @@ const inputOf = (a: Record<string, unknown>): DeckInput => ({
   outline: [],
   chapters: 4,
   density: "short",
-  premium: false,
   latin: true,
 });
 
@@ -301,9 +304,8 @@ describe("taqdimot generatori", () => {
   it("token limiti slaydlar soni, hajm va tarif bilan oʻsadi, chegaradan oshmaydi", () => {
     const base = inputOf(answers());
     expect(deckTokens({ ...base, density: "veryDetailed" }, 12)).toBeGreaterThan(deckTokens({ ...base, density: "short" }, 12));
-    expect(deckTokens({ ...base, premium: true }, 12)).toBeGreaterThan(deckTokens(base, 12));
     expect(deckTokens(base, 29)).toBeGreaterThan(deckTokens(base, 12));
-    expect(deckTokens({ ...base, premium: true, density: "veryDetailed" }, 29)).toBeLessThanOrEqual(MAX_OUTPUT);
+    expect(deckTokens({ ...base, density: "veryDetailed" }, 29)).toBeLessThanOrEqual(MAX_OUTPUT);
     // Railway: 2900 tokenda uzilgan; hozir eng kichik taqdimot ham bundan ancha katta zaxira oladi.
     expect(deckTokens({ ...base, density: "veryShort" }, 7)).toBeGreaterThanOrEqual(4000);
     expect(deckParts({ ...base, total: 30 }).map((p) => [p.from, p.to])).toEqual([[1, 6], [7, 12], [13, 18], [19, 24], [25, 26]]);
@@ -332,6 +334,7 @@ describe("taqdimot: ish yiqilishi va pul qaytishi", () => {
       },
     };
     const me = await client(env);
+    await addTemplate(env);
     const before = (await db.user.findUniqueOrThrow({ where: { id: me.id } })).bonusBalance + (await db.user.findUniqueOrThrow({ where: { id: me.id } })).realBalance;
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: { ...answers(), refine: "no" }, requestKey: "fail-key-0001" }).expect(201)).body;
     await processNextJob({ db, env, ai: broken });

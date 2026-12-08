@@ -62,7 +62,7 @@ Sozlamalar servisning oʻzida turadi.
 | `PORT` | `4000`: web shu portga ulanadi |
 | `WEB_URL` | web domeni: CORS, CSRF, Google redirect, bot havolalari |
 | `TRUST_PROXY` | `2` (Railway edge + web proksi). Tekshirilgan: limit haqiqiy mijoz IP si boʻyicha, soxta `X-Forwarded-For` taʼsir qilmaydi |
-| `FILES_DIR` | `/data/files` (Volume ichida) |
+| `FILES_DIR` | `/data/files` (Volume ichida). Yagona saqlash sozlamasi: foydalanuvchi fayllari, tayyor ishlar va admin yuklagan taqdimot shablonlari (`/data/files/templates/<id>/`: asl `.pptx`, bezak rasmlari, previewlar) |
 | `SOFFICE_PATH` | `/usr/bin/soffice`: taqdimotni PDF qilish. LibreOffice api Dockerfile da oʻrnatiladi |
 | `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL` | generatsiya. Productionda kalitsiz yangi ish qabul qilinmaydi |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `AI_PROVIDER=anthropic` boʻlganda |
@@ -103,3 +103,9 @@ Sinov uchun bazada "Deploy sinovi" nomli bitta foydalanuvchi va bitta ish qolgan
 ## Zaxira
 
 Postgres va `/data` Volume ni Railway sozlamalaridan muntazam zaxiralang.
+
+## Taqdimot shablonlari
+
+Kodda ichki shablon yoʻq: hamma shablon admin paneldan (**Admin → Shablonlar → Yangi shablon**, `.pptx`) qoʻshiladi va yoqiladi. Seed shablon yaratmaydi. Yangi muhitda birinchi shablon qoʻshilguncha wizard "Hozircha taqdimot dizaynlari yoʻq" deb yozadi va taqdimot buyurtmasi qabul qilinmaydi (pul yechilmaydi).
+
+Fayllar `FILES_DIR/templates` ga yoziladi. Shuning uchun api servisida Volume `/data` ga ulangan va `FILES_DIR=/data/files` boʻlishi shart: aks holda har deployda shablon fayllari yoʻqoladi (bazadagi qator qoladi, rasmlar chiqmaydi).

@@ -10,9 +10,9 @@ import { HttpError } from "../lib/errors.js";
  * Hammasi idempotent: holat shartli oʻzgaradi va idempotencyKey takrorlanmaydi.
  */
 
-export function splitCharge(price: number, balance: { realBalance: number; bonusBalance: number }, realOnly = false) {
-  // Avval bonus sarflanadi; Premium/PRO faqat asosiy balansdan.
-  const paidBonus = realOnly ? 0 : Math.min(price, balance.bonusBalance);
+export function splitCharge(price: number, balance: { realBalance: number; bonusBalance: number }) {
+  // Avval bonus sarflanadi.
+  const paidBonus = Math.min(price, balance.bonusBalance);
   const paidReal = price - paidBonus;
   return paidReal > balance.realBalance ? null : { paidReal, paidBonus };
 }
@@ -29,10 +29,10 @@ export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
 /** Tranzaksiya ichida chaqiriladi, ish yozuvi allaqachon yaratilgan boʻlishi kerak. */
 export async function holdFunds(
   tx: Prisma.TransactionClient,
-  input: { userId: string; jobId: string; price: number; realOnly?: boolean },
+  input: { userId: string; jobId: string; price: number },
 ) {
   const balance = await lockUser(tx, input.userId);
-  const split = splitCharge(input.price, balance, input.realOnly);
+  const split = splitCharge(input.price, balance);
   if (!split) throw new HttpError(402, "insufficient_funds");
   await tx.user.update({
     where: { id: input.userId },

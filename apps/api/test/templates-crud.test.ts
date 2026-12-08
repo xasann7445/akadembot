@@ -1,10 +1,10 @@
 import JSZip from "jszip";
 import pptxModule from "pptxgenjs";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { MIN_SAFE, PREMIUM_THEMES, SLIDE_KINDS, type AdminTemplateDetailDto, type AdminTemplateDto, type TypedDeck } from "@akadembot/shared";
+import { MIN_SAFE, SLIDE_KINDS, type AdminTemplateDetailDto, type AdminTemplateDto, type TypedDeck } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { ensureBuiltins } from "../src/templates/themes.js";
+import { addTemplate } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 type PptxClass = typeof pptxModule.default;
@@ -61,23 +61,35 @@ const rich = async () => {
   await db.user.update({ where: { id: me.id }, data: { realBalance: 50_000 } });
   return me;
 };
-const answers = (extra: object = {}) => ({ language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", tier: "premium", premiumTemplate: "belgili-shablon", density: "short", slides: 12, chapters: 4, template: "random", ...extra });
+const answers = (extra: object = {}) => ({ language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 12, chapters: 4, template: "belgili-shablon", ...extra });
 async function generate(me: Awaited<ReturnType<typeof rich>>, extra: object = {}) {
   const created = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: `crud-${Math.random().toString(36).slice(2, 12)}` }).expect(201)).body;
   await processNextJob(deps);
   return (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
 }
 
+const NAMES = ["Algebra", "Biologiya", "Kimyo", "Tarix", "Oq", "Qora", "Yashil"];
+/** Bir marta import qilib, qolganlarini tez nusxalaydi (roʻyxat va filtr testlari uchun). */
+async function many(n = NAMES.length) {
+  const first = await addTemplate(env, { name: NAMES[0], category: "science" });
+  for (const [i, name] of NAMES.slice(1, n).entries()) {
+    await db.template.create({
+      data: { slug: name.toLowerCase(), name, category: i % 2 ? "science" : "minimal", status: "ready", enabled: true, position: i + 1, theme: first.theme as never, analysis: first.analysis as never },
+    });
+  }
+}
+
 describe("Admin: roʻyxat, filtr, pagination", () => {
-  it("ichki shablonlar kategoriya bilan, sahifalab, qidiruv va filtr bilan; hammasi 7 tur bilan koʻchirilgan", async () => {
+  it("shablonlar kategoriya bilan, sahifalab, qidiruv va filtr bilan", async () => {
     const admin = await client(env);
+    await many();
     const all = (await admin.get("/api/admin/templates?pageSize=100").expect(200)).body;
-    expect(all.total).toBe(PREMIUM_THEMES.length);
+    expect(all.total).toBe(NAMES.length);
     expect(all.items.every((t: AdminTemplateDto) => t.category)).toBe(true);
 
     const page2 = (await admin.get("/api/admin/templates?pageSize=5&page=2").expect(200)).body;
-    expect(page2).toMatchObject({ page: 2, pageSize: 5, total: PREMIUM_THEMES.length });
-    expect(page2.items).toHaveLength(5);
+    expect(page2).toMatchObject({ page: 2, pageSize: 5, total: NAMES.length });
+    expect(page2.items).toHaveLength(2);
     expect(page2.items.map((t: AdminTemplateDto) => t.id)).toEqual(all.items.slice(5, 10).map((t: AdminTemplateDto) => t.id));
 
     const science = (await admin.get("/api/admin/templates?category=science&pageSize=100").expect(200)).body;
@@ -87,8 +99,6 @@ describe("Admin: roʻyxat, filtr, pagination", () => {
 
     const found = (await admin.get("/api/admin/templates?q=ALGE").expect(200)).body;
     expect(found.items.map((t: AdminTemplateDto) => t.slug)).toEqual(["algebra"]);
-    expect((await admin.get("/api/admin/templates?tier=standard").expect(200)).body.total).toBe(0);
-    expect((await admin.get("/api/admin/templates?tier=both&pageSize=100").expect(200)).body.total).toBe(all.total);
     expect((await admin.get("/api/admin/templates?status=inactive").expect(200)).body.total).toBe(0);
 
     const first = all.items[0] as AdminTemplateDto;
@@ -98,7 +108,7 @@ describe("Admin: roʻyxat, filtr, pagination", () => {
     await admin.get("/api/admin/templates?category=yoq").expect(400);
     await admin.get("/api/admin/templates?page=0").expect(400);
 
-    // Ichki shablon: dizayn va amaldagi xavfsiz hudud
+    // Dizayn va amaldagi xavfsiz hudud
     const d = await detail(admin, first.id);
     expect(d.theme?.id).toBe(first.slug);
     expect(d.design).toEqual({});
@@ -109,19 +119,20 @@ describe("Admin: roʻyxat, filtr, pagination", () => {
   it("wizard roʻyxatida kategoriya va tavsif bor, faqat faollar", async () => {
     const admin = await client(env);
     const me = await rich();
+    await many(2);
     const first = (await admin.get("/api/admin/templates").expect(200)).body.items[0] as AdminTemplateDto;
     await admin.patch(`/api/admin/templates/${first.id}`).send({ description: "Fan darslari uchun", category: "creative" }).expect(200);
-    const items = (await me.get("/api/templates?tier=premium").expect(200)).body.items as { id: string; category: string; description: string | null }[];
+    const items = (await me.get("/api/templates").expect(200)).body.items as { id: string; category: string; description: string | null }[];
     expect(items.find((t) => t.id === first.slug)).toMatchObject({ category: "creative", description: "Fan darslari uchun" });
     await admin.patch(`/api/admin/templates/${first.id}`).send({ enabled: false }).expect(200);
-    expect(((await me.get("/api/templates?tier=premium").expect(200)).body.items as { id: string }[]).map((t) => t.id)).not.toContain(first.slug);
+    expect(((await me.get("/api/templates").expect(200)).body.items as { id: string }[]).map((t) => t.id)).not.toContain(first.slug);
   }, 30_000);
 });
 
 describe("Admin: yuklash, fon slaydlari, dizayn", () => {
   it("faqat fonli (Canva) fayl: titul = 1-slayd, kontent = 2-slayd; darhol faollashadi va taqdimot yasaladi", async () => {
     const admin = await client(env);
-    const res = await upload(admin, await backgroundsPptx(), "Belgili shablon.pptx", { category: "business", description: "Biznes uslubi", tier: "premium" }).expect(201);
+    const res = await upload(admin, await backgroundsPptx(), "Belgili shablon.pptx", { category: "business", description: "Biznes uslubi" }).expect(201);
     expect(res.body).toMatchObject({ category: "business", description: "Biznes uslubi", status: "processing", enabled: false });
     const d = await ready(admin, res.body.id);
     expect(d.slides).toHaveLength(2);
@@ -139,7 +150,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
 
   it("ranglar va xavfsiz hudud: saqlanadi, chegaralanadi, taqdimotga va namunaga tushadi; null avtomatikka qaytaradi", async () => {
     const admin = await client(env);
-    const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx", { tier: "premium" }).expect(201);
+    const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx").expect(201);
     const d = await ready(admin, res.body.id);
     // Belgilar tahlilda koʻrinadi
     expect(d.slides[1]).toMatchObject({ markers: ["title", "bullets"] });
@@ -167,7 +178,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(await db.auditLog.count({ where: { action: "template.design" } })).toBe(2);
   }, 120_000);
 
-  it("fon slaydi oʻzgarsa qayta import qilinadi; yaroqsiz raqam rad etiladi; ichki shablonda slayd tanlanmaydi", async () => {
+  it("fon slaydi oʻzgarsa qayta import qilinadi; yaroqsiz raqam rad etiladi; ranglar oʻzgaradi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx").expect(201);
     const d = await ready(admin, res.body.id);
@@ -178,10 +189,8 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(again.roles).toEqual({ cover: 4, content: 2 });
     expect(again.design).toMatchObject({ coverSlide: 4, contentSlide: 2 });
     await putDesign(admin, d.id, { contentSlide: 99 }).expect(400);
-    const builtin = ((await admin.get("/api/admin/templates").expect(200)).body.items as AdminTemplateDto[]).find((t) => t.builtin)!;
-    await putDesign(admin, builtin.id, { coverSlide: 1 }).expect(400);
-    // Ichki shablonning ranglari esa oʻzgaradi
-    expect(((await putDesign(admin, builtin.id, { accent: "FF8800" }).expect(200)).body as AdminTemplateDetailDto).effective.accent).toBe("FF8800");
+    await ready(admin, d.id);
+    expect(((await putDesign(admin, d.id, { accent: "FF8800" }).expect(200)).body as AdminTemplateDetailDto).effective.accent).toBe("FF8800");
   }, 120_000);
 
   it("faylni almashtirish: qayta tahlil, ranglar qoladi, fon slaydlari unutiladi, shablon yashiriladi", async () => {
@@ -200,14 +209,12 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     expect(fresh.enabled).toBe(false);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", Buffer.from("zip emas"), "buzuq.pptx").expect(400);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", await markedPptx(), "rasm.png").expect(400);
-    const builtin = ((await admin.get("/api/admin/templates").expect(200)).body.items as AdminTemplateDto[]).find((t) => t.builtin)!;
-    await admin.put(`/api/admin/templates/${builtin.id}/file`).attach("file", await markedPptx(), "x.pptx").expect(400);
   }, 120_000);
 
   it("koʻrish: sinov prezentatsiya (har bir tur uchun slayd) yuklab olinadi, {{}} yoʻq", async () => {
     const admin = await client(env);
-    const builtin = ((await admin.get("/api/admin/templates").expect(200)).body.items as AdminTemplateDto[])[0]!;
-    const file = await download(admin.post(`/api/admin/templates/${builtin.id}/test`).send({}));
+    const own = await addTemplate(env, { name: "Koʻrish" });
+    const file = await download(admin.post(`/api/admin/templates/${own.id}/test`).send({}));
     const zip = await JSZip.loadAsync(file);
     const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
     expect(slides).toHaveLength(SLIDE_KINDS.length - 1);
@@ -223,6 +230,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
 
   it("kategoriya va tartib tahrirlanadi; notoʻgʻri qiymatlar rad etiladi; audit yoziladi", async () => {
     const admin = await client(env);
+    await many(3);
     const rows = (await admin.get("/api/admin/templates?pageSize=100").expect(200)).body.items as AdminTemplateDto[];
     const a = rows[0]!;
     await admin.patch(`/api/admin/templates/${a.id}`).send({ category: "minimal", position: 500, description: "Yangi tavsif" }).expect(200);
@@ -236,6 +244,7 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
   it("yangi marshrutlar faqat adminga: 403", async () => {
     const admin = await client(env);
     const user = await client(env, "oddiy");
+    await addTemplate(env);
     const row = (await admin.get("/api/admin/templates").expect(200)).body.items[0] as AdminTemplateDto;
     await user.get(`/api/admin/templates/${row.id}`).expect(403);
     await user.put(`/api/admin/templates/${row.id}/design`).send({}).expect(403);
@@ -244,18 +253,4 @@ describe("Admin: yuklash, fon slaydlari, dizayn", () => {
     await user.post(`/api/admin/templates/${row.id}/test`).send({}).expect(403);
     await user.post(`/api/admin/templates/${row.id}/reanalyze`).send({}).expect(403);
   }, 30_000);
-});
-
-describe("git dagi shablon nomlari", () => {
-  it("biology/history: eski (dizaynga mos boʻlmagan) nom tuzatiladi, admin oʻzgartirgani saqlanadi", async () => {
-    await ensureBuiltins(db);
-    await db.template.update({ where: { slug: "biology" }, data: { name: "Biologiya", category: "science" } });
-    await db.template.update({ where: { slug: "history" }, data: { name: "Mening tarixim", category: "education" } });
-    await ensureBuiltins(db);
-    const rows = await db.template.findMany({ where: { slug: { in: ["biology", "history"] } }, select: { slug: true, name: true, category: true } });
-    const by = Object.fromEntries(rows.map((r) => [r.slug, r]));
-    expect(by.biology).toMatchObject({ name: "Tarix", category: "education" });
-    expect(by.history).toMatchObject({ name: "Mening tarixim", category: "science" });
-    expect(PREMIUM_THEMES.find((t) => t.id === "history")!.name.uz).toBe("Biologiya");
-  });
 });

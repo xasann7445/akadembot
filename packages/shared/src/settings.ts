@@ -4,8 +4,8 @@
  */
 export const DEFAULT_SETTINGS = {
   "signup.bonus": 3000,
-  "price.presentation.standard": 3000,
-  "price.presentation.premium": 6000,
+  /** Taqdimot narxi (bitta tur; eski "Standart" narxi migratsiyada shu kalitga koʻchirildi) */
+  "price.presentation": 3000,
   "price.essay.base": 2000,
   "price.essay.baseWords": 600,
   "price.essay.stepWords": 100,
@@ -25,8 +25,7 @@ export const DEFAULT_SETTINGS = {
   "ai.model.essay": 0,
   "ai.model.referat": 0,
   "ai.model.independent_work": 0,
-  "ai.model.presentation_standard": 0,
-  "ai.model.presentation_premium": 0,
+  "ai.model.presentation": 0,
   "ai.model.summary": 0,
   "ai.model.topic_suggest": 0,
   "ai.model.chat": 0,
@@ -40,8 +39,7 @@ export const AI_MODEL_SLOTS = [
   ["essay", "Insho"],
   ["referat", "Referat"],
   ["independent_work", "Mustaqil ish"],
-  ["presentation_standard", "Taqdimot: Standart"],
-  ["presentation_premium", "Taqdimot: Premium"],
+  ["presentation", "Taqdimot"],
   ["summary", "Konspekt"],
   ["topic_suggest", "Mavzu taklifi"],
   ["chat", "Chat"],
@@ -52,10 +50,10 @@ export type AiModelSlot = (typeof AI_MODEL_SLOTS)[number][0];
 export const AI_INSTRUCTION_MAX = 50_000;
 
 /** Qaysi AI chaqiruvi qaysi xizmat (slot) ga tegishli. */
-export function aiSlot(service: string | undefined, purpose: string, tier?: unknown): AiModelSlot {
+export function aiSlot(service: string | undefined, purpose: string): AiModelSlot {
   return (
     purpose.startsWith("topic.") ? "topic_suggest"
-    : service === "presentation" ? (tier === "premium" ? "presentation_premium" : "presentation_standard")
+    : service === "presentation" ? "presentation"
     : service === "independent" ? "independent_work"
     : service === "essay" || service === "referat" || service === "summary" ? service
     : "chat"
@@ -63,7 +61,7 @@ export function aiSlot(service: string | undefined, purpose: string, tier?: unkn
 }
 
 /** Qaysi AI chaqiruvi qaysi model sozlamasidan foydalanadi. */
-export const aiModelKey = (service: string | undefined, purpose: string, tier?: unknown): SettingKey => `ai.model.${aiSlot(service, purpose, tier)}`;
+export const aiModelKey = (service: string | undefined, purpose: string): SettingKey => `ai.model.${aiSlot(service, purpose)}`;
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
 export type Settings = Record<SettingKey, number>;

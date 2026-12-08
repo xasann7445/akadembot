@@ -7,7 +7,6 @@ import { TEMPLATE_CATEGORIES, TEMPLATE_CATEGORY_LABELS, type AdminTemplateDto } 
 export const CATEGORY_OPTIONS = TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: TEMPLATE_CATEGORY_LABELS[c].uz }));
 export const categoryLabel = (value: string | null) => (value && value in TEMPLATE_CATEGORY_LABELS ? TEMPLATE_CATEGORY_LABELS[value as keyof typeof TEMPLATE_CATEGORY_LABELS].uz : "—");
 
-export const TIER_LABEL: Record<string, string> = { standard: "Standart", premium: "Premium", both: "Standart + Premium" };
 
 /** Jadvaldagi holat: faol/nofaol, import jarayoni yoki xato. */
 export function statusOf(t: Pick<AdminTemplateDto, "status" | "enabled">): { label: string; className: string } {

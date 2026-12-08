@@ -29,3 +29,4 @@ Yakuniy hisobot: `REPORT.md`.
 - 2026-12-13: oddiy Standart shablonlar olib tashlandi, shablon darajasi "Ikkalasi", daraja "Tez orada" mantig‘i.
 
 - 2026-12-14: AI ko'rsatmalari limiti 50 000 belgi, jonli hisoblagich (belgi/token/soʻm), Anthropic prompt caching, kesh tokenlari ApiUsage da. Test qoʻshildi.
+- 2026-12-08: ichki shablonlar olib tashlandi (faqat admin paneldan), Standart/Premium boʻlinishi yoʻq: bitta taqdimot, bitta narx, maʼruzachi izohi hammaga.

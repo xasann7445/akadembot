@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import pptxModule from "pptxgenjs";
 import { isTypedDeck, renderDeckSlide, type AnyDeck, type DeckElement, type SlideData } from "@akadembot/shared";
 import { mathPng, texToSvg } from "./math.js";
@@ -11,8 +10,6 @@ type Pptx = InstanceType<PptxClass>;
 type Slide = ReturnType<Pptx["addSlide"]>;
 const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
 
-/** Premium shablon bezaklari: apps/api/assets/premium/<shablon>/<fayl> */
-export const PREMIUM_ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "premium");
 const assetCache = new Map<string, string>();
 
 /** Admin yuklagan shablonlar: FILES_DIR/templates (havola: "@<id>/<fayl>" → <id>/assets/<fayl>). */
@@ -24,18 +21,12 @@ export const setUploadedTemplatesRoot = (root: string) => {
 function assetData(asset: string): string | null {
   const cached = assetCache.get(asset);
   if (cached) return cached;
-  let file: string;
-  if (asset.startsWith("@")) {
-    const m = /^@([A-Za-z0-9]+)\/([\w.-]+)$/.exec(asset);
-    if (!m || !uploadedRoot) return null;
-    const base = path.resolve(uploadedRoot);
-    file = path.resolve(base, m[1]!, "assets", m[2]!);
-    if (!file.startsWith(base + path.sep)) return null;
-  } else {
-    file = path.resolve(PREMIUM_ASSETS, asset);
-    // Faqat assets/premium ichidagi fayl oʻqiladi.
-    if (!file.startsWith(PREMIUM_ASSETS + path.sep)) return null;
-  }
+  // Faqat admin yuklagan shablon rasmlari ("@<id>/<fayl>"); avvalgi ichki shablonlar rasmi endi yoʻq.
+  const m = /^@([A-Za-z0-9]+)\/([\w.-]+)$/.exec(asset);
+  if (!m || !uploadedRoot) return null;
+  const base = path.resolve(uploadedRoot);
+  const file = path.resolve(base, m[1]!, "assets", m[2]!);
+  if (!file.startsWith(base + path.sep)) return null;
   try {
     const type = file.endsWith(".png") ? "png" : "jpeg";
     const data = `image/${type};base64,${readFileSync(file).toString("base64")}`;

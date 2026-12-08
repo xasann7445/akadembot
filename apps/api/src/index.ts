@@ -4,7 +4,6 @@ import { createApp } from "./app.js";
 import { createProvider } from "./ai/index.js";
 import { generationAvailable } from "./ai/availability.js";
 import { startWorker } from "./jobs/worker.js";
-import { ensureBuiltins } from "./templates/themes.js";
 import { createTemplates } from "./templates/service.js";
 import { createBot } from "./telegram/bot.js";
 
@@ -18,8 +17,6 @@ if (!generationAvailable(env, ai)) {
 }
 // Server qayta ishga tushganda yarim qolgan shablon importlari davom ettiriladi.
 void createTemplates(prisma, env).resume().catch((error) => console.error("templates resume:", (error as Error).message));
-// Mavjud shablonlar slayd turlari va limitlar bilan yangi tizimga koʻchiriladi.
-void ensureBuiltins(prisma).catch((error) => console.error("templates sync:", (error as Error).message));
 const bot = createBot(prisma, env);
 if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 const worker = env.WORKER_ENABLED

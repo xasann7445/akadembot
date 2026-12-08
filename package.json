@@ -16,7 +16,6 @@
     "db:up": "docker compose up -d --wait",
     "db:migrate": "npm run db:migrate -w @akadembot/api",
     "db:seed": "npm run db:seed -w @akadembot/api",
-    "templates:import": "npm run build -w @akadembot/shared && npm run templates:import -w @akadembot/api && npm run build -w @akadembot/shared",
     "ai:samples": "npm run build -w @akadembot/shared && npm run ai:samples -w @akadembot/api",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",

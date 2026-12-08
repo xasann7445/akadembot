@@ -49,19 +49,7 @@ export function Choices({
     onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
   };
   const compare = step.options!.some((o) => o.features);
-  // Taqdimot darajasi: yoqilgan shablon qolmagan daraja "Tez orada" boʻladi.
-  const [tiers, setTiers] = useState<Record<string, boolean> | null>(null);
-  const isTier = step.id === "tier";
-  useEffect(() => {
-    if (isTier) api<Record<string, boolean>>("/templates/tiers").then(setTiers).catch(() => {});
-  }, [isTier]);
-  const options = step.options!.map((o) => (isTier && tiers && tiers[o.value] === false ? { ...o, soon: true } : o));
-  useEffect(() => {
-    if (!isTier || !tiers || multi || tiers[String(value)] !== false) return;
-    const other = options.find((o) => !o.soon);
-    if (other) onChange(other.value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tiers]);
+  const options = step.options!;
   return (
     <div className={`grid gap-2 ${compare ? "sm:grid-cols-2 sm:items-stretch" : "sm:grid-cols-2"}`} role={multi ? "group" : "radiogroup"}>
       {options.map((option) => {
@@ -81,7 +69,7 @@ export function Choices({
               {option.label[locale]}
               {option.soon && <SoonBadge />}
               {price != null && (
-                <span className="rounded-full bg-brand-soft px-2 py-0.5 text-sm font-bold text-brand tabular-nums" data-testid={`tier-price-${option.value}`}>
+                <span className="rounded-full bg-brand-soft px-2 py-0.5 text-sm font-bold text-brand tabular-nums" data-testid={`option-price-${option.value}`}>
                   {formatSom(price)} {t.common.som}
                 </span>
               )}
@@ -183,23 +171,22 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
     );
   }
 
-  return <DeckTemplates step={step} value={value} onChange={onChange} />;
+  return <DeckTemplates value={value} onChange={onChange} />;
 }
 
-/** Taqdimot shablonlari serverdan: faqat tayyor va yoqilgan (git dagi va admin yuklagan). */
-function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: string; onChange: (value: string) => void }) {
+/** Taqdimot shablonlari serverdan: faqat admin yuklagan, tayyor va yoqilganlar. */
+function DeckTemplates({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t, locale } = usePreferences();
-  const premium = step.templates === "premium";
   const [items, setItems] = useState<TemplateDto[] | null>(null);
   useEffect(() => {
     let stop = false;
-    api<{ items: TemplateDto[] }>(`/templates?tier=${premium ? "premium" : "standard"}`)
+    api<{ items: TemplateDto[] }>("/templates")
       .then((r) => !stop && setItems(r.items))
       .catch(() => !stop && setItems([]));
     return () => {
       stop = true;
     };
-  }, [premium]);
+  }, []);
   const groups = useMemo(() => {
     const by = new Map<string, TemplateDto[]>();
     for (const item of items ?? []) {
@@ -209,6 +196,14 @@ function DeckTemplates({ step, value, onChange }: { step: WizardStep; value: str
     const order = [...TEMPLATE_CATEGORIES, "other"] as string[];
     return [...by.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
   }, [items]);
+  // Admin hali shablon qoʻshmagan: tanlov oʻrniga tushunarli xabar (ish yaratilmaydi, pul yechilmaydi).
+  if (items && items.length === 0) {
+    return (
+      <p role="status" className="rounded-xl border border-line bg-surface-2 p-4 text-sm" data-testid="no-templates">
+        {t.wizard.noTemplates}
+      </p>
+    );
+  }
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
       <button

@@ -111,7 +111,7 @@ export const startMessage = (state: ChatState, locale: Locale) =>
   reply(locale, "start", { service: SERVICE_NAMES[state.service as keyof typeof SERVICE_NAMES][locale].toLocaleLowerCase(locale) });
 
 /** Javobni tekshirib yozadi; null — oʻtkazib yuborish (yoki standart qiymat). */
-export function applyAnswer(state: ChatState, step: WizardStep, value: AnswerValue | null, locale: Locale) {
+export function applyAnswer(state: ChatState, step: WizardStep, value: AnswerValue | null, locale: Locale, templateNames: Record<string, string> = {}) {
   const fallback = defaultAnswers(findWizard(state.service!)!)[step.id];
   const chosen = value === null ? fallback : typeof value !== "string" ? value : step.personName ? capitalizeName(value) : value.trim();
   if (validateStep(step, chosen)) return null;
@@ -120,7 +120,7 @@ export function applyAnswer(state: ChatState, step: WizardStep, value: AnswerVal
   if (isEmpty(chosen)) delete answers[step.id];
   else answers[step.id] = chosen!;
   const next = advance({ ...state, answers, answered: [...state.answered.filter((id) => id !== step.id), step.id] });
-  const label = isEmpty(chosen) ? reply(locale, "skipped") : describeAnswer(step, chosen, locale);
+  const label = isEmpty(chosen) ? reply(locale, "skipped") : describeAnswer(step, chosen, locale, templateNames);
   return { state: next, label };
 }
 
