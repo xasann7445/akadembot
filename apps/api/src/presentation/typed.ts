@@ -98,6 +98,7 @@ export function deckPrompt(input: DeckInput): string {
     `<topic>${fenced(input.topic)}</topic>`,
     input.subject ? `School subject: <topic>${fenced(input.subject)}</topic>` : "",
     `Return exactly ${body + 2 + (input.withAgenda ? 1 : 0)} slides in this order: ${order}. A thank-you slide is added automatically: do not include it.`,
+    `Count carefully: slide 1 is "title"${input.withAgenda ? ', slide 2 is "plan"' : ""}, slides ${input.withAgenda ? 3 : 2}-${body + (input.withAgenda ? 2 : 1)} are the ${body} content slides, slide ${body + (input.withAgenda ? 3 : 2)} is "summary".`,
     input.outline.length
       ? `The plan is given by the user; the "plan" items are exactly these lines and the content slides follow them in order:\n<source>${fenced(input.outline.join("\n"))}</source>`
       : input.withAgenda
@@ -194,13 +195,14 @@ export function repairPrompt(input: DeckInput, r: Review): string {
   const lines = [
     `The presentation about <topic>${fenced(input.topic)}</topic> has problems. Fix them and keep the content and language.`,
     "Return in \"fixes\" only the corrected slides with their \"index\" (whole slide: type, data, notes). Keep the type unless the problem is about the type; if a type cannot be fixed, choose another content type from the catalog.",
+    `A content slide always keeps a content type (${AI_BODY_KINDS.join(", ")}); never turn it into title, plan, summary or thanks.`,
   ];
   for (const p of r.problems) lines.push(`\nSlide ${p.index} (${r.slides[p.index]!.type}): ${p.issues.join("; ")}\nCurrent: ${JSON.stringify({ type: r.slides[p.index]!.type, data: r.slides[p.index]!.data })}`);
   const need = r.missing + (r.noSummary ? 1 : 0);
   if (need) {
     const titles = r.slides.map((s) => String(s.data.title ?? s.type)).join("; ");
     lines.push(
-      `\nAlso return in "extra" ${need} new slide(s): ${r.missing ? `${r.missing} more content slide(s) continuing the presentation (existing slides: ${titles})` : ""}${r.missing && r.noSummary ? ", then " : ""}${r.noSummary ? 'a final "summary" slide' : ""}.`,
+      `\nAlso return in "extra" exactly ${need} new slide(s): ${r.missing ? `${r.missing} new content slide(s) on parts of the topic not covered yet, each with a content type (not summary, title, plan or thanks); existing slides: ${titles}` : ""}${r.missing && r.noSummary ? ", then " : ""}${r.noSummary ? 'a final "summary" slide' : ""}.`,
     );
   } else lines.push('\n"extra" is an empty list.');
   return lines.join("\n");
@@ -213,7 +215,10 @@ export function applyRepair(r: Review, out: RepairOut): RawSlide[] {
     return fix ? { type: fix.type, data: fix.data, ...(fix.notes ? { notes: fix.notes } : {}) } : s;
   });
   const summaryAt = slides.findIndex((s, i) => i > 0 && s.type === "summary");
-  const extra = out.extra.map((e) => ({ type: e.type, data: e.data, ...(e.notes ? { notes: e.notes } : {}) }));
+  // Qoʻshimcha slaydlar: faqat asosiy turlar va (yoʻq boʻlsa) bitta xulosa; titul, reja va rahmat tashlanadi.
+  const extra = out.extra
+    .filter((e) => (AI_BODY_KINDS as readonly string[]).includes(e.type) || (e.type === "summary" && r.noSummary))
+    .map((e) => ({ type: e.type, data: e.data, ...(e.notes ? { notes: e.notes } : {}) }));
   if (summaryAt < 0) return [...slides, ...extra];
   return [...slides.slice(0, summaryAt), ...extra.filter((e) => e.type !== "summary"), slides[summaryAt]!, ...slides.slice(summaryAt + 1)];
 }

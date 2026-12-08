@@ -303,7 +303,7 @@ const defs: SlideDef[] = [
     kind: "definition",
     label: "Taʼrif",
     group: "text",
-    ai: "Defines one key term precisely; optional short example.",
+    ai: "Defines one key term precisely; optional short example. The slide title names the section (e.g. \"Basic concept\"), not the term itself.",
     fields: { title: T(60), term: text(50), definition: text(320), example: text(200, { optional: true }) },
     body: true,
     render(d, k) {

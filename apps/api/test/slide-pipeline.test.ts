@@ -203,8 +203,8 @@ describe("taqdimot generatori", () => {
       () => same,
       (prompt) => {
         expect(prompt).toMatch(/same type .* as the previous slide/);
-        expect(prompt).toMatch(/1 more content slide/);
-        return { fixes: [{ index: 3, type: "quote", data: SAMPLE_DATA.quote }], extra: [{ type: "did_you_know", data: SAMPLE_DATA.did_you_know }] };
+        expect(prompt).toMatch(/exactly 1 new slide.*1 new content slide.*not summary, title, plan or thanks/);
+        return { fixes: [{ index: 3, type: "quote", data: SAMPLE_DATA.quote }], extra: [{ type: "did_you_know", data: SAMPLE_DATA.did_you_know }, { type: "thanks", data: SAMPLE_DATA.thanks }, { type: "summary", data: SAMPLE_DATA.summary }] };
       },
     );
     const kinds = (await run(ai)).slides.map((s) => s.kind);
