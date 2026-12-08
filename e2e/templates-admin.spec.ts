@@ -57,6 +57,62 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await expect(page.getByTestId("save-design")).toBeDisabled();
   await expect(page.getByTestId("safe-x")).toHaveValue("8");
 
+  // Xavfsiz hudud ramkasi: sichqoncha bilan surish va tutqichdan kichraytirish; maydonlar bilan ikki tomonlama bogʻliq
+  const frame = page.getByTestId("safe-frame");
+  const drag = async (target: typeof frame, dx: number, dy: number) => {
+    await expect(target).toBeVisible();
+    await target.scrollIntoViewIfNeeded();
+    const b = (await target.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + dx / 2, b.y + b.height / 2 + dy / 2, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(frame, -400, 0);
+  await expect(page.getByTestId("safe-x")).toHaveValue("0");
+  await drag(page.getByTestId("safe-handle-e"), -600, 0);
+  // Juda kichrayib ketmaydi: eng kichik kenglikda toʻxtaydi
+  await expect(page.getByTestId("safe-w")).toHaveValue("80");
+  await page.getByTestId("safe-x").fill("15");
+  await expect(frame).toHaveAttribute("style", /left: 15%/);
+  // Slayddan chiqadigan qiymat saqlanmaydi (ramka oʻzi oʻzgartirilmaydi)
+  await page.getByTestId("safe-x").fill("30");
+  await expect(page.getByTestId("safe-problem")).toBeVisible();
+  await expect(page.getByTestId("safe-save")).toBeDisabled();
+  await page.getByTestId("safe-x").fill("15");
+  // Sensorli ekran: barmoq bilan pastki tomonni yuqoriga
+  const handle = page.getByTestId("safe-handle-s");
+  await handle.scrollIntoViewIfNeeded();
+  const hb = (await handle.boundingBox())!;
+  const touch = { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0 };
+  await handle.dispatchEvent("pointerdown", { ...touch, clientX: hb.x + 10, clientY: hb.y + 10 });
+  await handle.dispatchEvent("pointermove", { ...touch, clientX: hb.x + 10, clientY: hb.y - 300 });
+  await handle.dispatchEvent("pointerup", { ...touch, clientX: hb.x + 10, clientY: hb.y - 300 });
+  await expect(page.getByTestId("safe-h")).toHaveValue("76");
+  await page.getByTestId("safe-save").click();
+  await expect(page.getByTestId("safe-save")).toBeDisabled();
+  // Bekor qilish va avtomatikka qaytarish
+  await drag(frame, 0, 100);
+  await page.getByTestId("safe-cancel").click();
+  await expect(page.getByTestId("safe-x")).toHaveValue("15");
+  await page.getByTestId("safe-auto").click();
+  await expect(page.getByTestId("safe-mode")).toContainText("Avtomatik");
+  await page.getByTestId("safe-cancel").click();
+  await expect(page.getByTestId("safe-mode")).toContainText("Admin bergan");
+  // Titul hududi alohida: berilmagan boʻlsa kontentnikidan boshlanadi; surilsa faqat titul hududi oʻzgaradi
+  await page.getByTestId("safe-target-coverSafe").click();
+  await expect(page.getByTestId("coverSafe-x")).toHaveValue("15");
+  await drag(frame, -400, 0);
+  await expect(page.getByTestId("coverSafe-x")).toHaveValue("0");
+  await expect(page.getByTestId("coverSafe-w")).toHaveValue("80");
+  await expect(page.getByTestId("coverSafe-h")).toHaveValue("76");
+  await page.getByTestId("safe-save").click();
+  await expect(page.getByTestId("safe-save")).toBeDisabled();
+  const saved = await page.evaluate(async (id) => (await (await fetch(`/api/admin/templates/${id}`)).json()).design, page.url().split("/").pop());
+  expect(saved.safe).toEqual({ x: 15, y: expect.any(Number), w: 80, h: 76 });
+  expect(saved.coverSafe).toMatchObject({ x: 0, w: 80, h: 76 });
+
   // 3. Yashirin shablon foydalanuvchiga koʻrinmaydi; admin faollashtiradi
   const names = () => page.evaluate(async () => ((await (await fetch("/api/templates")).json()).items as { name: { uz: string } }[]).map((t) => t.name.uz));
   expect(await names()).not.toContain("E2E Shablon");

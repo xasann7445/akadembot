@@ -32,7 +32,7 @@ const busy: DeckTheme = {
     cover: { bg: "EEF9F9", surface: "FFFFFF", title: "111111", text: "333333", accent: "0F1015", accent2: "636467", onAccent: "FFFFFF", deco: [] },
     content: { bg: "EEF9F9", surface: "FFFFFF", title: "111111", text: "333333", accent: "0F1015", accent2: "636467", onAccent: "FFFFFF", deco: [], panel: { color: "FFFFFF", transparency: 10 } },
   },
-} as DeckTheme;
+} as unknown as DeckTheme;
 
 const render = (theme: DeckTheme, kind: (typeof SLIDE_KINDS)[number], index = 2) => renderTypedSlide({ kind, data: SAMPLE_DATA[kind] }, theme, index);
 const texts = (els: DeckElement[]) => els.filter((e): e is Extract<DeckElement, { kind: "text" }> => e.kind === "text");

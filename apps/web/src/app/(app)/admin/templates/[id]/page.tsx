@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Download, Eye, EyeOff, RefreshCw, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import {
   FONT_OPTIONS,
@@ -10,7 +10,12 @@ import {
   PREVIEW_KINDS,
   SLIDE_DEFS,
   SLIDE_KINDS,
+  maxSlide,
+  renderTypedSlide,
+  safeFor,
+  safeProblem,
   sampleSlides,
+  type DeckTheme,
   type AdminTemplateDetailDto,
   type AdminTemplateDto,
   type SafeArea,
@@ -24,6 +29,7 @@ import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
 import { CATEGORY_OPTIONS, DeleteNote, StatusBadge } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
+import { SafeAreaEditor } from "@/components/admin/safe-area-editor";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
@@ -93,7 +99,7 @@ export default function TemplatePage() {
 
       <FileSection d={d} onDone={refresh} />
 
-      {d.status === "ready" && <DesignSection key={d.updatedAt} d={d} onSaved={refresh} />}
+      {d.status === "ready" && <DesignSection d={d} onSaved={refresh} />}
 
       <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
@@ -315,26 +321,31 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
 });
 
 const kindLabel = (kind: SlideKind) => SLIDE_DEFS[kind].label;
+const isCover = (kind: SlideKind) => kind === "title" || kind === "thanks";
 
 /** Admin sozlamalari: matn ranglari, xavfsiz hudud (foizda), fon slaydlari; namuna slaydlarda darhol koʻrinadi. */
 function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   const initial = useMemo(() => formOf(d.design), [d.design]);
   const [form, setForm] = useState<DesignForm>(initial);
+  // Saqlangandan (yoki qayta yuklangandan) keyin forma yangi qiymatlarga oʻtadi; boʻlim qayta yaratilmaydi
+  // («Saqlandi» yozuvi va ramka joyida qoladi).
+  const [synced, setSynced] = useState(initial);
+  if (synced !== initial) {
+    setSynced(initial);
+    setForm(initial);
+  }
   const [state, setState] = useState<{ busy: boolean; error: string | null; saved: boolean }>({ busy: false, error: null, saved: false });
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
   const [kind, setKind] = useState<SlideKind>("cards_3");
   const [showSafe, setShowSafe] = useState(true);
+  const [target, setTarget] = useState<AreaKey>("safe");
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const rolesChanged = form.coverSlide !== initial.coverSlide || form.contentSlide !== initial.contentSlide;
   const change = (patch: Partial<DesignForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setState((s) => ({ ...s, saved: false }));
-  };
-  const setArea = (key: AreaKey, k: keyof SafeArea, value: number) => {
-    const base = form[key] ?? d.effective[key];
-    change({ [key]: { ...base, [k]: Math.min(100, Math.max(0, Math.round(value))) } });
   };
 
   const save = async () => {
@@ -362,13 +373,30 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   };
 
   // Koʻrish: saqlanmagan sozlamalar bilan (formulalar faqat sinov faylida chiziladi).
-  const preview = useMemo((): TypedDeck | null => {
+  const previewTheme = useMemo((): DeckTheme | null => {
     if (!d.theme) return null;
     const { coverSlide: _c, contentSlide: _s, ...rest } = form;
     const design = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== false));
+    return { ...d.theme, design };
+  }, [d.theme, form]);
+  const preview = useMemo((): TypedDeck | null => {
+    if (!previewTheme) return null;
     const kinds = [...new Set<SlideKind>([...PREVIEW_KINDS, kind])];
-    return { version: 2, title: "", theme: d.theme.id, themeData: { ...d.theme, design }, slides: sampleSlides(kinds) };
-  }, [d.theme, form, kind]);
+    return { version: 2, title: "", theme: previewTheme.id, themeData: previewTheme, slides: sampleSlides(kinds) };
+  }, [previewTheme, kind]);
+  // Katta tahrir slaydi: titul hududi uchun titul, kontent uchun tanlangan tur.
+  const editKind: SlideKind = target === "coverSafe" ? "title" : isCover(kind) ? "cards_3" : kind;
+  const editDeck = useMemo((): TypedDeck | null => (previewTheme ? { version: 2, title: "", theme: previewTheme.id, themeData: previewTheme, slides: sampleSlides([editKind]) } : null), [previewTheme, editKind]);
+  // Amaldagi hudud (avtomatik boʻlsa bezaklardan; titul berilmasa kontentniki) — botdagi bilan bir xil hisob.
+  const editArea = previewTheme ? safeFor(previewTheme, target === "coverSafe") : d.effective[target];
+  const areaProblem = form[target] ? safeProblem(form[target]!) : null;
+  // Sigʻish tekshiruvi: shu hududdagi har tur eng uzun matn bilan (sudrash paytida kechiktirib).
+  const lagging = useDeferredValue(previewTheme);
+  const overflow = useMemo(() => {
+    if (!lagging) return [];
+    const kinds = SLIDE_KINDS.filter((k) => k !== "bullets" && isCover(k) === (target === "coverSafe"));
+    return kinds.filter((k) => renderTypedSlide(maxSlide(k), lagging, 1).warnings.length > 0);
+  }, [lagging, target]);
 
   return (
     <>
@@ -376,7 +404,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
         <div>
           <h2 className="font-semibold">Dizayn</h2>
           <p className="text-sm text-muted">
-            Shablondan faqat fon olinadi; matnni dastur 37 xil slayd turi boʻyicha joylaydi. «Avtomatik» — qiymat fon ranglaridan hisoblanadi. Urgʻu ranglari ustun va kartalarda navbat bilan ishlatiladi. Xavfsiz hudud — matn va kartalar chiqadigan joy (slaydga nisbatan foizda).
+            Shablondan faqat fon olinadi; matnni dastur 37 xil slayd turi boʻyicha joylaydi. «Avtomatik» — qiymat fon ranglaridan hisoblanadi. Urgʻu ranglari ustun va kartalarda navbat bilan ishlatiladi. Xavfsiz hudud — matn va kartalar chiqadigan joy: pastdagi koʻrishda ramkani surib oʻzgartiring.
           </p>
         </div>
 
@@ -430,39 +458,6 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
           </label>
         </div>
         <p className="text-xs text-muted">Shriftlar Windows va Office bilan birga keladi (oʻzbek va kirill harflari bor): .pptx boshqa kompyuterda ham shunday ochiladi.</p>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          {AREAS.map(({ key, label, note }) => {
-            const value = form[key] ?? d.effective[key];
-            return (
-              <fieldset key={key} className="rounded-xl border border-line p-3">
-                <legend className="px-1 text-sm font-semibold">Xavfsiz hudud: {label}</legend>
-                <p className="mb-2 text-xs text-muted">{note}</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {AREA_FIELDS.map(({ k, label: l }) => (
-                    <label key={k} className="block space-y-0.5 text-xs text-muted">
-                      {l}
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        className="field w-full py-1.5 text-sm"
-                        value={value[k]}
-                        onChange={(e) => Number.isFinite(Number(e.target.value)) && setArea(key, k, Number(e.target.value))}
-                        data-testid={`${key}-${k}`}
-                      />
-                    </label>
-                  ))}
-                </div>
-                <label className="mt-2 flex items-center gap-1 text-xs text-muted">
-                  <input type="checkbox" checked={form[key] === null} onChange={(e) => change({ [key]: e.target.checked ? null : d.effective[key] })} />
-                  Avtomatik (bezaklardan hisoblanadi)
-                </label>
-              </fieldset>
-            );
-          })}
-        </div>
 
         {d.slides.length > 1 && (
           <fieldset className="rounded-xl border border-line p-3">
@@ -528,42 +523,112 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
           </button>
         </div>
         <ErrorNote code={testError} />
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">
-            Tur
-            <select className="field py-1.5" value={kind} onChange={(e) => setKind(e.target.value as SlideKind)} data-testid="preview-kind">
-              {SLIDE_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {kindLabel(k)}
-                </option>
+        {preview && previewTheme ? (
+          <>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <div role="tablist" aria-label="Qaysi hudud" className="flex overflow-hidden rounded-lg border border-line">
+                {AREAS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={target === key}
+                    className={`px-3 py-1.5 ${target === key ? "bg-brand text-on-brand" : ""}`}
+                    onClick={() => setTarget(key)}
+                    data-testid={`safe-target-${key}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2">
+                Tur
+                <select className="field py-1.5" value={kind} onChange={(e) => setKind(e.target.value as SlideKind)} data-testid="preview-kind">
+                  {SLIDE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {kindLabel(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="text-sm text-muted">
+              {AREAS.find((a) => a.key === target)!.note}. Qizil ramkani ichidan ushlab suring, burchak va tomonlardagi tutqichlardan kattalashtiring yoki kichraytiring (sensorli ekranda ham). Ramka slayddan chiqmaydi va {MIN_SAFE.w}×{MIN_SAFE.h}% dan kichrayamaydi.
+            </p>
+            <SafeAreaEditor area={editArea} label={`Xavfsiz hudud: ${AREAS.find((a) => a.key === target)!.label}`} onChange={(a) => change({ [target]: a })}>
+              <SlideView deck={editDeck!} index={0} label={kindLabel(editDeck!.slides[0]!.kind)} />
+            </SafeAreaEditor>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {AREA_FIELDS.map(({ k, label: l }) => (
+                <label key={k} className="block space-y-0.5 text-xs text-muted">
+                  {l}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    className="field w-full py-1.5 text-sm"
+                    value={editArea[k]}
+                    onChange={(e) => Number.isFinite(Number(e.target.value)) && change({ [target]: { ...editArea, [k]: Math.min(100, Math.max(0, Math.round(Number(e.target.value)))) } })}
+                    data-testid={`${target}-${k}`}
+                  />
+                </label>
               ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} /> Xavfsiz hududni koʻrsatish
-          </label>
-        </div>
-        {preview ? (
-          <ul className="grid gap-3 sm:grid-cols-2" data-testid="type-previews">
-            {preview.slides.map((s, i) => {
-              const area = s.kind === "title" || s.kind === "thanks" ? (form.coverSafe ?? form.safe ?? d.effective.coverSafe) : (form.safe ?? d.effective.safe);
-              return (
-                <li key={`${s.kind}-${i}`}>
-                  <div className="relative overflow-hidden rounded-lg border border-line">
-                    <SlideView deck={preview} index={i} label={kindLabel(s.kind)} />
-                    {showSafe && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute border-2 border-dashed border-red-500/70"
-                        style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}
-                      />
-                    )}
-                  </div>
-                  <p className="mt-1 text-center text-xs text-muted">{kindLabel(s.kind)}</p>
-                </li>
-              );
-            })}
-          </ul>
+            </div>
+            {areaProblem && (
+              <p role="alert" className="text-sm text-red-600" data-testid="safe-problem">
+                {areaProblem === "safe_too_small" ? `Hudud juda kichik: kamida ${MIN_SAFE.w}×${MIN_SAFE.h}%.` : "Hudud slayddan chiqib ketdi: chap + kenglik va yuqori + balandlik 100 dan oshmasin."}
+              </p>
+            )}
+            {overflow.length > 0 && (
+              <p role="status" className="rounded-lg bg-amber-500/10 p-2 text-sm text-amber-700 dark:text-amber-300" data-testid="safe-overflow">
+                Bu hududga eng uzun (limitgacha) matn sigʻmaydi: {overflow.map(kindLabel).join(", ")}. Ramka oʻzi kattalashmaydi — kerak boʻlsa kattaroq qiling.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted" data-testid="safe-mode">
+                {form[target] === null ? "Avtomatik (bezaklardan hisoblanadi)" : "Admin bergan hudud"}
+              </span>
+              <button type="button" disabled={state.busy || !dirty || Boolean(areaProblem)} className="btn bg-brand text-on-brand" data-testid="safe-save" onClick={() => void save()}>
+                {state.busy ? <Spinner /> : <Save className="size-4" aria-hidden="true" />} Saqlash
+              </button>
+              <button type="button" disabled={state.busy || JSON.stringify(form[target]) === JSON.stringify(initial[target])} className="btn border border-line" data-testid="safe-cancel" onClick={() => change({ [target]: initial[target] })}>
+                <RotateCcw className="size-4" aria-hidden="true" /> Bekor qilish
+              </button>
+              <button type="button" disabled={state.busy || form[target] === null} className="btn border border-line" data-testid="safe-auto" onClick={() => change({ [target]: null })}>
+                <RefreshCw className="size-4" aria-hidden="true" /> Avtomatikka qaytarish
+              </button>
+              {state.saved && !dirty && <span className="text-sm text-brand-strong">Saqlandi</span>}
+            </div>
+            <ErrorNote code={state.error} />
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3 text-sm">
+              <span className="font-semibold">Namuna slaydlar</span>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe(e.target.checked)} /> Xavfsiz hududni koʻrsatish
+              </label>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2" data-testid="type-previews">
+              {preview.slides.map((s, i) => {
+                const area = safeFor(previewTheme, isCover(s.kind));
+                return (
+                  <li key={`${s.kind}-${i}`}>
+                    <div className="relative overflow-hidden rounded-lg border border-line">
+                      <SlideView deck={preview} index={i} label={kindLabel(s.kind)} />
+                      {showSafe && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute border-2 border-dashed border-red-500/70"
+                          style={{ left: `${area.x}%`, top: `${area.y}%`, width: `${area.w}%`, height: `${area.h}%` }}
+                        />
+                      )}
+                    </div>
+                    <p className="mt-1 text-center text-xs text-muted">{kindLabel(s.kind)}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         ) : (
           <p className="text-sm text-muted">Dizayn tayyor emas.</p>
         )}

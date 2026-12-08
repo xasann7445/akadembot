@@ -96,6 +96,39 @@ export function safeProblem(a: SafeArea): "safe_too_small" | "invalid_input" | n
   return null;
 }
 
+/** Ramka tutqichi: ichidan surish yoki burchak/tomondan oʻlchamini oʻzgartirish */
+export type SafeHandle = "move" | "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+
+/**
+ * Xavfsiz hudud ramkasini sichqoncha/barmoq bilan oʻzgartirish: `start` dan (dx, dy) foizga.
+ * Ramka slayddan chiqmaydi va MIN_SAFE dan kichrayamaydi; qarama-qarshi tomon joyida qoladi. Butun foizlarga yaxlitlanadi.
+ */
+export function dragSafe(start: SafeArea, handle: SafeHandle, dx: number, dy: number, min: { w: number; h: number } = MIN_SAFE): SafeArea {
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  let { x, y, w, h } = start;
+  if (handle === "move") {
+    x = clamp(start.x + dx, 0, 100 - start.w);
+    y = clamp(start.y + dy, 0, 100 - start.h);
+  } else {
+    if (handle.includes("w")) {
+      const right = start.x + start.w;
+      x = clamp(start.x + dx, 0, right - min.w);
+      w = right - x;
+    }
+    if (handle.includes("e")) w = clamp(start.w + dx, min.w, 100 - start.x);
+    if (handle.includes("n")) {
+      const bottom = start.y + start.h;
+      y = clamp(start.y + dy, 0, bottom - min.h);
+      h = bottom - y;
+    }
+    if (handle.includes("s")) h = clamp(start.h + dy, min.h, 100 - start.y);
+  }
+  const r = (v: number) => Math.round(v);
+  // Yaxlitlashdan keyin ham slayd ichida
+  const rw = Math.min(r(w), 100), rh = Math.min(r(h), 100);
+  return { x: Math.min(r(x), 100 - rw), y: Math.min(r(y), 100 - rh), w: rw, h: rh };
+}
+
 /**
  * Foizlarni chegaralaydi: hudud slayddan chiqmaydi va `min` dan kichik boʻlmaydi.
  * Avtomatik hudud (bezaklardan hisoblangan) uchun min = MIN_SAFE; admin bergan hudud uchun
