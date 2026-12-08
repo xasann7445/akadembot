@@ -152,43 +152,65 @@ describe("Admin: shablon yuklash", () => {
     expect((await db.auditLog.findMany()).map((x) => x.action)).toEqual(expect.arrayContaining(["template.move", "template.update", "template.delete"]));
   }, 90_000);
 
-  it("ishda ishlatilgan shablon oʻchirilsa soft delete (nofaol, fayllar qoladi); ishlatilmaganniki toʻliq oʻchadi", async () => {
+  it("ishlatilgan shablon ham butunlay oʻchadi: roʻyxat, baza, fayllar; eski taqdimot ochiladi va yuklanadi (neytral dizayn)", async () => {
     const admin = await client(env);
     const res = await upload(admin, await makePptx()).expect(201);
     await settle(admin, res.body.id);
     await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
-    expect((await list(admin)).find((t) => t.id === res.body.id)!.usedBy).toBe(0);
 
     const me = await rich();
     const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "del-key-0001" }).expect(201)).body;
+
+    // Navbatdagi ish shablonni ishlatyapti: oʻchirilmaydi, sababi aytiladi, hech narsa oʻzgarmaydi
+    expect((await admin.delete(`/api/admin/templates/${res.body.id}`).expect(409)).body.error).toBe("template_in_use");
+    expect(await db.template.count({ where: { id: res.body.id } })).toBe(1);
     await processNextJob(deps);
+    const before = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
+    expect(before.status).toBe("done");
+    expect(before.result.themeData).toBeTruthy();
     expect((await list(admin)).find((t) => t.id === res.body.id)!.usedBy).toBe(1);
 
     const folder = path.join(env.FILES_DIR, "templates", res.body.id);
     const pic = (await db.template.findUniqueOrThrow({ where: { id: res.body.id } })).theme as { premium: { cover: { deco: { kind: string; asset?: string }[] } } };
     const file = pic.premium.cover.deco.find((e) => e.kind === "picture")!.asset!.split("/")[1]!;
-    const del = (await admin.delete(`/api/admin/templates/${res.body.id}`).expect(200)).body;
-    expect(del).toMatchObject({ usedBy: 1, softDeleted: true });
-    // roʻyxatda nofaol sifatida qoladi, wizarddan yoʻqoladi, fayllar joyida
-    expect((await list(admin)).find((t) => t.id === res.body.id)).toMatchObject({ enabled: false, usedBy: 1 });
-    expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
     expect(existsSync(path.join(folder, "assets", file))).toBe(true);
-    expect(existsSync(path.join(folder, "source.pptx"))).toBe(true);
-    await me.get(`/api/templates/${res.body.id}/asset/${file}`).expect(200);
-    // eski taqdimot hamon yuklanadi
-    const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${(await me.get(`/api/jobs/${created.id}`).expect(200)).body.files[0].id}`)));
-    expect(Object.keys(zip.files).filter((n) => /^ppt\/media\//.test(n)).length).toBeGreaterThan(0);
+
+    const del = (await admin.delete(`/api/admin/templates/${res.body.id}`).expect(200)).body;
+    expect(del).toMatchObject({ ok: true, usedBy: 1 });
+    // roʻyxatdan, bazadan va volume dan yoʻqoldi
+    expect((await list(admin)).map((t) => t.id)).not.toContain(res.body.id);
+    expect(await db.template.count({ where: { id: res.body.id } })).toBe(0);
+    expect(existsSync(folder)).toBe(false);
+    await me.get(`/api/templates/${res.body.id}/asset/${file}`).expect(404);
+    expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
     await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "del-key-0002" }).expect(400);
 
-    // ishlatilmagan: butunlay oʻchadi
-    const other = await upload(admin, await makePptx(), "Boshqa shablon.pptx").expect(201);
-    await settle(admin, other.body.id);
-    const del2 = (await admin.delete(`/api/admin/templates/${other.body.id}`).expect(200)).body;
-    expect(del2).toMatchObject({ usedBy: 0, softDeleted: false });
-    expect((await list(admin)).map((t) => t.id)).not.toContain(other.body.id);
-    expect(existsSync(path.join(env.FILES_DIR, "templates", other.body.id))).toBe(false);
+    // Eski taqdimot ochiladi: slaydlar joyida, dizayn nusxasi (oʻchgan rasmlarga havola) yoʻq — neytral dizayn
+    const after = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
+    expect(after.status).toBe("done");
+    expect(after.result.slides).toHaveLength(before.result.slides.length);
+    expect(after.result.themeData).toBeUndefined();
+    expect(JSON.stringify(after.result)).not.toContain(`@${res.body.id}/`);
+    // .pptx fayli ishning oʻzida: rasmlari bilan yuklanadi (PDF shu fayldan yasaladi)
+    const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${after.files[0].id}`)));
+    expect(Object.keys(zip.files).filter((n) => /^ppt\/media\//.test(n)).length).toBeGreaterThan(0);
+    expect((await db.auditLog.findMany()).map((x) => x.action)).toContain("template.delete");
   }, 120_000);
+
+  it("nofaol (yashirilgan) shablonni ham oʻchirish mumkin; yoqish/oʻchirib qoʻyish alohida ishlaydi", async () => {
+    const admin = await client(env);
+    const res = await upload(admin, await makePptx(), "Yashirin.pptx").expect(201);
+    await settle(admin, res.body.id);
+    await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
+    await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: false }).expect(200);
+    // Nofaol qilish shablonni oʻchirmaydi
+    expect((await list(admin)).find((t) => t.id === res.body.id)).toMatchObject({ enabled: false });
+    expect(existsSync(path.join(env.FILES_DIR, "templates", res.body.id))).toBe(true);
+    await admin.delete(`/api/admin/templates/${res.body.id}`).expect(200);
+    expect((await list(admin)).map((t) => t.id)).not.toContain(res.body.id);
+    expect(existsSync(path.join(env.FILES_DIR, "templates", res.body.id))).toBe(false);
+  }, 60_000);
 
   it("yetarli slayd yoʻq: failed + xato matni; qayta urinish", async () => {
     const admin = await client(env);

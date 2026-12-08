@@ -21,3 +21,19 @@ export function StatusBadge({ template }: { template: Pick<AdminTemplateDto, "st
 }
 
 export const dateOf = (iso: string) => new Date(iso).toLocaleDateString("ru-RU");
+
+/** Oʻchirish oynasi matni: shablon butunlay oʻchadi; eski taqdimotlar fayllari qoladi. */
+export function DeleteNote({ name, usedBy }: { name: string; usedBy: number }) {
+  return (
+    <div className="mb-4 space-y-2" data-testid="delete-note">
+      <p>
+        <b>«{name}»</b> shabloni roʻyxatdan, bazadan va serverdagi fayllari (asl .pptx, rasmlar, previewlar) bilan butunlay oʻchiriladi. Bu amalni qaytarib boʻlmaydi.
+      </p>
+      {usedBy > 0 && (
+        <p className="text-sm text-muted">
+          U {usedBy} ta taqdimotda ishlatilgan: ularning .pptx va .pdf fayllari yuklab olinadi, saytda esa neytral dizaynda koʻrinadi.
+        </p>
+      )}
+    </div>
+  );
+}

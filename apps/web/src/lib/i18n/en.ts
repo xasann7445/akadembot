@@ -78,6 +78,7 @@ export const en: Dictionary = {
     price_changed: "The price changed. Check the new one and confirm again.",
     service_unavailable: "This service is not available yet.",
     safe_too_small: "The safe area is too small: width at least 80%, height at least 76%.",
+    template_in_use: "This template is used by a presentation that is queued or being prepared. Try again once it is ready.",
     no_templates: "There are no presentation designs yet. Try again once an administrator adds a template.",
     invalid_input: "Some of the data is invalid.",
     not_found: "Not found.",

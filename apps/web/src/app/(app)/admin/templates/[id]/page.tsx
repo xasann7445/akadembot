@@ -21,7 +21,7 @@ import { api, errorCode } from "@/lib/api";
 import { downloadFile, sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
-import { CATEGORY_OPTIONS, StatusBadge } from "@/components/admin/template-parts";
+import { CATEGORY_OPTIONS, DeleteNote, StatusBadge } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
@@ -34,6 +34,8 @@ export default function TemplatePage() {
   const { data: d, failed, reload } = useLoad<Detail>(`/admin/templates/${id}`);
   const { busy, error, run } = useAction(reload);
   const [remove, setRemove] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const refresh = useCallback(() => void reload(), [reload]);
 
   // Import tugaguncha holat avtomatik yangilanadi.
@@ -95,7 +97,7 @@ export default function TemplatePage() {
       <section className="card flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <h2 className="font-semibold">Shablonni oʻchirish</h2>
-          <p className="text-sm text-muted">Ishlatilgan shablon nofaol qilinadi, ishlatilmagani butunlay oʻchadi.</p>
+          <p className="text-sm text-muted">Shablon fayllari bilan butunlay oʻchadi. Faqat yashirish uchun «Nofaol qilish» tugmasidan foydalaning.</p>
         </div>
         <button type="button" disabled={busy || d.status === "processing"} className="btn border border-line text-red-600" data-testid="delete-template" onClick={() => setRemove(true)}>
           <Trash2 className="size-4" aria-hidden="true" /> Oʻchirish
@@ -103,31 +105,28 @@ export default function TemplatePage() {
       </section>
 
       <Modal open={remove} title="Shablonni oʻchirish" onClose={() => setRemove(false)}>
-        {d.usedBy > 0 ? (
-          <p className="mb-4">
-            <b>«{d.name}» shabloni {d.usedBy} ta ishda ishlatilgan.</b> U oʻchirilmaydi, balki nofaol qilinadi: saytda koʻrinmaydi, lekin eski taqdimotlar buzilmaydi.
-          </p>
-        ) : (
-          <p className="mb-4">«{d.name}» shabloni va uning fayllari butunlay oʻchiriladi. Bu amalni qaytarib boʻlmaydi.</p>
-        )}
+        <DeleteNote name={d.name} usedBy={d.usedBy} />
+        <ErrorNote code={deleteError} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn border border-line" onClick={() => setRemove(false)}>
             Bekor qilish
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={deleting}
             className="btn bg-red-600 text-white"
             data-testid="confirm-delete"
-            onClick={() =>
-              void run(async () => {
-                await api(`/admin/templates/${d.id}`, { method: "DELETE" });
-                if (d.usedBy === 0) router.push("/admin/templates");
-              }).then(() => setRemove(false))
-            }
+            onClick={() => {
+              setDeleting(true);
+              setDeleteError(null);
+              api(`/admin/templates/${d.id}`, { method: "DELETE" })
+                .then(() => router.push("/admin/templates"))
+                .catch((e: unknown) => setDeleteError(errorCode(e)))
+                .finally(() => setDeleting(false));
+            }}
           >
-            {busy && <Spinner />}
-            {d.usedBy > 0 ? "Nofaol qilish" : "Ha, oʻchirish"}
+            {deleting && <Spinner />}
+            Ha, butunlay oʻchirish
           </button>
         </div>
       </Modal>

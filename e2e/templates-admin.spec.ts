@@ -113,12 +113,23 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await user.getByRole("link", { name: "Yuklab olish .pptx" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pptx$/);
 
-  // 5. Admin oʻchiradi: ishlatilgan shablon nofaol boʻladi, wizardda yoʻqoladi
+  // 5. Admin oʻchiradi (tasdiqlash oynasi bilan): ishlatilgan shablon ham butunlay oʻchadi
+  const jobUrl = user.url();
   await row.getByRole("link", { name: /koʻrish va tahrirlash/ }).click();
   await page.getByTestId("delete-template").click();
+  await expect(page.getByRole("dialog")).toContainText("butunlay oʻchiriladi");
+  await expect(page.getByTestId("delete-note")).toContainText("1 ta taqdimotda ishlatilgan");
   await page.getByTestId("confirm-delete").click();
-  await expect(page.getByTestId("toggle-enabled")).toContainText("Faollashtirish");
+  await page.waitForURL(/\/admin\/templates$/);
+  await page.getByTestId("template-search").fill("E2E Shab");
+  await expect(page.getByTestId("template-row")).toHaveCount(0);
   expect(await names()).not.toContain("E2E Shablon");
+  // Eski taqdimot ochiladi (neytral dizaynda) va yuklab olinadi
+  await user.goto(jobUrl);
+  await expect(user.getByTestId("slide")).toHaveCount(12);
+  const again = user.waitForEvent("download");
+  await user.getByRole("link", { name: "Yuklab olish .pptx" }).click();
+  expect((await again).suggestedFilename()).toMatch(/\.pptx$/);
   await userCtx.close();
   expect(errors).toEqual([]);
 });

@@ -288,23 +288,27 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   });
 
   /**
-   * Oʻchirish. Shablon bilan yaratilgan ishlar bor boʻlsa — soft delete: shablon nofaol boʻladi (eski taqdimotlar buzilmasin).
-   * Ishlatilmagan boʻlsa butunlay oʻchadi.
+   * Oʻchirish: shablon butunlay oʻchadi (roʻyxat, baza, volume dagi fayllar), yoqilgan-yoqilmaganidan qatʼi nazar.
+   * Eski taqdimotlar: tayyor .pptx/.pdf fayllari ishning oʻzida saqlangan (oʻzgarmaydi); natijadagi dizayn nusxasi
+   * (`themeData`, oʻchadigan rasmlarga havola) olib tashlanadi — saytda neytral dizaynda koʻrinadi.
+   * Navbatdagi yoki tayyorlanayotgan ish shu shablonni ishlatayotgan boʻlsa, oʻchirilmaydi (409, sababi bilan).
    */
   admin.delete("/:id", async (req, res) => {
     const row = await find(req.params.id);
     if (row.status === "processing") throw new HttpError(409, "template_busy");
     const usedBy = await templateUsage(db, row.slug);
-    if (usedBy > 0) {
-      await db.template.update({ where: { id: row.id }, data: { enabled: false } });
-      await audit(db, req.user!.id, "template.softdelete", row.id, { slug: row.slug, name: row.name, usedBy });
-      res.json({ ok: true, usedBy, softDeleted: true });
-      return;
-    }
-    await db.template.delete({ where: { id: row.id } });
+    const deleted = await db.$transaction(async (tx) => {
+      // Ish yaratish shu tranzaksiyadan keyin shablonni topa olmaydi; hozir navbatda/jarayonda turganlari tekshiriladi.
+      const active = await tx.job.count({ where: { service: "presentation", status: { in: ["QUEUED", "PROCESSING"] }, input: { path: ["template"], equals: row.slug } } });
+      if (active > 0) return active;
+      await tx.$executeRaw`UPDATE "Job" SET "result" = "result" - 'themeData' WHERE "service" = 'presentation' AND "result" -> 'themeData' IS NOT NULL AND ("input"->>'template' = ${row.slug} OR "result"->'themeData'->>'id' = ${row.slug})`;
+      await tx.template.delete({ where: { id: row.id } });
+      return 0;
+    });
+    if (deleted > 0) throw new HttpError(409, "template_in_use");
     await templates.remove(row.id);
     await audit(db, req.user!.id, "template.delete", row.id, { slug: row.slug, name: row.name, usedBy });
-    res.json({ ok: true, usedBy, softDeleted: false });
+    res.json({ ok: true, usedBy });
   });
 
   router.use("/admin/templates", admin);

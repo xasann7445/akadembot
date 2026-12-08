@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { sendFile } from "@/lib/upload";
 import { useLoad } from "@/lib/use-load";
 import { ActionError, useAction } from "@/components/admin/common";
-import { CATEGORY_OPTIONS, StatusBadge, categoryLabel, dateOf } from "@/components/admin/template-parts";
+import { CATEGORY_OPTIONS, DeleteNote, StatusBadge, categoryLabel, dateOf } from "@/components/admin/template-parts";
 import { Modal } from "@/components/modal";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
@@ -200,20 +200,15 @@ export default function TemplatesAdmin() {
       </section>
 
       <Modal open={remove !== null} title="Shablonni oʻchirish" onClose={() => setRemove(null)}>
-        {remove && remove.usedBy > 0 ? (
-          <p className="mb-4">
-            <b>«{remove.name}» shabloni {remove.usedBy} ta ishda ishlatilgan.</b> Shablon oʻchirilmaydi, balki nofaol qilinadi: saytda koʻrinmaydi, lekin oldin yaratilgan taqdimotlar buzilmaydi.
-          </p>
-        ) : (
-          <p className="mb-4">«{remove?.name}» shabloni va uning fayllari butunlay oʻchiriladi (hech qaysi ishda ishlatilmagan). Bu amalni qaytarib boʻlmaydi.</p>
-        )}
+        <DeleteNote name={remove?.name ?? ""} usedBy={remove?.usedBy ?? 0} />
+        {remove && <ErrorNote code={error} />}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn border border-line" onClick={() => setRemove(null)}>
             Bekor qilish
           </button>
-          <button type="button" disabled={busy} className="btn bg-red-600 text-white" data-testid="confirm-delete" onClick={() => void run(() => api(`/admin/templates/${remove!.id}`, { method: "DELETE" })).then(() => setRemove(null))}>
+          <button type="button" disabled={busy} className="btn bg-red-600 text-white" data-testid="confirm-delete" onClick={() => void run(() => api(`/admin/templates/${remove!.id}`, { method: "DELETE" })).then((ok) => ok && setRemove(null))}>
             {busy && <Spinner />}
-            {remove && remove.usedBy > 0 ? "Nofaol qilish" : "Ha, oʻchirish"}
+            Ha, butunlay oʻchirish
           </button>
         </div>
       </Modal>

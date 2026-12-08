@@ -160,11 +160,9 @@ export function createTemplates(db: Db, env: Env) {
       for (const { id } of rows) void enqueue(id);
     },
 
-    /** `keepAssets`: shu shablon bilan yaratilgan ishlar bor, shuning uchun bezak rasmlari qoladi. */
-    async remove(id: string, keepAssets = false) {
-      if (!keepAssets) return rm(dir(id), { recursive: true, force: true });
-      await rm(path.join(dir(id), "source.pptx"), { force: true });
-      await rm(path.join(dir(id), "previews"), { recursive: true, force: true });
+    /** Shablon papkasini (asl .pptx, bezak rasmlari, previewlar) volume dan butunlay oʻchiradi. */
+    async remove(id: string) {
+      await rm(dir(id), { recursive: true, force: true });
     },
 
     /** Yuklangan shablon fayli (asset yoki preview) yoʻli; yoʻl chiqib ketmaydi. */
