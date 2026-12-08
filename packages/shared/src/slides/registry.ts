@@ -986,7 +986,7 @@ const defs: SlideDef[] = [
       ["FF5F56", "FFBD2E", "27C93F"].forEach((c, i) => k.ellipse({ x: cb!.x + 0.2 + i * 0.25, y: cb!.y + (bar - 0.15) / 2 + 0.05, w: 0.15, h: 0.15 }, c));
       k.text([S(d.language)], { x: cb!.x + cb!.w - 2.2, y: cb!.y + 0.02, w: 2, h: bar }, { max: 14, min: 10, color: "9AA4BF", align: "right", valign: "middle", mono: true, label: "lang" });
       const lines = S(d.code).split("\n");
-      k.text(lines.map((l) => l.replace(/ /g, " ") || " "), inset({ ...cb!, y: cb!.y + bar, h: cb!.h - bar }, 0.3, 0.15), { max: 18, min: 11, color: "E6E9F2", mono: true, label: "code" });
+      k.text(lines.map((l) => l.replace(/ /g, "\u00A0") || "\u00A0"), inset({ ...cb!, y: cb!.y + bar, h: cb!.h - bar }, 0.3, 0.15), { max: 18, min: 11, color: "E6E9F2", mono: true, label: "code" });
       if (exp && eb) noteBox(k, eb, exp);
     },
     toList: (d) => ({ title: S(d.title), bullets: [S(d.explanation), ...S(d.code).split("\n").slice(0, 4)].filter(Boolean) }),

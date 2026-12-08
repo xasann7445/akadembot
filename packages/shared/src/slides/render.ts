@@ -1,7 +1,7 @@
 import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
 import { isHex, mix, readableOn } from "./color.js";
-import { checkField, textsOf, type FieldIssue } from "./fields.js";
+import { checkField, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
 import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
 
@@ -134,6 +134,10 @@ export interface SlideCheck {
 const LEFTOVER = /\{\{|\}\}|\{%|%\}/;
 const CYRILLIC = /[Ѐ-ӿ]/;
 
+const TECH = new Set(["formula", "symbol", "math", "code", "language"]);
+const proseOf = (v: unknown, key = ""): string[] =>
+  TECH.has(key) ? [] : typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap((x) => proseOf(x)) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => proseOf(x, k)) : [];
+
 /** Slayd maʼlumotini registry boʻyicha tekshiradi: limitlar, tuzilma, {{...}} qoldigʻi, yozuv (lotin/kirill). */
 export function checkSlide(kind: SlideKind, data: unknown, options: { latin?: boolean } = {}): SlideCheck {
   const def = SLIDE_DEFS[kind];
@@ -141,10 +145,11 @@ export function checkSlide(kind: SlideKind, data: unknown, options: { latin?: bo
   const value = (r.value ?? {}) as SlideValues;
   const issues = [...r.issues];
   if (r.issues.every((i) => i.code !== "missing" && i.code !== "type")) issues.push(...(def.check?.(value) ?? []));
-  const texts = textsOf(value);
+  // LaTeX va kod maydonlarida {{ }} va lotin belgilar tabiiy: ular tekshirilmaydi.
+  const texts = proseOf(value);
   if (texts.some((t) => LEFTOVER.test(t))) issues.push({ path: "(text)", code: "type", message: "contains template markers like {{ }}" });
   // Formula va kod lotincha boʻladi: ular kirillga tekshirilmaydi.
-  if (options.latin && kind !== "code" && texts.some((t) => CYRILLIC.test(t) && !t.startsWith("\\"))) issues.push({ path: "(text)", code: "type", message: "contains Cyrillic letters; write only in the requested Latin script" });
+  if (options.latin && texts.some((t) => CYRILLIC.test(t))) issues.push({ path: "(text)", code: "type", message: "contains Cyrillic letters; write only in the requested Latin script" });
   return { value, issues };
 }
 

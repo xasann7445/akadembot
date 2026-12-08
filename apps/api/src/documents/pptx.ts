@@ -46,6 +46,12 @@ function assetData(asset: string): string | null {
   }
 }
 
+/** SVG (koʻrish) uchun: bezak rasmi data: URL koʻrinishida. */
+export const assetDataUrl = (asset: string): string | null => {
+  const data = assetData(asset);
+  return data ? `data:${data}` : null;
+};
+
 export interface SlideImage {
   data: Buffer;
   type: "png" | "jpeg";

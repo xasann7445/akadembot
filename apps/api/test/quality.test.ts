@@ -143,11 +143,9 @@ describe("taqdimotning doimiy sarlavhalari", () => {
       text: (r) => mock.text(r),
       async json(r) {
         const { value, usage } = await mock.json(r);
-        const deck = value as unknown as { agendaTitle: string; thanks: string; agenda: string[]; slides: { title: string }[] };
-        deck.agendaTitle = "Outline";
-        deck.thanks = "Thank you";
-        deck.agenda = ["1‑‑ Birinchi", "• Ikkinchi"];
-        deck.slides.at(-1)!.title = "Conclusion and future";
+        const deck = value as unknown as { slides: { type: string; data: Record<string, unknown> }[] };
+        deck.slides.find((s) => s.type === "plan")!.data = { title: "Outline", items: ["1‑‑ Birinchi", "• Ikkinchi", "Uchinchi"] };
+        deck.slides.find((s) => s.type === "summary")!.data.title = "Conclusion and future";
         return { value, usage };
       },
     };
@@ -156,9 +154,9 @@ describe("taqdimotning doimiy sarlavhalari", () => {
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "title-key-0001" }).expect(201)).body;
     await processNextJob({ db, env, ai: english });
     const { result, words } = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
-    expect(result.slides[1]).toMatchObject({ title: agenda, bullets: ["Birinchi", "Ikkinchi"] });
-    expect(result.slides.at(-2)).toMatchObject({ layout: "conclusion", title: conclusion });
-    expect(result.slides.at(-1).title).toBe(thanks);
+    expect(result.slides[1]).toMatchObject({ kind: "plan", data: { title: agenda, items: ["Birinchi", "Ikkinchi", "Uchinchi"] } });
+    expect(result.slides.at(-2)).toMatchObject({ kind: "summary", data: { title: conclusion } });
+    expect(result.slides.at(-1).data.title).toBe(thanks);
     expect(words).toBeNull();
   });
 });

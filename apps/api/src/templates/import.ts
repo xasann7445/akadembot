@@ -701,8 +701,8 @@ export interface ImportOptions {
   assetRef: (file: string) => string;
   /** Preview fayl raqami (1..3) → URL */
   previewUrl: (n: number) => string;
-  /** Dizayn olinadigan namuna slaydlar (0 dan); berilmasa avtomatik tanlanadi */
-  roles?: Partial<PickedRoles>;
+  /** Fon olinadigan slaydlar (0 dan); berilmasa titul = 1-slayd, kontent = 2-slayd */
+  roles?: Partial<Pick<PickedRoles, "cover" | "content">>;
 }
 
 /** Titul, kontent va yakun dizayni qaysi namuna slayddan olingani (0 dan). */
@@ -818,16 +818,12 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
     infos.push(await readSlide(zip, sp, theme, i + 1, masterBg));
   }
 
-  // Rollar: titul = 1-slayd, yakun = oxirgisi, kontent = kontent zonasiga eng kam kiradigan matnli slayd.
-  const intrusion = (info: SlideInfo) => info.deco.filter((e) => !isBackground(e)).reduce((s, e) => s + overlap(e, ZONE) * e.w * e.h, 0);
-  const middle = infos.slice(1, -1).filter((s) => s.raws.filter((r) => r.text).length >= 2);
-  const autoContent = (middle.length ? middle : infos.slice(1, -1).length ? infos.slice(1, -1) : [infos[1]!]).sort((a, b) => intrusion(a) - intrusion(b))[0]!;
-  const autoClosing = infos.length > 2 ? infos.at(-1)! : infos[0]!;
-  // Admin namuna slaydni qoʻlda tanlagan boʻlsa, dizayn shu slayddan olinadi.
+  // Rollar: shablon faqat fon beradi — titul = 1-slayd, kontent = 2-slayd (admin boshqasini tanlashi mumkin).
+  // Rahmat slaydi titul fonida chiziladi.
   const chosen = (index: number | undefined, auto: SlideInfo) => (index !== undefined && infos[index] ? infos[index]! : auto);
   const coverInfo = chosen(options.roles?.cover, infos[0]!);
-  const contentInfo = chosen(options.roles?.content, autoContent);
-  const closingInfo = chosen(options.roles?.closing, autoClosing);
+  const contentInfo = chosen(options.roles?.content, infos[1]!);
+  const closingInfo = coverInfo;
   const picked: PickedRoles = { cover: infos.indexOf(coverInfo), content: infos.indexOf(contentInfo), closing: infos.indexOf(closingInfo) };
 
   const role = async (info: SlideInfo, mode: "top" | "big", clip: boolean): Promise<PremiumRole> => {

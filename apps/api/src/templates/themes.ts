@@ -1,5 +1,5 @@
 import type { Template } from "@prisma/client";
-import { PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type TemplateCategory, type TemplateDto } from "@akadembot/shared";
+import { PREMIUM_THEMES, findDeckTheme, type AdminTemplateDto, type DeckTheme, type StoredTemplateDesign, type TemplateCategory, type TemplateDto } from "@akadembot/shared";
 import type { Db } from "../db.js";
 
 type Tier = "standard" | "premium";
@@ -61,15 +61,24 @@ export async function ensureBuiltins(db: Db): Promise<void> {
 
 const L3 = (name: string) => ({ uz: name, ru: name, en: name });
 
-/** Qatordan dizayn: git dagi shablon koddan, yuklangan shablon bazadagi JSON dan. */
+/** Admin saqlagan sozlamalar (ranglar, xavfsiz hudud) dizaynga qoʻshiladi. */
+export const storedDesign = (row: Template): StoredTemplateDesign => (row.design && typeof row.design === "object" ? (row.design as StoredTemplateDesign) : {});
+
+function withDesign(theme: DeckTheme, row: Template): DeckTheme {
+  const s = storedDesign(row);
+  const design = Object.fromEntries(Object.entries({ safe: s.safe, coverSafe: s.coverSafe, text: s.text, title: s.title, accent: s.accent }).filter(([, v]) => v !== undefined));
+  return Object.keys(design).length ? { ...theme, design: { ...theme.design, ...design } } : theme;
+}
+
+/** Qatordan dizayn: git dagi shablon koddan, yuklangan shablon bazadagi JSON dan; ustiga admin sozlamalari. */
 export function themeOf(row: Template): DeckTheme | null {
   if (row.builtin) {
     const theme = BUILTINS.find((b) => b.theme.id === row.slug)?.theme;
-    return theme ?? null;
+    return theme ? withDesign(theme, row) : null;
   }
   if (!row.theme) return null;
   const theme = row.theme as unknown as DeckTheme;
-  return { ...theme, id: row.slug, name: L3(row.name) };
+  return withDesign({ ...theme, id: row.slug, name: L3(row.name) }, row);
 }
 
 /** Saytda koʻrinadigan (tayyor va yoqilgan) shablonlar, tartib boʻyicha. */
@@ -95,7 +104,8 @@ export async function findTheme(db: Db, slug: string): Promise<{ theme: DeckThem
   const row = await db.template.findUnique({ where: { slug } });
   if (row && row.status === "ready") {
     const theme = themeOf(row);
-    if (theme) return { theme, dynamic: !row.builtin };
+    // Git dagi shablon ham admin sozlamasi bilan oʻzgargan boʻlsa dizayn ish natijasiga yoziladi.
+    if (theme) return { theme, dynamic: !row.builtin || theme !== BUILTINS.find((b) => b.theme.id === row.slug)?.theme };
   }
   return { theme: findDeckTheme(slug), dynamic: false };
 }

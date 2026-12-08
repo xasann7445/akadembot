@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import pptxModule from "pptxgenjs";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PREMIUM_THEMES, SLIDE_TYPES, type AdminTemplateDetailDto, type AdminTemplateDto, type SlideData } from "@akadembot/shared";
+import { MIN_SAFE, PREMIUM_THEMES, SLIDE_KINDS, type AdminTemplateDetailDto, type AdminTemplateDto, type TypedDeck } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
@@ -44,7 +44,16 @@ async function ready(admin: Admin, id: string) {
   await vi.waitFor(async () => expect((await detail(admin, id)).status).toBe("ready"), { timeout: 60_000, interval: 300 });
   return detail(admin, id);
 }
-const putLayouts = (admin: Admin, id: string, layouts: unknown) => admin.put(`/api/admin/templates/${id}/layouts`).send({ layouts });
+const putDesign = (admin: Admin, id: string, design: object) => admin.put(`/api/admin/templates/${id}/design`).send(design);
+
+/** Canva uslubi: faqat fonlar — 1-slayd titul, 2-slayd oddiy fon. */
+async function backgroundsPptx(): Promise<Buffer> {
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  pptx.addSlide().background = { color: "0B3D2E" };
+  pptx.addSlide().background = { color: "F4F1EA" };
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+}
 
 const rich = async () => {
   const me = await client(env, "oddiy");
@@ -88,13 +97,12 @@ describe("Admin: roʻyxat, filtr, pagination", () => {
     await admin.get("/api/admin/templates?category=yoq").expect(400);
     await admin.get("/api/admin/templates?page=0").expect(400);
 
-    // Har bir ichki shablonda 7 tur va hisoblangan limitlar bor
+    // Ichki shablon: dizayn va amaldagi xavfsiz hudud
     const d = await detail(admin, first.id);
-    expect(d.layouts.map((l) => l.slideType)).toEqual([...SLIDE_TYPES]);
-    expect(d.missingRequired).toEqual([]);
     expect(d.theme?.id).toBe(first.slug);
-    expect(d.layouts.find((l) => l.slideType === "content")!.placeholders.bullets!.maxChars).toBeGreaterThan(20);
-    expect(await db.templateSlideLayout.count()).toBeGreaterThanOrEqual(SLIDE_TYPES.length);
+    expect(d.design).toEqual({});
+    expect(d.effective.safe.w).toBeGreaterThanOrEqual(MIN_SAFE.w);
+    expect(d.effective.text).toMatch(/^[0-9A-F]{6}$/);
   }, 60_000);
 
   it("wizard roʻyxatida kategoriya va tavsif bor, faqat faollar", async () => {
@@ -109,101 +117,85 @@ describe("Admin: roʻyxat, filtr, pagination", () => {
   }, 30_000);
 });
 
-describe("Admin: yuklash, tahlil, turlarni biriktirish", () => {
-  it("{{...}} belgilar topiladi, turlar taxmin qilinadi, limitlar hisoblanadi; majburiy turlarsiz faollashmaydi", async () => {
+describe("Admin: yuklash, fon slaydlari, dizayn", () => {
+  it("faqat fonli (Canva) fayl: titul = 1-slayd, kontent = 2-slayd; darhol faollashadi va taqdimot yasaladi", async () => {
     const admin = await client(env);
-    const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx", { category: "business", description: "Biznes uslubi", tier: "premium" }).expect(201);
+    const res = await upload(admin, await backgroundsPptx(), "Belgili shablon.pptx", { category: "business", description: "Biznes uslubi", tier: "premium" }).expect(201);
     expect(res.body).toMatchObject({ category: "business", description: "Biznes uslubi", status: "processing", enabled: false });
     const d = await ready(admin, res.body.id);
-
-    expect(d.slides).toHaveLength(5);
-    expect(d.slides[1]).toMatchObject({ guess: "content", markers: ["title", "bullets"] });
-    expect(d.slides[2]).toMatchObject({ guess: "two_column", markers: ["title", "left", "right"] });
-    expect(d.slides[3]!.guess).toBe("quote");
-    expect(d.slides[0]!.guess).toBe("title");
-    expect(d.slides[4]!.guess).toBe("thanks");
-    expect(d.slides[1]!.shapes[0]).toMatchObject({ text: "{{title}}", size: 28 });
-    expect(d.slides[1]!.shapes[0]!.w).toBeGreaterThan(5);
-
-    expect(d.layouts.map((l) => l.slideType)).toEqual([...SLIDE_TYPES]);
-    // Belgi bilan topilgan slaydlar shu turga biriktirilgan
-    const at = (type: string) => d.layouts.find((l) => l.slideType === type)!.slideIndex;
-    expect([at("content"), at("two_column"), at("quote")]).toEqual([1, 2, 3]);
-    expect(d.layouts.find((l) => l.slideType === "content")!.placeholders.bullets).toMatchObject({ minFontSize: 14 });
-
-    // Majburiy tur yoʻq: faollashtirib boʻlmaydi
-    const without = d.layouts.filter((l) => l.slideType !== "conclusion");
-    await putLayouts(admin, d.id, without).expect(200);
-    const incomplete = await detail(admin, d.id);
-    expect(incomplete.missingRequired).toEqual(["conclusion"]);
-    expect((await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(409)).body.error).toBe("template_layouts_incomplete");
-    await putLayouts(admin, d.id, d.layouts).expect(200);
+    expect(d.slides).toHaveLength(2);
+    expect(d.roles).toEqual({ cover: 0, content: 1 });
+    expect(d.theme!.premium!.cover.bg).toBe("0B3D2E");
+    expect(d.theme!.premium!.content.bg).toBe("F4F1EA");
     await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(200);
-    // Yoqilgan shablonda majburiy turni olib tashlab boʻlmaydi
-    expect((await putLayouts(admin, d.id, without).expect(409)).body.error).toBe("template_layouts_incomplete");
-  }, 90_000);
 
-  it("limitlarni tahrirlash: yangi limit AI ga promptda koʻrinadi va natijada ushlanadi; olib tashlangan tur ishlatilmaydi", async () => {
+    const job = await generate(await rich());
+    expect(job.status).toBe("done");
+    const deck = job.result as TypedDeck;
+    expect(deck.themeData?.premium?.cover.bg).toBe("0B3D2E");
+    expect(deck.slides.at(-1)!.kind).toBe("thanks");
+  }, 120_000);
+
+  it("ranglar va xavfsiz hudud: saqlanadi, chegaralanadi, taqdimotga va namunaga tushadi; null avtomatikka qaytaradi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx", { tier: "premium" }).expect(201);
     const d = await ready(admin, res.body.id);
-    const layouts = d.layouts
-      .filter((l) => l.slideType !== "quote" && l.slideType !== "table")
-      .map((l) => (l.slideType === "content" ? { ...l, placeholders: { ...l.placeholders, bullets: { ...l.placeholders.bullets, maxChars: 40, minItems: 3, maxItems: 3 } } } : l));
-    await putLayouts(admin, d.id, layouts).expect(200);
-    const saved = await detail(admin, d.id);
-    expect(saved.layouts.find((l) => l.slideType === "content")!.placeholders.bullets).toMatchObject({ maxChars: 40, maxItems: 3 });
-    // Notoʻgʻri qiymatlar chegaralanadi (minFontSize 14 dan past boʻlmaydi)
-    const wild = d.layouts.map((l) => (l.slideType === "title" ? { ...l, placeholders: { ...l.placeholders, title: { ...l.placeholders.title, minFontSize: 2, maxChars: 99_999 } } } : l));
-    await putLayouts(admin, d.id, wild).expect(200);
-    const clamped = (await detail(admin, d.id)).layouts.find((l) => l.slideType === "title")!.placeholders.title!;
-    expect([clamped.minFontSize, clamped.maxChars]).toEqual([14, 2000]);
-    await putLayouts(admin, d.id, layouts).expect(200);
-    await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(200);
+    // Belgilar tahlilda koʻrinadi
+    expect(d.slides[1]).toMatchObject({ markers: ["title", "bullets"] });
 
-    const me = await rich();
-    const job = await generate(me);
+    const out = (await putDesign(admin, d.id, { text: "#123456", title: "aa0000", accent: "00AA00", safe: { x: 2, y: 2, w: 40, h: 40 } }).expect(200)).body as AdminTemplateDetailDto;
+    expect(out.design).toMatchObject({ text: "123456", title: "AA0000", accent: "00AA00" });
+    // Minimal oʻlchamdan kichik hudud kattalashtiriladi
+    expect(out.effective.safe).toMatchObject({ w: MIN_SAFE.w, h: MIN_SAFE.h });
+    expect(out.effective.text).toBe("123456");
+    await putDesign(admin, d.id, { text: "qizil" }).expect(400);
+    await putDesign(admin, d.id, { safe: { x: 0, y: 0, w: 120, h: 50 } }).expect(400);
+
+    const svg = (await download(admin.get(`/api/admin/templates/${d.id}/sample?kind=cards_3`))).toString("utf8");
+    expect(svg).toMatch(/^<svg/);
+    expect(svg).toContain("#AA0000");
+    await admin.get(`/api/admin/templates/${d.id}/sample?kind=poster`).expect(400);
+
+    await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(200);
+    const job = await generate(await rich());
     expect(job.status).toBe("done");
-    const slides = job.result.slides as SlideData[];
-    const body = slides.filter((s) => s.layout === "bullets");
-    expect(body.length).toBeGreaterThan(2);
-    for (const s of body) {
-      expect(s.bullets.length).toBeLessThanOrEqual(3);
-      for (const b of s.bullets) expect(b.length).toBeLessThanOrEqual(40);
-    }
-    expect(slides.some((s) => s.layout === "quote" || s.layout === "comparison")).toBe(false);
-    expect(slides.some((s) => s.layout === "twoColumns")).toBe(true);
-    const prompts = (await db.apiUsage.findMany({ where: { purpose: "presentation.deck" } })).length;
-    expect(prompts).toBeGreaterThan(0);
+    expect((job.result as TypedDeck).themeData?.design).toMatchObject({ text: "123456", accent: "00AA00" });
+
+    const reset = (await putDesign(admin, d.id, { text: null, title: null, accent: null, safe: null }).expect(200)).body as AdminTemplateDetailDto;
+    expect(reset.design).toEqual({});
+    expect(await db.auditLog.count({ where: { action: "template.design" } })).toBe(2);
   }, 120_000);
 
-  it("namuna slayd oʻzgarsa dizayn qayta import qilinadi; yaroqsiz raqam va takror tur rad etiladi", async () => {
+  it("fon slaydi oʻzgarsa qayta import qilinadi; yaroqsiz raqam rad etiladi; ichki shablonda slayd tanlanmaydi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx").expect(201);
     const d = await ready(admin, res.body.id);
-    const next = d.layouts.map((l) => (l.slideType === "title" ? { ...l, slideIndex: 4 } : l));
-    const out = (await putLayouts(admin, d.id, next).expect(200)).body;
+    expect(d.roles).toEqual({ cover: 0, content: 1 });
+    const out = (await putDesign(admin, d.id, { coverSlide: 4, contentSlide: 2 }).expect(200)).body;
     expect(out.status).toBe("processing");
     const again = await ready(admin, d.id);
-    expect(again.layouts.find((l) => l.slideType === "title")!.slideIndex).toBe(4);
-    expect((await db.template.findUniqueOrThrow({ where: { id: d.id } })).analysis).toMatchObject({ picked: { cover: 4 } });
-
-    await putLayouts(admin, d.id, again.layouts.map((l) => (l.slideType === "content" ? { ...l, slideIndex: 99 } : l))).expect(400);
-    await putLayouts(admin, d.id, [...again.layouts, again.layouts[0]]).expect(400);
-    await putLayouts(admin, d.id, [{ slideType: "poster", slideIndex: 0, placeholders: {} }]).expect(400);
+    expect(again.roles).toEqual({ cover: 4, content: 2 });
+    expect(again.design).toMatchObject({ coverSlide: 4, contentSlide: 2 });
+    await putDesign(admin, d.id, { contentSlide: 99 }).expect(400);
+    const builtin = ((await admin.get("/api/admin/templates").expect(200)).body.items as AdminTemplateDto[]).find((t) => t.builtin)!;
+    await putDesign(admin, builtin.id, { coverSlide: 1 }).expect(400);
+    // Ichki shablonning ranglari esa oʻzgaradi
+    expect(((await putDesign(admin, builtin.id, { accent: "FF8800" }).expect(200)).body as AdminTemplateDetailDto).effective.accent).toBe("FF8800");
   }, 120_000);
 
-  it("faylni almashtirish: qayta tahlil, turlar tiklanadi, shablon yashiriladi", async () => {
+  it("faylni almashtirish: qayta tahlil, ranglar qoladi, fon slaydlari unutiladi, shablon yashiriladi", async () => {
     const admin = await client(env);
     const res = await upload(admin, await markedPptx(), "Belgili shablon.pptx").expect(201);
     const d = await ready(admin, res.body.id);
     await admin.patch(`/api/admin/templates/${d.id}`).send({ enabled: true }).expect(200);
-    await putLayouts(admin, d.id, d.layouts.filter((l) => l.slideType !== "quote")).expect(200);
+    await putDesign(admin, d.id, { accent: "00AA00", contentSlide: 3 }).expect(200);
+    await ready(admin, d.id);
 
     const replaced = await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", await markedPptx(), "yangi.pptx").expect(200);
     expect(replaced.body).toMatchObject({ status: "processing", enabled: false });
     const fresh = await ready(admin, d.id);
-    expect(fresh.layouts.map((l) => l.slideType)).toEqual([...SLIDE_TYPES]);
+    expect(fresh.design).toEqual({ accent: "00AA00" });
+    expect(fresh.roles).toEqual({ cover: 0, content: 1 });
     expect(fresh.enabled).toBe(false);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", Buffer.from("zip emas"), "buzuq.pptx").expect(400);
     await admin.put(`/api/admin/templates/${d.id}/file`).attach("file", await markedPptx(), "rasm.png").expect(400);
@@ -217,9 +209,9 @@ describe("Admin: yuklash, tahlil, turlarni biriktirish", () => {
     const file = await download(admin.post(`/api/admin/templates/${builtin.id}/test`).send({}));
     const zip = await JSZip.loadAsync(file);
     const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
-    expect(slides).toHaveLength(SLIDE_TYPES.length);
+    expect(slides).toHaveLength(SLIDE_KINDS.length - 1);
     const xml = (await Promise.all(slides.map((f) => zip.file(f)!.async("string")))).join("");
-    expect(xml).not.toMatch(/\{\{|\}\}/);
+    expect(xml).not.toMatch(/\{\{title|\{\{bullets/);
     expect(xml).toContain("Orol dengizi");
 
     const res = await upload(admin, await markedPptx()).expect(201);
@@ -245,7 +237,8 @@ describe("Admin: yuklash, tahlil, turlarni biriktirish", () => {
     const user = await client(env, "oddiy");
     const row = (await admin.get("/api/admin/templates").expect(200)).body.items[0] as AdminTemplateDto;
     await user.get(`/api/admin/templates/${row.id}`).expect(403);
-    await user.put(`/api/admin/templates/${row.id}/layouts`).send({ layouts: [] }).expect(403);
+    await user.put(`/api/admin/templates/${row.id}/design`).send({}).expect(403);
+    await user.get(`/api/admin/templates/${row.id}/sample`).expect(403);
     await user.put(`/api/admin/templates/${row.id}/file`).send({}).expect(403);
     await user.post(`/api/admin/templates/${row.id}/test`).send({}).expect(403);
     await user.post(`/api/admin/templates/${row.id}/reanalyze`).send({}).expect(403);

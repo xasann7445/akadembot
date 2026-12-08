@@ -116,9 +116,15 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
   for (const s of rest) {
     if (s.kind === "plan") {
       // Reja: foydalanuvchi yozgani, aks holda AI bandlari, ular ham boʻlmasa slayd sarlavhalari.
-      const items = input.outline.length ? input.outline : Array.isArray(s.data.items) && s.data.items.length >= 3 ? (s.data.items as string[]) : bodyTitles;
+      const ai = Array.isArray(s.data.items) ? (s.data.items as string[]).map(cleanItem).filter(Boolean) : [];
+      const items = input.outline.length ? input.outline : ai.length >= 3 ? ai : bodyTitles;
       const data = clampValue(fieldsOf("plan"), { title: labels?.agenda ?? s.data.title ?? "Reja", items }) as SlideValues;
       if ((data.items as string[]).length >= 3) slides.push({ ...s, data });
+      continue;
+    }
+    // Doimiy sarlavha koddagi lugʻatdan (AI tarjimasiga bogʻliq emas).
+    if (s.kind === "summary" && labels) {
+      slides.push({ ...s, data: { ...s.data, title: labels.conclusion } });
       continue;
     }
     slides.push(s);

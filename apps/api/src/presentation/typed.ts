@@ -87,16 +87,19 @@ export function deckRules(): string {
   ].join("\n");
 }
 
+/** Foydalanuvchi matni teg ichidan "chiqib ketmasin": <topic>, <source> teglari olib tashlanadi. */
+export const fenced = (text: string): string => text.replace(/<\/?\s*(topic|source)\s*>/gi, " ").trim();
+
 export function deckPrompt(input: DeckInput): string {
   const body = bodyCount(input);
   const order = [`"title"`, input.withAgenda ? `"plan"` : "", `${body} content slides`, `"summary"`].filter(Boolean).join(", then ");
   return [
     `Create a presentation about the topic below.`,
-    `<topic>${input.topic}</topic>`,
-    input.subject ? `School subject: <topic>${input.subject}</topic>` : "",
+    `<topic>${fenced(input.topic)}</topic>`,
+    input.subject ? `School subject: <topic>${fenced(input.subject)}</topic>` : "",
     `Return exactly ${body + 2 + (input.withAgenda ? 1 : 0)} slides in this order: ${order}. A thank-you slide is added automatically: do not include it.`,
     input.outline.length
-      ? `The plan is given by the user; the "plan" items are exactly these lines and the content slides follow them in order:\n<source>${input.outline.join("\n")}</source>`
+      ? `The plan is given by the user; the "plan" items are exactly these lines and the content slides follow them in order:\n<source>${fenced(input.outline.join("\n"))}</source>`
       : input.withAgenda
         ? `Organise the content into ${input.chapters} parts; the "plan" items name them in order.`
         : "Choose a logical structure yourself.",
@@ -189,7 +192,7 @@ export function review(raw: RawSlide[], input: DeckInput, options: CheckOptions)
 
 export function repairPrompt(input: DeckInput, r: Review): string {
   const lines = [
-    `The presentation about <topic>${input.topic}</topic> has problems. Fix them and keep the content and language.`,
+    `The presentation about <topic>${fenced(input.topic)}</topic> has problems. Fix them and keep the content and language.`,
     "Return in \"fixes\" only the corrected slides with their \"index\" (whole slide: type, data, notes). Keep the type unless the problem is about the type; if a type cannot be fixed, choose another content type from the catalog.",
   ];
   for (const p of r.problems) lines.push(`\nSlide ${p.index} (${r.slides[p.index]!.type}): ${p.issues.join("; ")}\nCurrent: ${JSON.stringify({ type: r.slides[p.index]!.type, data: r.slides[p.index]!.data })}`);

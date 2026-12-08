@@ -543,27 +543,11 @@ model Template {
   category     String?
   /// Yuklangan fayl tahlili: slaydlar, {{...}} belgilar, taxmin qilingan turlar
   analysis     Json?
+  /// Admin sozlamalari: { text, title, accent, safe, coverSafe, coverSlide, contentSlide } (yoʻq qiymat avtomatik)
+  design       Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  layouts      TemplateSlideLayout[]
 
   @@index([tier, position])
   @@index([category])
-}
-
-/// Shablonning har bir slayd turi: dizayn olinadigan namuna slayd raqami va maydon limitlari.
-model TemplateSlideLayout {
-  id           String   @id @default(cuid())
-  templateId   String
-  template     Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  /// title | content | two_column | table | quote | conclusion | thanks
-  slideType    String
-  /// Fayldagi namuna slayd raqami (0 dan)
-  slideIndex   Int      @default(0)
-  /// { maydon: { maxChars, maxLines, maxItems, minItems, minFontSize, fontSize, width, height } }
-  placeholders Json
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@unique([templateId, slideType])
 }

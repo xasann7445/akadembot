@@ -4,7 +4,7 @@ import { fitSize, type Box, type ChartSpec, type DeckElement } from "../deck.js"
  * Diagrammani oddiy shakllarga yoyadi (brauzerdagi preview va shablon rasmi uchun).
  * .pptx da esa haqiqiy diagramma yoziladi (foydalanuvchi PowerPoint da tahrirlay oladi).
  */
-const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString("ru-RU").replace(/ /g, " ") : String(Math.round(v * 100) / 100).replace(".", ","));
+const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString("ru-RU").replace(/[\u00A0\u202F]/g, " ") : String(Math.round(v * 100) / 100).replace(".", ","));
 
 export function expandChart(box: Box, c: ChartSpec): DeckElement[] {
   const out: DeckElement[] = [];

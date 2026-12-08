@@ -1,11 +1,10 @@
 import path from "node:path";
 import type JSZip from "jszip";
-import type { SlideType } from "@akadembot/shared";
 import { ImportError, LIMITS, child, kids, parseXml, readEntry, type Node } from "./import.js";
 
 /**
  * Yuklangan .pptx tahlili: har bir namuna slayddagi matn qutilari, {{...}} belgilar (placeholder)
- * va slayd turi haqidagi taxmin. Faqat matn va oʻlchamlar oʻqiladi (rasmlar tegilmaydi).
+ . Faqat matn va oʻlchamlar oʻqiladi (rasmlar tegilmaydi).
  */
 export interface ShapeInfo {
   text: string;
@@ -24,13 +23,10 @@ export interface SlideAnalysis {
   hasTable: boolean;
   /** Qisqa matn: admin slaydni taniy olishi uchun */
   summary: string;
-  guess: SlideType | null;
 }
 
 export interface Analysis {
   slides: SlideAnalysis[];
-  /** Tur → namuna slayd (taxmin) */
-  guesses: Partial<Record<SlideType, number>>;
   /** Dizayn olingan namuna slaydlar (import natijasi) */
   picked?: { cover: number; content: number; closing: number };
 }
@@ -38,8 +34,6 @@ export interface Analysis {
 const MARKER = /\{\{\s*([\w.-]+)\s*\}\}/g;
 const EMU = 914400;
 
-const CONCLUSION_WORDS = /xulosa|вывод|заключени|итог|conclusion|summary|results/i;
-const THANKS_WORDS = /rahmat|raxmat|спасибо|благодар|thank|e[’ʼ']tibor/i;
 
 /** Paragraf matni: oraliq boʻlaklar (run) va maydonlar birlashtiriladi, shuning uchun "{{" + "title" + "}}" ham topiladi. */
 function paragraphText(p: Node): string {
@@ -90,27 +84,6 @@ function findDeep(n: Node, name: string): Node | undefined {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Belgilar va matndan slayd turini taxmin qiladi (aniq belgi boʻlmasa joylashuv va soʻzlardan). */
-function guessType(slide: Omit<SlideAnalysis, "guess">, count: number): SlideType | null {
-  const m = new Set(slide.markers);
-  const has = (...names: string[]) => names.some((x) => m.has(x));
-  const text = slide.shapes.map((s) => s.text).join(" ");
-  const last = slide.index === count - 1 && count > 2;
-  if (has("quote", "author")) return "quote";
-  if (has("left", "right")) return "two_column";
-  if (slide.hasTable || slide.markers.some((x) => /^(head|heads|col|cols|cell|cells|row|rows|table)/.test(x))) return "table";
-  if (has("bullets", "items", "list")) return CONCLUSION_WORDS.test(text.replace(MARKER, "")) ? "conclusion" : "content";
-  if (m.size > 0) return slide.index === 0 ? "title" : last || THANKS_WORDS.test(text) ? "thanks" : "title";
-  // Belgisiz: odatiy tartib va soʻzlardan.
-  if (slide.index === 0) return "title";
-  if (last || THANKS_WORDS.test(text)) return "thanks";
-  if (CONCLUSION_WORDS.test(text)) return "conclusion";
-  const columns = slide.shapes.filter((s) => s.w !== null && s.w > 3 && s.w < 7 && s.size <= 28);
-  if (columns.length >= 2) return "two_column";
-  if (/^["“«„]/.test(slide.shapes[0]?.text ?? "")) return "quote";
-  return null;
-}
-
 export async function analyzePptx(zip: JSZip): Promise<Analysis> {
   const pres = parseXml(await readEntry(zip, "ppt/presentation.xml", LIMITS.maxXml, "string"));
   const cx = Number(child(pres, "sldSz")?.attrs.cx) || 12192000;
@@ -136,10 +109,7 @@ export async function analyzePptx(zip: JSZip): Promise<Analysis> {
       .join(" · ")
       .slice(0, 140);
     const base = { index, shapes: shapes.slice(0, 40), markers, hasTable: flags.table, summary };
-    slides.push({ ...base, guess: guessType(base, order.length) });
+    slides.push(base);
   }
-
-  const guesses: Analysis["guesses"] = {};
-  for (const s of slides) if (s.guess && guesses[s.guess] === undefined) guesses[s.guess] = s.index;
-  return { slides, guesses };
+  return { slides };
 }

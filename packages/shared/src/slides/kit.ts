@@ -147,7 +147,7 @@ export class Kit {
    */
   text(lines: string[], b: Box, o: TextOptions): number {
     // Kod: boshidagi (NBSP) chekinish va boʻsh qatorlar saqlanadi; trim() NBSP ni ham oʻchiradi.
-    const clean = o.mono ? lines.map((l) => l.replace(/[ 	]+$/, "") || " ") : lines.map((l) => l.trim()).filter(Boolean);
+    const clean = o.mono ? lines.map((l) => l.replace(/[ \t]+$/, "") || "\u00A0") : lines.map((l) => l.trim()).filter(Boolean);
     if (clean.length === 0) return 0;
     const min = o.min ?? MIN_FONT;
     const w = widthFor(b.w, o);

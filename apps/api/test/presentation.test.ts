@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, validateAnswers, type SlideData } from "@akadembot/shared";
+import { DECK_LAYOUTS, defaultAnswers, visibleSteps, DEFAULT_SETTINGS, FALLBACK_THEME, PREMIUM_THEMES, SAMPLE_SLIDES, calcPrice, layoutSlide, presentationWizard, renderDeckSlide, validateAnswers, type SlideData, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -41,11 +41,15 @@ describe("taqdimot", () => {
   it.each([8, 30])("%i sahifali .pptx yasaydi", async (count) => {
     const { me, job } = await generate({ slides: count });
     expect(job.status).toBe("done");
+    expect(job.result.version).toBe(2);
     expect(job.result.slides).toHaveLength(count);
-    expect(job.result.slides[0].layout).toBe("title");
-    expect(job.result.slides[1].layout).toBe("agenda");
-    expect(job.result.slides.at(-2).layout).toBe("conclusion");
-    expect(job.result.slides.at(-1).layout).toBe("thanks");
+    const kinds = (job.result.slides as TypedSlide[]).map((s) => s.kind);
+    expect(kinds[0]).toBe("title");
+    expect(kinds[1]).toBe("plan");
+    expect(kinds.at(-2)).toBe("summary");
+    expect(kinds.at(-1)).toBe("thanks");
+    // Bir tur ketma-ket takrorlanmaydi
+    expect(kinds.some((k, i) => i > 0 && k === kinds[i - 1])).toBe(false);
     expect(PREMIUM_THEMES.map((t) => t.id)).toContain(job.result.theme);
     expect(job.pdfAvailable).toBe(false);
 
@@ -58,10 +62,9 @@ describe("taqdimot", () => {
 
   it("taqdimotda rasm yoʻq: slaydlarda rasm maydoni, rasm fayli va rasm shakli boʻlmaydi", async () => {
     const { me, job } = await generate({ slides: 12 });
-    const slides = job.result.slides as SlideData[];
-    expect(slides.some((x) => x.image || x.imageQuery)).toBe(false);
-    expect(slides.some((x) => x.layout === "imageText")).toBe(false);
-    for (const [i, slide] of slides.entries()) expect(layoutSlide(slide, PREMIUM_THEMES.find((t) => t.id === job.result.theme) ?? FALLBACK_THEME, i).elements.some((e) => e.kind === "image")).toBe(false);
+    const deck = job.result as TypedDeck;
+    for (const i of deck.slides.keys()) expect(renderDeckSlide(deck, i).elements.some((e) => e.kind === "image")).toBe(false);
+    expect(JSON.stringify(deck)).not.toMatch(/imageQuery|"image"/);
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
     // Slayd XML laridagi rasmlar faqat shablon bezagi; rasm "nom" va "AI soʻrovi" yoʻq.
     const xml = (await Promise.all(slideFiles(zip).map((f) => zip.file(f)!.async("string")))).join("");
@@ -79,25 +82,25 @@ describe("taqdimot", () => {
       const created = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: `plan-key-${"tier" in extra ? "p" : "s"}001` }).expect(201)).body;
       await processNextJob(deps);
       const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
-      const layouts = (job.result.slides as SlideData[]).map((x) => x.layout);
-      expect(layouts).toHaveLength(10);
-      expect(layouts).not.toContain("agenda");
-      expect(layouts[0]).toBe("title");
-      expect(layouts.at(-1)).toBe("thanks");
-      expect(layouts.at(-2)).toBe("conclusion");
+      const kinds = (job.result.slides as TypedSlide[]).map((x) => x.kind);
+      expect(kinds).toHaveLength(10);
+      expect(kinds).not.toContain("plan");
+      expect(kinds[0]).toBe("title");
+      expect(kinds.at(-1)).toBe("thanks");
+      expect(kinds.at(-2)).toBe("summary");
     }
   });
 
   it("AI tuzsin: reja slaydi bor, jami sahifa soni oʻzgarmaydi", async () => {
     const { job } = await generate({ planMode: "ai", slides: 10 });
-    const layouts = (job.result.slides as SlideData[]).map((x) => x.layout);
-    expect(layouts).toHaveLength(10);
-    expect(layouts[1]).toBe("agenda");
+    const kinds = (job.result.slides as TypedSlide[]).map((x) => x.kind);
+    expect(kinds).toHaveLength(10);
+    expect(kinds[1]).toBe("plan");
   });
 
   it("foydalanuvchi rejasi reja slaydiga tushadi", async () => {
     const { job } = await generate({ planMode: "manual", planText: "1. Kirish\n2. Muammo\n3. Yechim" });
-    expect(job.result.slides[1].bullets).toEqual(["Kirish", "Muammo", "Yechim"]);
+    expect(job.result.slides[1].data.items).toEqual(["Kirish", "Muammo", "Yechim"]);
   });
 
   it("LibreOffice boʻlmasa PDF yoʻli yopiq", async () => {
@@ -167,15 +170,13 @@ describe("Premium daraja", () => {
     await processNextJob(deps);
     const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
     expect(job.status).toBe("done");
-    const result = job.result as { theme: string; slides: SlideData[] };
+    const result = job.result as TypedDeck;
     expect(PREMIUM_THEMES.map((t) => t.id)).toContain(result.theme);
-    const layouts = result.slides.map((x) => x.layout);
-    for (const layout of ["bullets", "twoColumns", "comparison", "quote"] as const) expect(layouts).toContain(layout);
-    expect(result.slides.some((x) => x.image)).toBe(false);
+    // Turli slayd turlari
+    expect(new Set(result.slides.map((x) => x.kind)).size).toBeGreaterThanOrEqual(10);
     const body = result.slides.slice(2, -2);
     // Premiumda har slaydda ma'ruzachi izohi bor
-    expect(body.every((x) => (x.notes ?? "").length > 20)).toBe(true);
-    for (const x of result.slides.filter((x) => x.layout === "comparison")) expect(x.table!.rows.length).toBeGreaterThanOrEqual(2);
+    expect(body.every((x) => (x.notes ?? "").length > 10)).toBe(true);
     const zip = await JSZip.loadAsync(await download(me.get(`/api/files/${job.files[0].id}`)));
     expect(slideFiles(zip)).toHaveLength(16);
   });

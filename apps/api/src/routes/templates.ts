@@ -1,8 +1,9 @@
 import { createReadStream, existsSync } from "node:fs";
-import type { Prisma, Template } from "@prisma/client";
+import { Readable } from "node:stream";
+import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { SLIDE_TYPES, TEMPLATE_CATEGORIES, defaultPlaceholders, readTypePlaceholders, type AdminTemplateDetailDto, type SlideType, type TemplateDto } from "@akadembot/shared";
+import { DEFAULT_SAFE, SLIDE_KINDS, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -12,12 +13,12 @@ import { singleFile } from "../files/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
 import { buildPptx } from "../documents/pptx.js";
-import { sampleDeck } from "../presentation/sample.js";
+import { attachMath } from "../documents/math.js";
+import { slideSvg } from "../documents/slide-svg.js";
 import type { Analysis } from "../templates/analyze.js";
 import { LIMITS } from "../templates/import.js";
-import { ensureLayouts, missingRequired, replaceLayouts, type LayoutEntry } from "../templates/layouts.js";
 import type { Templates } from "../templates/service.js";
-import { ensureBuiltins, themeOf, templateUsage, tierAvailability, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
+import { ensureBuiltins, storedDesign, themeOf, templateUsage, tierAvailability, toAdminDto, toPublicDto, visibleTemplates } from "../templates/themes.js";
 
 const id = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 const tier = z.enum(["standard", "premium"]);
@@ -46,12 +47,23 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(15),
 });
-const layoutsBody = z.object({
-  layouts: z
-    .array(z.object({ slideType: z.enum(SLIDE_TYPES), slideIndex: z.number().int().min(0).max(500), placeholders: z.record(z.string(), z.unknown()) }))
-    .max(SLIDE_TYPES.length),
-});
+const hexColor = z
+  .string()
+  .regex(/^#?[0-9A-Fa-f]{6}$/)
+  .transform((v) => v.replace("#", "").toUpperCase());
+const pct = z.number().min(0).max(100);
+const area = z.object({ x: pct, y: pct, w: pct, h: pct });
+const slideNo = z.number().int().min(0).max(500);
+/** null — avtomatik qiymatga qaytarish. */
+const designBody = z
+  .object({ text: hexColor.nullable(), title: hexColor.nullable(), accent: hexColor.nullable(), safe: area.nullable(), coverSafe: area.nullable(), coverSlide: slideNo.nullable(), contentSlide: slideNo.nullable() })
+  .partial();
+const sampleQuery = z.object({ kind: z.enum(SLIDE_KINDS).default("cards_3") });
 const moveBody = z.object({ direction: z.enum(["up", "down"]) });
+
+function* chunks(buf: Buffer, size = 64 * 1024) {
+  for (let i = 0; i < buf.length; i += size) yield buf.subarray(i, i + size);
+}
 
 /** Brauzer keshi: fayl nomi oʻzgarmas (versiya ?v= bilan), shuning uchun uzoq. */
 const CACHE = "public, max-age=86400, stale-while-revalidate=604800";
@@ -101,16 +113,26 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
 
   const detailOf = async (row: Template): Promise<AdminTemplateDetailDto> => {
     const theme = themeOf(row);
-    const entries = theme ? await ensureLayouts(db, row, theme) : [];
     const analysis = (row.analysis ?? null) as Analysis | null;
+    const content = theme ? paletteFor(theme, false) : null;
     return {
-      slides: (analysis?.slides ?? []).map((x) => ({ index: x.index, summary: x.summary, markers: x.markers, hasTable: x.hasTable, guess: x.guess, shapes: x.shapes.slice(0, 12) })),
-      layouts: entries.map((e) => ({ slideType: e.slideType, slideIndex: e.slideIndex, placeholders: e.placeholders })),
-      defaults: theme ? defaultPlaceholders(theme) : ({} as AdminTemplateDetailDto["defaults"]),
-      missingRequired: missingRequired(entries),
+      slides: (analysis?.slides ?? []).map((x) => ({ index: x.index, summary: x.summary, markers: x.markers, hasTable: x.hasTable, shapes: x.shapes.slice(0, 12) })),
+      design: storedDesign(row),
+      effective: {
+        safe: theme ? safeFor(theme, false) : DEFAULT_SAFE,
+        coverSafe: theme ? safeFor(theme, true) : DEFAULT_SAFE,
+        text: content?.text ?? "333333",
+        title: content?.title ?? "111111",
+        accent: content?.accent ?? "0E6E5C",
+      },
+      roles: analysis?.picked ? { cover: analysis.picked.cover, content: analysis.picked.content } : null,
       theme,
     };
   };
+
+  /** Shablon bilan namunaviy taqdimot (AI siz): barcha turlar haqiqiy namuna matn bilan. */
+  const sampleDeckOf = (theme: DeckTheme, kinds?: SlideKind[]): TypedDeck =>
+    attachMath({ version: 2, title: "Namuna", theme: theme.id, themeData: theme, slides: sampleSlides(kinds) });
 
   admin.get("/", async (req, res) => {
     await ensureBuiltins(db);
@@ -150,17 +172,15 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     res.json({ ...toAdminDto(row, await templateUsage(db, row.slug)), ...(await detailOf(row)) });
   });
 
-  /** Faollashtirish sharti: tayyor shablon va majburiy turlar (titul, kontent, xulosa) biriktirilgan. */
-  const assertActivatable = async (row: Template) => {
-    const theme = themeOf(row);
-    if (row.status !== "ready" || !theme) throw new HttpError(409, "template_not_ready");
-    if (missingRequired(await ensureLayouts(db, row, theme)).length) throw new HttpError(409, "template_layouts_incomplete");
+  /** Faollashtirish sharti: shablon tayyor (fonlar import qilingan). */
+  const assertActivatable = (row: Template) => {
+    if (row.status !== "ready" || !themeOf(row)) throw new HttpError(409, "template_not_ready");
   };
 
   admin.patch("/:id", async (req, res) => {
     const row = await find(req.params.id);
     const { position, ...body } = parse(patchBody, req.body);
-    if (body.enabled) await assertActivatable(row);
+    if (body.enabled) assertActivatable(row);
     if (row.builtin && body.name !== undefined) throw new HttpError(400, "invalid_input");
     const updated = await db.template.update({ where: { id: row.id }, data: { ...body, ...(position === undefined ? {} : { position }) } });
     const action = body.enabled === undefined ? "template.update" : body.enabled ? "template.enable" : "template.disable";
@@ -169,33 +189,41 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
   });
 
   /**
-   * Slayd turlari: namuna slayd raqami va limitlar. Yuborilgan roʻyxat toʻliq: unda yoʻq tur olib tashlanadi,
-   * yoqilgan shablonda majburiy turni olib tashlab boʻlmaydi. Titul/kontent/rahmat namuna slaydi oʻzgarsa dizayn qayta import qilinadi.
+   * Dizayn: matn/sarlavha/urgʻu ranglari, xavfsiz hudud (foizda, minimal oʻlchamdan kichik emas) va fon olinadigan
+   * slaydlar. null — avtomatik qiymat. Fon slaydi oʻzgarsa (faqat yuklangan shablonda) dizayn qayta import qilinadi.
    */
-  admin.put("/:id/layouts", async (req, res) => {
+  admin.put("/:id/design", async (req, res) => {
     const row = await find(req.params.id);
     if (row.status === "processing") throw new HttpError(409, "template_busy");
+    if (row.status !== "ready" || !themeOf(row)) throw new HttpError(409, "template_not_ready");
+    const body = parse(designBody, req.body);
+    const before = storedDesign(row);
+    const next: StoredTemplateDesign = { ...before };
+    const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
+    for (const key of ["text", "title", "accent"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
+    for (const key of ["safe", "coverSafe"] as const) if (body[key] !== undefined) next[key] = body[key] ? clampSafe(body[key]) : undefined;
+    for (const key of ["coverSlide", "contentSlide"] as const) {
+      if (body[key] === undefined) continue;
+      if (row.builtin || (body[key] !== null && body[key]! >= slides)) throw new HttpError(400, "invalid_input");
+      next[key] = body[key] ?? undefined;
+    }
+    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
+    let updated = await db.template.update({ where: { id: row.id }, data: { design: Object.keys(clean).length ? (clean as never) : Prisma.DbNull } });
+    const moved = before.coverSlide !== next.coverSlide || before.contentSlide !== next.contentSlide;
+    if (moved) updated = await templates.reimport(row.id);
+    await audit(db, req.user!.id, "template.design", row.id, { slug: row.slug, ...body, redesign: moved } as never);
+    res.json({ ...toAdminDto(updated), ...(await detailOf(updated)) });
+  });
+
+  /** Namuna slayd (SVG): admin sozlamalarni saqlamasdan oldin ham koʻrishi uchun `design` soʻrovda berilishi mumkin. */
+  admin.get("/:id/sample", async (req, res) => {
+    const row = await find(req.params.id);
     const theme = themeOf(row);
     if (row.status !== "ready" || !theme) throw new HttpError(409, "template_not_ready");
-    const body = parse(layoutsBody, req.body);
-    const analysis = (row.analysis ?? null) as Analysis | null;
-    const slideCount = analysis?.slides.length ?? Number.MAX_SAFE_INTEGER;
-    const seen = new Set<string>();
-    const entries: LayoutEntry[] = body.layouts.map((l) => {
-      if (seen.has(l.slideType) || l.slideIndex >= slideCount) throw new HttpError(400, "invalid_input");
-      seen.add(l.slideType);
-      return { slideType: l.slideType, slideIndex: l.slideIndex, placeholders: readTypePlaceholders(l.slideType, l.placeholders, theme) };
-    });
-    if (row.enabled && missingRequired(entries).length) throw new HttpError(409, "template_layouts_incomplete");
-    const before = await ensureLayouts(db, row, theme);
-    await replaceLayouts(db, row.id, entries);
-    // Dizayn manbai boʻlgan namuna slaydlar oʻzgargan boʻlsa (faqat yuklangan shablonlarda) qayta import.
-    const at = (list: LayoutEntry[], type: SlideType) => list.find((e) => e.slideType === type)?.slideIndex;
-    const roles = ["title", "content", "thanks"] as const;
-    const moved = !row.builtin && roles.some((t) => at(entries, t) !== undefined && at(entries, t) !== at(before, t));
-    const updated = moved ? await templates.reimport(row.id) : row;
-    await audit(db, req.user!.id, "template.layouts", row.id, { slug: row.slug, types: entries.map((e) => e.slideType), redesign: moved } as never);
-    res.json({ ...toAdminDto(updated), ...(await detailOf(updated)) });
+    const { kind } = parse(sampleQuery, req.query);
+    const deck = sampleDeckOf(theme, [kind]);
+    res.type("image/svg+xml").setHeader("Cache-Control", "no-store");
+    res.send(slideSvg(deck, 0));
   });
 
   /** Faylni almashtirish: qayta tahlil qilinadi, turlar va limitlar yangidan hisoblanadi; shablon yashiriladi. */
@@ -210,18 +238,18 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     res.json(toAdminDto(updated));
   });
 
-  /** Sinov: shablon bilan namunaviy mavzuda prezentatsiya yasab yuklab beradi (AI ishlatilmaydi). */
+  /** Sinov: shablon bilan barcha slayd turlarini namunaviy matn bilan yasab yuklab beradi (AI ishlatilmaydi). */
   admin.post("/:id/test", async (req, res) => {
     const row = await find(req.params.id);
     const theme = themeOf(row);
     if (row.status !== "ready" || !theme) throw new HttpError(409, "template_not_ready");
-    await ensureLayouts(db, row, theme);
-    const deck = await sampleDeck(db, row.slug);
-    const file = await buildPptx(deck);
+    const file = await buildPptx(sampleDeckOf(theme));
     await audit(db, req.user!.id, "template.test", row.id, { slug: row.slug });
     res.setHeader("Content-Disposition", `attachment; filename="${row.slug}-sinov.pptx"`);
     res.type("application/vnd.openxmlformats-officedocument.presentationml.presentation");
-    res.send(file);
+    res.setHeader("Content-Length", file.length);
+    // Katta javob boʻlaklab (backpressure bilan) yuboriladi, xuddi fayl yuklab olishdagidek.
+    Readable.from(chunks(file)).pipe(res);
   });
 
   admin.post("/:id/move", async (req, res) => {

@@ -57,7 +57,7 @@ async function generate(service: (typeof SERVICES)[number], names: { author?: st
   await processNextJob(deps);
   const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
   expect(job.status).toBe("done");
-  if (service === "presentation") return { text: (job.result.slides[0].bullets as string[]).join("\n") };
+  if (service === "presentation") return { text: ((job.result.slides[0].data.meta ?? []) as string[]).join("\n") };
   const file = await download(me.get(`/api/files/${job.files[0].id}`));
   return { text: (await mammoth.extractRawText({ buffer: file })).value };
 }
