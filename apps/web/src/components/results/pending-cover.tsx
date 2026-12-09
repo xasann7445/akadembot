@@ -20,7 +20,10 @@ export function PendingCover({ job }: { job: JobDetailDto }) {
   const [theme, setTheme] = useState<DeckTheme | null>(null);
   useEffect(() => {
     let stop = false;
-    api<DeckTheme>(`/templates/${encodeURIComponent(slug)}/theme`)
+    // Shablon hali tanlanmagan (yangi oqim): birinchi faol shablon, yoʻq boʻlsa neytral dizayn
+    const first = slug ? Promise.resolve(slug) : api<{ items: { id: string }[] }>("/templates").then((r) => r.items[0]?.id ?? "");
+    first
+      .then((id) => api<DeckTheme>(`/templates/${encodeURIComponent(id)}/theme`))
       .then((x) => !stop && setTheme(x))
       .catch(() => !stop && setTheme(findDeckTheme(slug)));
     return () => {

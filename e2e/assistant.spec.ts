@@ -26,7 +26,6 @@ test("AI yordamchi: bosh sahifadan chat orqali taqdimot", async ({ page }) => {
   // Chatda reja soʻralmaydi (standart: rejasiz), boblar soni ham yoʻq
   await expect(step("planMode")).toHaveCount(0);
   await step("density").getByRole("button", { name: /Standartini qoldirish/ }).click();
-  await step("template").getByRole("button", { name: "Tanlash" }).click();
 
   const confirm = page.getByTestId("chat-confirm");
   await expect(confirm).toContainText("Nyuton qonunlari");

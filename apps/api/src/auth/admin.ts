@@ -20,11 +20,11 @@ export function isAdmin(user: SessionUser, env: Env): boolean {
   return env.NODE_ENV === "development" && telegramId === DEV_USER_ID;
 }
 
-/** Barcha admin yoʻllari shu tekshiruvdan oʻtadi. Begonaga yoʻl yoʻqdek koʻrinadi. */
+/** Barcha admin yoʻllari shu tekshiruvdan oʻtadi. Admin boʻlmaganga 403. */
 export function requireAdmin(env: Env) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) throw new HttpError(401, "unauthorized");
-    if (!isAdmin(req.user, env)) throw new HttpError(404, "not_found");
+    if (!isAdmin(req.user, env)) throw new HttpError(403, "forbidden");
     next();
   };
 }

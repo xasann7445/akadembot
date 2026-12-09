@@ -49,8 +49,17 @@ export interface AdminUserDto {
   createdAt: string;
 }
 
+/** Tarix qatori; qoʻlda oʻzgartirishda kim, qaysi balans, oldingi va keyingi balans ham boʻladi. */
+export interface AdminLedgerDto extends LedgerDto {
+  realDelta: number;
+  bonusDelta: number;
+  adminName: string | null;
+  /** Qoʻlda oʻzgartirishdan keyingi balans (oldingisi = keyingi − delta) */
+  after: { real: number; bonus: number } | null;
+}
+
 export interface AdminUserDetailDto extends AdminUserDto {
-  ledger: LedgerDto[];
+  ledger: AdminLedgerDto[];
 }
 
 export interface AdminTopUpDto extends TopUpDto {

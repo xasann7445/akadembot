@@ -42,14 +42,14 @@ const failing: AiProvider = {
 describe("kirish huquqi", () => {
   const paths = ["/api/admin/stats", "/api/admin/users", "/api/admin/topups", "/api/admin/jobs", "/api/admin/settings", "/api/admin/promos", "/api/admin/support", "/api/admin/usage", "/api/admin/audit", "/api/admin/announcements"];
 
-  it("oddiy foydalanuvchiga 404, kirmaganga 401", async () => {
+  it("oddiy foydalanuvchiga 403, kirmaganga 401", async () => {
     const user = await session("oddiy");
     expect(user.isAdmin).toBe(false);
     for (const url of paths) {
-      await user.get(url).expect(404);
+      await user.get(url).expect(403);
       await request(createApp(db, env)).get(url).expect(401);
     }
-    await user.post(`/api/admin/users/${user.id}/balance`, { balance: "real", delta: 1_000_000, reason: "oʻzimga", requestKey: "hack-0000001" }).expect(404);
+    await user.post(`/api/admin/users/${user.id}/balance`, { balance: "real", delta: 1_000_000, reason: "oʻzimga", requestKey: "hack-0000001" }).expect(403);
     expect((await user.me()).realBalance).toBe(0);
   });
 
@@ -58,7 +58,7 @@ describe("kirish huquqi", () => {
     expect((await session("boshliq", only)).isAdmin).toBe(true);
     const dev = await session(undefined, only);
     expect(dev.isAdmin).toBe(false);
-    await dev.get("/api/admin/stats").expect(404);
+    await dev.get("/api/admin/stats").expect(403);
   });
 
   it("admin hamma boʻlimni ocha oladi", async () => {
@@ -80,7 +80,7 @@ describe("admin amallari", () => {
     expect(list[0]).toMatchObject({ amount: 50_000, receipt: "image", duplicate: true, userName: "Test mijoz" });
     const receipt = await admin.get(`/api/admin/topups/${list[0].id}/receipt`).expect(200);
     expect(receipt.headers["content-type"]).toBe("image/png");
-    await user.get(`/api/admin/topups/${list[0].id}/receipt`).expect(404);
+    await user.get(`/api/admin/topups/${list[0].id}/receipt`).expect(403);
 
     await admin.post(`/api/admin/topups/${list[0].id}/approve`).expect(200);
     await admin.post(`/api/admin/topups/${list[0].id}/approve`).expect(409);

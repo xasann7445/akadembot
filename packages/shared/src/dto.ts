@@ -190,6 +190,15 @@ export interface TemplateDto {
   previews: string[] | null;
 }
 
+/** Tayyor matn uchun shablon variantlari: `overflow` — shu shablonda matn sigʻmaydigan slayd raqamlari (0 dan). */
+export interface JobTemplateOptionDto {
+  id: string;
+  name: { uz: string; ru: string; en: string };
+  category: string | null;
+  previews: string[] | null;
+  overflow: number[];
+}
+
 export type TemplateStatus = "processing" | "ready" | "failed";
 
 export interface AdminTemplateDto {

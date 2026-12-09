@@ -1,3 +1,4 @@
+import type request from "supertest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -64,3 +65,9 @@ export const TEST_THEMES: DeckTheme[] = [
   { ...FALLBACK_THEME, id: "test-light" },
   { ...FALLBACK_THEME, id: "test-dark", bg: "111827", surface: "1F2937", title: "F9FAFB", text: "E5E7EB", accent: "F59E0B", onAccent: "111111" },
 ];
+
+/** Matn tayyor boʻlgach foydalanuvchi shablonni tasdiqlaydi (slug berilmasa — birinchi faol shablon). Yangilangan ish qaytadi. */
+export async function confirmDeck(user: { get: (url: string) => request.Test; post: (url: string) => request.Test }, jobId: string, slug?: string) {
+  const chosen = slug ?? ((await user.get(`/api/jobs/${jobId}/templates`).expect(200)).body.items[0].id as string);
+  return (await user.post(`/api/jobs/${jobId}/confirm`).send({ template: chosen }).expect(200)).body;
+}

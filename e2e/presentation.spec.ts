@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { choose, done, finishJob, login, next, shot, skip, stepIs, type } from "./helpers";
+import { choose, confirmTemplate, done, finishJob, login, next, shot, skip, stepIs, type } from "./helpers";
 
 test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   const errors: string[] = [];
@@ -26,18 +26,9 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await expect(page.getByText(/Standart|Premium/)).toHaveCount(0);
   await next(page);
   await choose(page, "density", /^Qisqa/);
-  await stepIs(page, "template");
-  await shot(page, "05-shablonlar", true);
-  // Karta bosilsa katta koʻrinish: titul va 2 namuna slayd; «Yopish» tanlamaydi, «Tanlash» tanlaydi
-  await page.getByRole("radio", { name: "Sinov dizayni" }).click();
-  await expect(page.getByTestId("template-preview")).toBeVisible();
-  await expect(page.getByTestId("template-preview-image")).toHaveCount(3);
-  await expect.poll(() => page.getByTestId("template-preview-image").evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth >= 600))).toBe(true);
-  await page.getByTestId("template-preview-close").click();
-  await expect(page.getByTestId("template-preview")).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "Sinov dizayni" })).toHaveAttribute("aria-checked", "false");
-  await choose(page, "template", "Sinov dizayni");
+  // Wizardda shablon yoʻq: u matn tayyor boʻlgandan keyin tanlanadi
   await stepIs(page, "slides");
+  await expect(page.locator('[data-step="template"]')).toHaveCount(0);
   await next(page);
   await stepIs(page, "summary");
   await expect(page.getByTestId("price")).toHaveText("3 000 soʻm");
@@ -45,7 +36,13 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await finishJob(page);
   await done(page);
 
+  // Matn tayyor: slaydlar saytda, fayl hali yoʻq; shablonni almashtirib koʻrib, tasdiqlaydi
+  await expect(page.getByTestId("template-chooser")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Yuklab olish .pptx" })).toHaveCount(0);
   await expect(page.getByTestId("slide")).toHaveCount(12);
+  await expect(page.getByTestId("pick-template")).toHaveCount(2);
+  await page.getByRole("radio", { name: /Ikkinchi dizayn/ }).click();
+  await expect(page.getByRole("radio", { name: /Ikkinchi dizayn/ })).toHaveAttribute("aria-checked", "true");
   await shot(page, "06-taqdimot-preview", true);
   await page.getByTestId("slide").nth(2).click();
   await expect(page.getByRole("dialog")).toContainText("3 / 12");
@@ -54,6 +51,7 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await shot(page, "07-slayd");
   await page.keyboard.press("Escape");
 
+  await confirmTemplate(page, /Sinov dizayni/);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Yuklab olish .pptx" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pptx$/);

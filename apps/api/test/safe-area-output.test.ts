@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MIN_SAFE, dragSafe, safeProblem, type SafeArea } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { addTemplate } from "./template-fixture.js";
+import { addTemplate, confirmDeck } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 // PDF LibreOffice bilan saqlangan .pptx dan yasaladi: qaysi fayl berilganini yozib olamiz (LibreOffice testda yoʻq).
@@ -85,6 +85,7 @@ describe("admin saqlagan xavfsiz hudud", () => {
 
     const job = (await admin.post("/api/jobs").send({ service: "presentation", answers: { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "ai", chapters: 4, density: "short", template: "test-shablon", slides: 10 }, requestKey: "safe-key-0001" }).expect(201)).body;
     await processNextJob(deps);
+    await confirmDeck(admin, job.id, "test-shablon");
     const done = (await admin.get(`/api/jobs/${job.id}`).expect(200)).body;
     expect(done.status).toBe("done");
     expect(done.result.themeData.design).toMatchObject({ safe, coverSafe });

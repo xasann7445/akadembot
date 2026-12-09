@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { done, login } from "./helpers";
+import { confirmTemplate, done, login } from "./helpers";
 
-const answers = { language: "uz", topic: "Quyosh tizimi", refine: "no", subject: "Astronomiya", teacher: "A. Karimov", planMode: "ai", chapters: 4, density: "short", template: "sinov-dizayni", slides: 10 };
+const answers = { language: "uz", topic: "Quyosh tizimi", refine: "no", subject: "Astronomiya", teacher: "A. Karimov", planMode: "ai", chapters: 4, density: "short", slides: 10 };
 
 const api = <T,>(page: Page, method: string, url: string, body?: unknown) =>
   page.evaluate(
@@ -30,6 +30,10 @@ test("shablonni koʻrish, tayyorlanish holati, almashtirish va hududga sigʻmasl
   await done(page);
   await expect(page.getByTestId("slide")).toHaveCount(10);
   await expect(page.getByTestId("deck-overflow")).toHaveCount(0);
+  // Shablon hali tasdiqlanmagan: tanlash oynasi bor, fayl yoʻq
+  await expect(page.getByTestId("template-chooser")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Yuklab olish .pptx" })).toHaveCount(0);
+  await confirmTemplate(page, /Sinov dizayni/);
 
   // Tayyorlanayotgan ish: boʻsh belgi emas, shablon titul foni + mavzu + holat (holat javobi almashtirilgan)
   const real = (await api<Record<string, unknown>>(page, "GET", `/api/jobs/${id}`)).body;
@@ -61,9 +65,8 @@ test("shablonni koʻrish, tayyorlanish holati, almashtirish va hududga sigʻmasl
   expect(after.input.template).toBe("ikkinchi-dizayn");
   expect((await api(page, "GET", "/api/me")).body).toEqual(before);
 
-  // Tor hududda matn sigʻmagan slaydlar belgilanadi
-  await expect(page.getByTestId("deck-overflow")).toBeVisible();
-  expect(await page.getByTestId("slide-overflow").count()).toBeGreaterThan(0);
+  // Matn hamma faol shablonga sigʻadigan umumiy limit bilan yozilgan: tor hududda ham ogohlantirish yoʻq
+  await expect(page.getByTestId("deck-overflow")).toHaveCount(0);
   await expect(page.getByTestId("slide")).toHaveCount(10);
 
   // Oʻchirilgan shablon: taqdimot ochiladi (neytral dizaynda), fayllar joyida

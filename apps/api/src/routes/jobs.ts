@@ -9,7 +9,7 @@ import type { Bot } from "../telegram/bot.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
-import { switchTemplate } from "../jobs/switch-template.js";
+import { awaitingTemplate, confirmTemplate, switchTemplate, templateOptions } from "../jobs/switch-template.js";
 import { jobFolder } from "../jobs/worker.js";
 import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
@@ -145,8 +145,22 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
     res.json(toJobDetail(job, Boolean(soffice)));
   });
 
+  /** Almashtirish oynasi: faol shablonlar va qaysi slaydlarga matn sigʻmasligi (hisob-kitob, AI yoʻq). */
+  router.get("/jobs/:id/templates", requireAuth, async (req, res) => {
+    res.json(await templateOptions(db, String(req.params.id), req.user!.id));
+  });
+
+  /** «Tasdiqlash»: tanlangan shablonda yakuniy .pptx yasaladi (AI va pulsiz). */
+  router.post("/jobs/:id/confirm", requireAuth, async (req, res) => {
+    const { template } = parse(z.object({ template: z.string().min(1).max(80) }), req.body);
+    const { job } = await confirmTemplate(db, storage, String(req.params.id), req.user!.id, template);
+    res.json(toJobDetail(job, Boolean(soffice)));
+  });
+
   router.post("/jobs/:id/pdf", requireAuth, async (req, res) => {
     const job = await own(String(req.params.id), req.user!.id);
+    // Shablon tasdiqlanmaguncha fayl ham, PDF ham yoʻq
+    if (awaitingTemplate(job)) throw new HttpError(409, "template_pending");
     const source = job.files.find((f) => f.kind === "PPTX");
     if (!soffice) throw new HttpError(503, "pdf_unavailable");
     if (job.status !== "DONE" || !source) throw new HttpError(409, "job_active");
@@ -165,6 +179,7 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
 
   router.post("/jobs/:id/telegram", requireAuth, async (req, res) => {
     const job = await own(String(req.params.id), req.user!.id);
+    if (awaitingTemplate(job)) throw new HttpError(409, "template_pending");
     if (!bot) throw new HttpError(503, "telegram_not_configured");
     if (job.status !== "DONE") throw new HttpError(409, "job_active");
     const result = await bot.sendJob(job);

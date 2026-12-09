@@ -191,7 +191,7 @@ export default function BalancePage() {
           {ledger.data?.map((entry) => (
             <li key={entry.id} className="flex justify-between gap-3 py-2 text-sm">
               <span className="min-w-0">
-                <span className="block font-medium">{t.topup.types[entry.type]}</span>
+                <span className="block font-medium">{entry.type === "ADMIN" ? (entry.amount > 0 ? t.topup.adminAdded : t.topup.adminDeducted) : t.topup.types[entry.type]}</span>
                 <span className="block truncate text-muted">
                   {date(entry.createdAt, locale)}
                   {entry.title && ` · ${entry.title}`}

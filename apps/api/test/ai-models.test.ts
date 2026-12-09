@@ -60,7 +60,7 @@ describe("AI modellari", () => {
     const admin = await client(env);
     await admin.put("/api/admin/settings").send({ values: { "ai.model.chat": 3 } }).expect(400);
     const user = await client(env, "oddiy");
-    await user.put("/api/admin/settings").send({ values: { "ai.model.chat": 2 } }).expect(404);
+    await user.put("/api/admin/settings").send({ values: { "ai.model.chat": 2 } }).expect(403);
     expect((await admin.get("/api/admin/settings").expect(200)).body).toMatchObject({ "ai.model.chat": 0, "price.referat.base": 4000 });
   });
 
@@ -114,7 +114,7 @@ describe("AI modellari", () => {
     expect(prompt).toContain("experienced writing tutor");
     await admin.get("/api/admin/ai-instructions/yoq/prompt").expect(404);
     const user = await client(env, "oddiy");
-    await user.put("/api/admin/ai-instructions").send({ values: { essay: "hack" } }).expect(404);
+    await user.put("/api/admin/ai-instructions").send({ values: { essay: "hack" } }).expect(403);
   }, 60_000);
 });
 

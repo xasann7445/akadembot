@@ -7,7 +7,7 @@ import { COLOR_KEY, COLOR_ROLES, FALLBACK_THEME, contrast, layoutToSvg, renderTy
 import { createProvider } from "../src/ai/index.js";
 import { buildPptx } from "../src/documents/pptx.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { addTemplate } from "./template-fixture.js";
+import { addTemplate, confirmDeck } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 const converted: Buffer[] = [];
@@ -108,6 +108,7 @@ describe("admin rangni saqlaydi", () => {
 
     const job = (await admin.post("/api/jobs").send({ service: "presentation", answers: { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "ai", chapters: 4, density: "short", template: "test-shablon", slides: 10 }, requestKey: "colors-key-001" }).expect(201)).body;
     await processNextJob(deps);
+    await confirmDeck(admin, job.id, "test-shablon");
     const done = (await admin.get(`/api/jobs/${job.id}`).expect(200)).body;
     expect(done.status).toBe("done");
     const pptx = await download(admin.get(`/api/files/${done.files[0].id}`));

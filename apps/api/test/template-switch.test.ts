@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deckWarnings, type TypedDeck } from "@akadembot/shared";
 import { createProvider } from "../src/ai/index.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { addTemplate } from "./template-fixture.js";
+import { addTemplate, confirmDeck } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 // PDF LibreOffice dan yasaladi: qaysi .pptx berilganini yozib olamiz (LibreOffice testda yoʻq).
@@ -40,6 +40,8 @@ async function setup() {
   const b = await addTemplate(env, { name: "Ikkinchi", colors: ["1B2A6B", "FFFFFF"] });
   const job = (await user.post("/api/jobs").send({ service: "presentation", answers: answers(a.slug), requestKey: "switch-key-0001" }).expect(201)).body;
   await processNextJob(deps);
+  // Matn tayyor, shablon tasdiqlanadi (birinchisi) — shundan keyin almashtirish sinaladi
+  await confirmDeck(user, job.id, a.slug);
   const done = (await user.get(`/api/jobs/${job.id}`).expect(200)).body;
   expect(done.status).toBe("done");
   return { user, a, b, job: done };

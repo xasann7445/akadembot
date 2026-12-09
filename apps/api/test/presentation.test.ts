@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider } from "../src/ai/index.js";
 import { buildPptx, imageSize } from "../src/documents/pptx.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { addTemplate, importedTheme, TEST_THEMES } from "./template-fixture.js";
+import { addTemplate, confirmDeck, importedTheme, TEST_THEMES } from "./template-fixture.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
 
 const env = testEnv({ SOFFICE_PATH: "/yoq/soffice" });
@@ -33,6 +33,8 @@ async function generate(extra: object = {}) {
   await addTemplate(env);
   const job = (await me.post("/api/jobs").send({ service: "presentation", answers: answers(extra), requestKey: "deck-key-0001" }).expect(201)).body;
   await processNextJob(deps);
+  // Shablon matn tayyor boʻlgach tasdiqlanadi (birinchi faol shablon)
+  await confirmDeck(me, job.id);
   return { me, job: (await me.get(`/api/jobs/${job.id}`).expect(200)).body };
 }
 
@@ -180,6 +182,7 @@ describe("bitta taqdimot turi", () => {
     await addTemplate(env);
     const { me, job: created } = await rich({ slides: 16, density: "short" });
     await processNextJob(deps);
+    await confirmDeck(me, created.id);
     const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
     expect(job.status).toBe("done");
     const result = job.result as TypedDeck;
@@ -189,26 +192,38 @@ describe("bitta taqdimot turi", () => {
     expect(slideFiles(zip)).toHaveLength(16);
   });
 
-  it("shablonni oʻzi tanlaydi; yoʻq yoki oʻchirilgan shablon qabul qilinmaydi; nomi ish javobiga yoziladi", async () => {
+  it("shablon wizardda tanlanmaydi; matn tayyor boʻlgach tanlanadi: yoʻq yoki yashirin shablon qabul qilinmaydi; nomi ish javobiga yoziladi", async () => {
     await addTemplate(env, { name: "Birinchi" });
     await addTemplate(env, { name: "Ikkinchi", colors: ["222222", "FAFAFA"] });
     await addTemplate(env, { name: "Yashirin", enabled: false });
-    const { me, job: created } = await rich({ template: "ikkinchi" });
+    const { me, job: created } = await rich();
+    // javobda shablon boʻlsa ham e'tiborga olinmaydi: wizardda bunday qadam yoʻq
+    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).not.toHaveProperty("template");
+    await processNextJob(deps);
+    // Birinchi koʻrinish: birinchi faol shablon
+    expect((await me.get(`/api/jobs/${created.id}`).expect(200)).body.result.theme).toBe("birinchi");
+    expect(((await me.get(`/api/jobs/${created.id}/templates`).expect(200)).body.items as { id: string }[]).map((t) => t.id)).toEqual(["birinchi", "ikkinchi"]);
+    for (const slug of ["zumrad", "yashirin", "biology"]) {
+      expect((await me.post(`/api/jobs/${created.id}/confirm`).send({ template: slug }).expect(409)).body.error).toBe("template_unavailable");
+    }
+    await confirmDeck(me, created.id, "ikkinchi");
     expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: "ikkinchi", templateName: "Ikkinchi" });
-    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "zumrad" }), requestKey: "pick-key-0009" }).expect(400);
-    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "yashirin" }), requestKey: "pick-key-0010" }).expect(400);
-    // Avvalgi ichki shablon nomi ham endi yoʻq
-    await me.post("/api/jobs").send({ service: "presentation", answers: answers({ template: "biology" }), requestKey: "pick-key-0011" }).expect(400);
     expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).toEqual(["birinchi", "ikkinchi"]);
   });
 
-  it("shablon yoʻq: xizmat mavjud emasligi aniq aytiladi, ish yaratilmaydi, pul yechilmaydi", async () => {
+  it("shablon yoʻq: neytral dizayn bilan matn yoziladi, fayl esa shablon tasdiqlangandan keyin", async () => {
     const me = await client(env);
     expect((await me.get("/api/templates/available").expect(200)).body).toEqual({ available: false });
     expect((await me.get("/api/templates").expect(200)).body.items).toEqual([]);
-    const res = await me.post("/api/jobs").send({ service: "presentation", answers: answers(), requestKey: "none-key-0001" }).expect(400);
-    expect(res.body.error).toBe("no_templates");
-    expect(await db.job.count()).toBe(0);
+    // Shablon yoʻq ham ish yaratiladi: birinchi koʻrinish neytral dizaynda, shablon keyin tanlanadi
+    await db.user.update({ where: { id: me.id }, data: { realBalance: 20_000 } });
+    const res = await me.post("/api/jobs").send({ service: "presentation", answers: answers(), requestKey: "none-key-0001" }).expect(201);
+    expect(await db.job.count()).toBe(1);
+    await processNextJob(deps);
+    const got = (await me.get(`/api/jobs/${res.body.id}`).expect(200)).body;
+    expect(got.status).toBe("done");
+    expect(got.result.themeData).toBeUndefined();
+    expect(got.files).toEqual([]);
     await addTemplate(env, { enabled: false });
     expect((await me.get("/api/templates/available").expect(200)).body).toEqual({ available: false });
     await addTemplate(env, { name: "Yoqilgan" });

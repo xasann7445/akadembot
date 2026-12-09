@@ -380,8 +380,8 @@ describe("admin: kanal qoʻshish", () => {
   it("admin boʻlmagan foydalanuvchi bu yoʻllarni koʻra olmaydi", async () => {
     const tg = fakeTelegram();
     const s = await session(tg);
-    await s.get("/api/admin/subscription").expect(404);
-    await s.post("/api/admin/subscription/channels", { ref: "@birinchi" }).expect(404);
-    await s.patch("/api/admin/subscription", { enabled: true }).expect(404);
+    await s.get("/api/admin/subscription").expect(403);
+    await s.post("/api/admin/subscription/channels", { ref: "@birinchi" }).expect(403);
+    await s.patch("/api/admin/subscription", { enabled: true }).expect(403);
   });
 });

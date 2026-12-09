@@ -81,6 +81,17 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     const account = await db.authAccount.findFirst({ where: { userId: job.userId, provider: "TELEGRAM" } });
     if (!account) return "not_linked";
     const files = await db.generatedFile.findMany({ where: { jobId: job.id, userId: job.userId } });
+    // Matn tayyor, lekin shablon hali tanlanmagan: fayl yoʻq, Mini App da shablon tanlash taklif qilinadi.
+    if (files.length === 0) {
+      const res = await call("sendMessage", {
+        chat_id: account.providerUserId,
+        text: `✅ Matn tayyor: ${job.title}
+
+Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab olinadi.`.slice(0, 1000),
+        reply_markup: openApp(`/tasks/${job.id}`, "🎨 Shablonni tanlash"),
+      }).catch(() => null);
+      return res?.ok ? "sent" : "failed";
+    }
     let result: SendResult = "failed";
     for (const [index, file] of files.entries()) {
       // "✅ Tayyor" xabari birinchi faylga, Mini App da ochish tugmasi oxirgisiga yoziladi.
@@ -91,6 +102,14 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
       if (result !== "sent") return result;
     }
     return result;
+  }
+
+  /** Foydalanuvchining Telegramiga oddiy xabar (bogʻlanmagan yoki bot bloklangan boʻlsa jim). */
+  async function sendText(userId: string, text: string): Promise<boolean> {
+    const account = await db.authAccount.findFirst({ where: { userId, provider: "TELEGRAM" } });
+    if (!account) return false;
+    const res = await call("sendMessage", { chat_id: account.providerUserId, text }).catch(() => null);
+    return Boolean(res?.ok);
   }
 
   const topUps = topUpTelegram(db, env, call, storage);
@@ -305,7 +324,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { sendDocument, sendJob, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

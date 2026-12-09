@@ -11,6 +11,7 @@ import { processNextJob } from "../src/jobs/worker.js";
 import { LIMITS } from "../src/templates/import.js";
 import { mapFont } from "../src/templates/fonts.js";
 import { client, db, download, resetDb, testEnv } from "./helpers.js";
+import { confirmDeck } from "./template-fixture.js";
 
 type PptxClass = typeof pptxModule.default;
 const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
@@ -95,8 +96,11 @@ describe("Admin: shablon yuklash", () => {
     const me = await rich();
     const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "tpl-key-0001" }).expect(201)).body;
-    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: "sinov-shablon" });
+    // Shablon wizardda tanlanmaydi: matn tayyor boʻlgach tasdiqlanadi
+    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).not.toHaveProperty("template");
     await processNextJob(deps);
+    await confirmDeck(me, created.id, "sinov-shablon");
+    expect((await db.job.findUniqueOrThrow({ where: { id: created.id } })).input).toMatchObject({ template: "sinov-shablon" });
     const job = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;
     expect(job.status).toBe("done");
     const result = job.result as { theme: string; themeData?: { id: string }; slides: SlideData[] };
@@ -117,20 +121,23 @@ describe("Admin: shablon yuklash", () => {
     expect(got.headers["cache-control"]).toContain("max-age");
   }, 120_000);
 
-  it("yashirin yoki yoʻq shablon bilan ish yaratilmaydi; yashirilsa wizarddan yoʻqoladi", async () => {
+  it("yashirin yoki yoʻq shablon tasdiqlanmaydi; yashirilsa roʻyxatdan yoʻqoladi; shablon yoʻq boʻlsa ham ish yaratiladi (neytral dizayn)", async () => {
     const admin = await client(env);
     const res = await upload(admin, await makePptx()).expect(201);
     await settle(admin, res.body.id);
     const me = await rich();
     const answers = { language: "uz", topic: "Suv", refine: "no", subject: "E", teacher: "N", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
-    // yashirin
-    await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0001" }).expect(400);
-    // yoqilsa ishlaydi, qayta yashirilsa wizarddan yoʻqoladi
+    // Yoqilgan shablon yoʻq: ish baribir yaratiladi (neytral dizayn), tanlov roʻyxati boʻsh, tasdiqlab boʻlmaydi
+    const created = (await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0001" }).expect(201)).body;
+    await processNextJob(deps);
+    expect((await me.get(`/api/jobs/${created.id}/templates`).expect(200)).body.items).toEqual([]);
+    expect((await me.post(`/api/jobs/${created.id}/confirm`).send({ template: "sinov-shablon" }).expect(409)).body.error).toBe("template_unavailable");
+    // yoqilsa tasdiqlanadi, qayta yashirilsa roʻyxatdan yoʻqoladi
     await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: true }).expect(200);
     expect(((await me.get("/api/templates").expect(200)).body.items as { id: string }[]).map((t) => t.id)).toEqual(["sinov-shablon"]);
     await admin.patch(`/api/admin/templates/${res.body.id}`).send({ enabled: false }).expect(200);
     expect((await me.get("/api/templates").expect(200)).body.items).toEqual([]);
-    await me.post("/api/jobs").send({ service: "presentation", answers, requestKey: "hid-key-0002" }).expect(400);
+    expect((await me.post(`/api/jobs/${created.id}/confirm`).send({ template: "sinov-shablon" }).expect(409)).body.error).toBe("template_unavailable");
   }, 90_000);
 
   it("tartibni oʻzgartirish, tahrirlash, oʻchirish (fayllar bilan) va audit", async () => {
@@ -162,7 +169,8 @@ describe("Admin: shablon yuklash", () => {
     const body = { language: "uz", topic: "Suv resurslari", refine: "no", subject: "Ekologiya", teacher: "N. Rahimova", planMode: "none", density: "short", slides: 8, chapters: 4, template: "sinov-shablon" };
     const created = (await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "del-key-0001" }).expect(201)).body;
 
-    // Navbatdagi ish shablonni ishlatyapti: oʻchirilmaydi, sababi aytiladi, hech narsa oʻzgarmaydi
+    // Eski oqim: shablon oldindan tanlangan navbatdagi ish uni ishlatyapti: oʻchirilmaydi, sababi aytiladi
+    await db.job.update({ where: { id: created.id }, data: { input: { ...body, template: "sinov-shablon" } } });
     expect((await admin.delete(`/api/admin/templates/${res.body.id}`).expect(409)).body.error).toBe("template_in_use");
     expect(await db.template.count({ where: { id: res.body.id } })).toBe(1);
     await processNextJob(deps);
@@ -184,7 +192,6 @@ describe("Admin: shablon yuklash", () => {
     expect(existsSync(folder)).toBe(false);
     await me.get(`/api/templates/${res.body.id}/asset/${file}`).expect(404);
     expect((await me.get("/api/templates").expect(200)).body.items.map((t: { id: string }) => t.id)).not.toContain("sinov-shablon");
-    await me.post("/api/jobs").send({ service: "presentation", answers: body, requestKey: "del-key-0002" }).expect(400);
 
     // Eski taqdimot ochiladi: slaydlar joyida, dizayn nusxasi (oʻchgan rasmlarga havola) yoʻq — neytral dizayn
     const after = (await me.get(`/api/jobs/${created.id}`).expect(200)).body;

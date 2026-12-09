@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import pptxModule from "pptxgenjs";
-import { choose, done, finishJob, login, next, skip, stepIs, type } from "./helpers";
+import { choose, confirmTemplate, done, finishJob, login, next, skip, stepIs, type } from "./helpers";
 
 type PptxClass = typeof pptxModule.default;
 const PptxGenJS = ((pptxModule as unknown as { default?: PptxClass }).default ?? pptxModule) as unknown as PptxClass;
@@ -193,17 +193,17 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await stepIs(user, "chapters");
   await next(user);
   await choose(user, "density", /^Qisqa/);
-  await stepIs(user, "template");
-  const tile = user.getByRole("radio", { name: "E2E Shablon" });
-  await expect(tile).toBeVisible();
-  await expect.poll(() => unloaded(tile.locator("img"))).toBe(0);
-  await choose(user, "template", "E2E Shablon");
   await stepIs(user, "slides");
   await next(user);
   await stepIs(user, "summary");
   await finishJob(user);
   await done(user);
   await expect(user.getByTestId("slide")).toHaveCount(12);
+  // Shablon matn tayyor boʻlgach tanlanadi: kartochka rasmlari yuklangan, tasdiqlagach .pptx ochiladi
+  const tile = user.getByRole("radio", { name: /E2E Shablon/ });
+  await expect(tile).toBeVisible();
+  await expect.poll(() => unloaded(tile.locator("img"))).toBe(0);
+  await confirmTemplate(user, /E2E Shablon/);
   const download = user.waitForEvent("download");
   await user.getByRole("link", { name: "Yuklab olish .pptx" }).click();
   expect((await download).suggestedFilename()).toMatch(/\.pptx$/);

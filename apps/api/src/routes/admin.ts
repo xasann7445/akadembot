@@ -33,7 +33,7 @@ import { createStorage } from "../files/storage.js";
 import { HttpError } from "../lib/errors.js";
 import { getSetting, getSettings } from "../lib/settings.js";
 import { parse } from "../lib/validate.js";
-import { notify } from "../notify/index.js";
+import { notify, renderNotification } from "../notify/index.js";
 import type { Bot } from "../telegram/bot.js";
 import { toTopUpDto } from "./billing.js";
 
@@ -120,9 +120,21 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     const user = await db.user.findUnique({ where: { id: String(req.params.id) }, include: userInclude });
     if (!user) throw new HttpError(404, "not_found");
     const ledger = await db.ledgerEntry.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30, include: { job: { select: { title: true } } } });
+    const adminIds = [...new Set(ledger.flatMap((e) => (e.adminId ? [e.adminId] : [])))];
+    const admins = new Map((await db.user.findMany({ where: { id: { in: adminIds } }, select: { id: true, name: true } })).map((a) => [a.id, a.name]));
     res.json({
       ...toUser(user),
-      ledger: ledger.map((e) => ({ id: e.id, type: e.type, amount: e.realDelta + e.bonusDelta, title: e.note ?? e.job?.title ?? null, createdAt: e.createdAt.toISOString() })),
+      ledger: ledger.map((e) => ({
+        id: e.id,
+        type: e.type,
+        amount: e.realDelta + e.bonusDelta,
+        title: e.note ?? e.job?.title ?? null,
+        createdAt: e.createdAt.toISOString(),
+        realDelta: e.realDelta,
+        bonusDelta: e.bonusDelta,
+        adminName: e.adminId ? (admins.get(e.adminId) ?? null) : null,
+        after: e.realAfter !== null && e.bonusAfter !== null ? { real: e.realAfter, bonus: e.bonusAfter } : null,
+      })),
     });
   });
 
@@ -130,20 +142,40 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     const input = parse(balanceBody, req.body);
     const userId = String(req.params.id);
     const key = `admin:${input.requestKey}`;
-    await db.$transaction(async (tx) => {
-      const balance = await lockUser(tx, userId);
+    // Qator qulflanadi (FOR UPDATE): bir vaqtdagi ikki amal bir-birini kutadi, balans hech qachon manfiy boʻlmaydi.
+    const changed = await db.$transaction(async (tx) => {
+      const before = await lockUser(tx, userId);
       // Takroriy bosishda pul ikki marta oʻzgarmaydi.
-      if (await tx.ledgerEntry.findUnique({ where: { idempotencyKey: key } })) return;
+      if (await tx.ledgerEntry.findUnique({ where: { idempotencyKey: key } })) return null;
       const field = input.balance === "real" ? "realBalance" : "bonusBalance";
-      if (balance[field] + input.delta < 0) throw new HttpError(409, "balance_negative");
+      if (before[field] + input.delta < 0) throw new HttpError(409, "balance_negative");
+      const after = { realBalance: before.realBalance, bonusBalance: before.bonusBalance, [field]: before[field] + input.delta };
       await tx.user.update({ where: { id: userId }, data: { [field]: { increment: input.delta } } });
       await tx.ledgerEntry.create({
-        data: { userId, type: "ADMIN", idempotencyKey: key, note: input.reason, [input.balance === "real" ? "realDelta" : "bonusDelta"]: input.delta },
+        data: {
+          userId,
+          type: "ADMIN",
+          idempotencyKey: key,
+          note: input.reason,
+          adminId: req.user!.id,
+          realAfter: after.realBalance,
+          bonusAfter: after.bonusBalance,
+          [input.balance === "real" ? "realDelta" : "bonusDelta"]: input.delta,
+        },
       });
-      await notify(tx, userId, "balanceAdjusted", { amount: input.delta, reason: input.reason }, "/balance");
-      await audit(tx, req.user!.id, "user.balance", userId, { balance: input.balance, delta: input.delta, reason: input.reason });
+      const vars = { amount: Math.abs(input.delta), reason: input.reason };
+      await notify(tx, userId, input.delta > 0 ? "balanceAdded" : "balanceDeducted", vars, "/balance");
+      await audit(tx, req.user!.id, "user.balance", userId, { balance: input.balance, delta: input.delta, reason: input.reason, before: { real: before.realBalance, bonus: before.bonusBalance }, after: { real: after.realBalance, bonus: after.bonusBalance } });
+      return { vars, kind: input.delta > 0 ? ("balanceAdded" as const) : ("balanceDeducted" as const), before, after };
     });
-    res.json({ ok: true });
+    // Botdagi xabar tranzaksiyadan keyin (Telegram sekin boʻlsa ham qulf ushlanmaydi).
+    if (changed && bot) {
+      const owner = await db.user.findUnique({ where: { id: userId }, select: { locale: true } });
+      const text = renderNotification(changed.kind, owner?.locale ?? "uz", changed.vars);
+      void bot.sendText(userId, `${text.title}
+${text.body}`).catch(() => {});
+    }
+    res.json({ ok: true, ...(changed ? { before: { real: changed.before.realBalance, bonus: changed.before.bonusBalance }, after: { real: changed.after.realBalance, bonus: changed.after.bonusBalance } } : {}) });
   });
 
   router.post("/users/:id/block", async (req, res) => {

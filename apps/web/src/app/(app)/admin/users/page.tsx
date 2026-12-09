@@ -9,7 +9,7 @@ import { PageTitle, SkeletonList } from "@/components/ui";
 import { api, requestKey } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 
-type Pending = { user: AdminUserDto; kind: "balance" | "block" };
+type Pending = { user: AdminUserDto; kind: "add" | "subtract" | "block" };
 
 function History({ id }: { id: string }) {
   const { t } = usePreferences();
@@ -20,10 +20,16 @@ function History({ id }: { id: string }) {
       {data.ledger.map((e) => (
         <li key={e.id} className="flex justify-between gap-3 py-2">
           <span className="min-w-0">
-            <span className="block font-medium">{t.topup.types[e.type]}</span>
+            <span className="block font-medium">{e.type === "ADMIN" ? (e.amount > 0 ? t.topup.adminAdded : t.topup.adminDeducted) : t.topup.types[e.type]}</span>
             <span className="block break-words text-muted">
               {when(e.createdAt)} {e.title && `· ${e.title}`}
+              {e.adminName && ` · admin: ${e.adminName}`}
             </span>
+            {e.after && (
+              <span className="block text-xs text-muted" data-testid="ledger-after">
+                {e.realDelta !== 0 ? "Asosiy" : "Bonus"}: {som((e.realDelta !== 0 ? e.after.real : e.after.bonus) - (e.realDelta || e.bonusDelta))} → {som(e.realDelta !== 0 ? e.after.real : e.after.bonus)}
+              </span>
+            )}
           </span>
           <span className="shrink-0 tabular-nums">{som(e.amount)}</span>
         </li>
@@ -40,17 +46,38 @@ export default function Users() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [history, setHistory] = useState<AdminUserDto | null>(null);
   const [balance, setBalance] = useState<"real" | "bonus">("real");
-  const [delta, setDelta] = useState("");
+  const [amount, setAmount] = useState("");
   const [key, setKey] = useState("");
+  // Ayirishdan oldin tasdiqlash oynasi: kim, qancha, qaysi balansdan
+  const [confirm, setConfirm] = useState<{ pending: Pending; reason: string } | null>(null);
 
-  const submit = (reason: string) => {
-    const { user, kind } = pending!;
+  const value = Number(amount);
+  const sign = pending?.kind === "subtract" ? -1 : 1;
+  const active = pending ?? confirm?.pending ?? null;
+  const have = active ? (balance === "real" ? active.user.realBalance : active.user.bonusBalance) : 0;
+  const amountError = !Number.isInteger(value) || value <= 0 ? "Summa musbat butun son boʻlsin." : sign < 0 && value > have ? `Ayiriladigan summa balansdan (${som(have)}) katta.` : null;
+
+  const send = (target: Pending, reason: string) => {
     setPending(null);
+    setConfirm(null);
+    const { user, kind } = target;
     void run(() =>
       kind === "block"
         ? api(`/admin/users/${user.id}/block`, { method: "POST", body: { blocked: !user.blocked, reason } })
-        : api(`/admin/users/${user.id}/balance`, { method: "POST", body: { balance, delta: Number(delta), reason, requestKey: key } }),
+        : api(`/admin/users/${user.id}/balance`, { method: "POST", body: { balance, delta: (kind === "subtract" ? -1 : 1) * value, reason, requestKey: key } }),
     );
+  };
+  const submit = (reason: string) => {
+    const target = pending!;
+    if (target.kind === "block") return send(target, reason);
+    if (amountError) return;
+    // Ayirish: avval tasdiqlash oynasi
+    if (target.kind === "subtract") {
+      setPending(null);
+      setConfirm({ pending: target, reason });
+      return;
+    }
+    send(target, reason);
   };
 
   return (
@@ -90,18 +117,22 @@ export default function Users() {
               </p>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setDelta("");
-                  setKey(requestKey());
-                  setPending({ user, kind: "balance" });
-                }}
-                className="btn border border-line"
-              >
-                Balansni oʻzgartirish
-              </button>
+              {(["add", "subtract"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={busy}
+                  data-testid={`balance-${kind}`}
+                  onClick={() => {
+                    setAmount("");
+                    setKey(requestKey());
+                    setPending({ user, kind });
+                  }}
+                  className="btn border border-line"
+                >
+                  {kind === "add" ? "Balans qoʻshish" : "Balansdan ayirish"}
+                </button>
+              ))}
               <button type="button" onClick={() => setHistory(user)} className="btn border border-line">
                 Tarix
               </button>
@@ -115,26 +146,57 @@ export default function Users() {
       <Pager page={users.page} more={users.data?.more ?? false} setPage={users.setPage} />
 
       <ReasonModal
-        title={pending && `${pending.user.name}: ${pending.kind === "balance" ? "balans" : pending.user.blocked ? "blokdan chiqarish" : "bloklash"}`}
+        title={pending && `${pending.user.name}: ${pending.kind === "add" ? "balans qoʻshish" : pending.kind === "subtract" ? "balansdan ayirish" : pending.user.blocked ? "blokdan chiqarish" : "bloklash"}`}
         onClose={() => setPending(null)}
-        onSubmit={(reason) => (pending?.kind === "balance" && !Number.isInteger(Number(delta || "x")) ? setPending(null) : submit(reason))}
+        onSubmit={submit}
       >
-        {pending?.kind === "balance" && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="text-sm font-medium">
-              Qaysi balans
-              <select className="field mt-1" value={balance} onChange={(e) => setBalance(e.target.value as "real" | "bonus")}>
-                <option value="real">Asosiy</option>
-                <option value="bonus">Bonus</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium">
-              Oʻzgarish (±soʻm)
-              <input type="number" className="field mt-1" value={delta} onChange={(e) => setDelta(e.target.value)} />
-            </label>
+        {pending && pending.kind !== "block" && (
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-sm font-medium">
+                Qaysi balans
+                <select className="field mt-1" value={balance} onChange={(e) => setBalance(e.target.value as "real" | "bonus")} data-testid="balance-kind">
+                  <option value="real">Asosiy ({som(pending.user.realBalance)})</option>
+                  <option value="bonus">Bonus ({som(pending.user.bonusBalance)})</option>
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                Summa (soʻm)
+                <input type="number" min={1} className="field mt-1" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="balance-amount" />
+              </label>
+            </div>
+            {amount !== "" && amountError && (
+              <p role="alert" className="text-sm text-accent" data-testid="balance-error">
+                {amountError}
+              </p>
+            )}
           </div>
         )}
       </ReasonModal>
+      <Modal open={confirm !== null} title="Balansdan ayirishni tasdiqlang" onClose={() => setConfirm(null)}>
+        {confirm && (
+          <div className="space-y-3" data-testid="subtract-confirm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+              <dt className="text-muted">Kimdan</dt>
+              <dd className="font-semibold">{confirm.pending.user.name}</dd>
+              <dt className="text-muted">Qancha</dt>
+              <dd className="font-semibold">{som(value)}</dd>
+              <dt className="text-muted">Qaysi balansdan</dt>
+              <dd className="font-semibold">{balance === "real" ? "Asosiy" : "Bonus"} ({som(have)} → {som(have - value)})</dd>
+              <dt className="text-muted">Sabab</dt>
+              <dd className="break-words">{confirm.reason}</dd>
+            </dl>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirm(null)} className="btn border border-line">
+                Bekor qilish
+              </button>
+              <button type="button" onClick={() => send(confirm.pending, confirm.reason)} className="btn bg-accent text-white" data-testid="subtract-confirm-yes">
+                Ayirish
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <Modal open={history !== null} title={history?.name ?? ""} onClose={() => setHistory(null)}>
         {history && <History id={history.id} />}
       </Modal>

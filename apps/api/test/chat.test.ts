@@ -54,7 +54,7 @@ describe("chat orqali buyurtma", () => {
       asked.push(thread.state.stepId);
       thread = await post(me, id, "answer", { stepId: thread.state.stepId, value: null });
     }
-    expect(asked).toEqual(["density", "template"]);
+    expect(asked).toEqual(["density"]);
     expect(thread.state.phase).toBe("confirm");
     expect(await db.job.count()).toBe(0);
 
@@ -73,25 +73,21 @@ describe("chat orqali buyurtma", () => {
     expect((await me.get(`/api/chat/threads/${id}`).expect(200)).body.messages.length).toBeGreaterThan(10);
   });
 
-  it("tanlangan shablon chatda nomi bilan yoziladi; shablon yoʻq boʻlsa ish yaratilmaydi", async () => {
+  it("shablon chatda soʻralmaydi: ish shablonsiz yaratiladi, shablon matn tayyor boʻlgach saytda tanlanadi", async () => {
     const me = await client(env);
-    const template = await addTemplate(env, { name: "Yashil dizayn" });
+    await addTemplate(env, { name: "Yashil dizayn" });
     let thread = await start(me, "Fizikadan 10 sahifalik taqdimot");
     const id = thread.id;
     for (const text of ["Oʻzbekcha (lotin)", "Nyuton qonunlari", "xasan", "oʻtkazib yuborish"]) thread = await post(me, id, "messages", { text });
+    const asked: string[] = [];
     while (thread.state.phase === "asking") {
-      const value = thread.state.stepId === "template" ? template.slug : null;
-      thread = await post(me, id, "answer", { stepId: thread.state.stepId, value });
+      asked.push(thread.state.stepId);
+      thread = await post(me, id, "answer", { stepId: thread.state.stepId, value: null });
     }
-    const said = (await me.get(`/api/chat/threads/${id}`).expect(200)).body.messages.map((m: { content: string }) => m.content);
-    expect(said).toContain("Yashil dizayn");
-    expect(said).not.toContain(template.slug);
-
-    // Admin shablonni yashirdi: tasdiqlashda tushunarli xato, pul yechilmaydi
-    await db.template.update({ where: { id: template.id }, data: { enabled: false } });
-    const res = await me.post(`/api/chat/threads/${id}/confirm`).send({ expectedPrice: 3000 }).expect(400);
-    expect(res.body.error).toBe("invalid_input");
-    expect(await db.job.count()).toBe(0);
+    expect(asked).not.toContain("template");
+    thread = await post(me, id, "confirm", { expectedPrice: 3000 });
+    const job = await db.job.findUniqueOrThrow({ where: { id: thread.state.jobId } });
+    expect(job.input).not.toHaveProperty("template");
   });
 
   it("notoʻgʻri va eskirgan javoblarni qabul qilmaydi", async () => {

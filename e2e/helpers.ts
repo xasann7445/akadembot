@@ -46,8 +46,17 @@ export async function type(page: Page, id: string, value: string) {
 }
 
 export async function finishJob(page: Page) {
-  await page.getByRole("button", { name: "Yaratish", exact: true }).click();
+  await page.getByRole("button", { name: "Toʻlash va yaratish", exact: true }).click();
   await page.waitForURL(/\/tasks\/[a-z0-9]+$/);
+}
+
+/** Matn tayyor: shablonni tanlab «Tasdiqlash» bosiladi (shundan keyin .pptx yuklab olinadi). */
+export async function confirmTemplate(page: Page, name?: string | RegExp) {
+  await expect(page.getByTestId("template-chooser")).toBeVisible();
+  if (name) await page.getByRole("radio", { name }).first().click();
+  await page.getByTestId("confirm-template").click();
+  await expect(page.getByRole("link", { name: "Yuklab olish .pptx" })).toBeVisible();
+  await expect(page.getByTestId("template-chooser")).toHaveCount(0);
 }
 
 export const done = (page: Page) => expect(page.locator('[data-status="done"]')).toBeVisible({ timeout: 90_000 });

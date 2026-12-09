@@ -31,10 +31,15 @@ const TEMPLATES = {
     ru: ["Платёж отклонён", "Заявка на {amount} сум отклонена. Причина: {reason}"],
     en: ["Payment rejected", "Your {amount} soʻm request was rejected. Reason: {reason}"],
   },
-  balanceAdjusted: {
-    uz: ["Balans oʻzgartirildi", "Balansingiz {amount} soʻmga oʻzgardi. Sabab: {reason}"],
-    ru: ["Баланс изменён", "Ваш баланс изменён на {amount} сум. Причина: {reason}"],
-    en: ["Balance adjusted", "Your balance changed by {amount} soʻm. Reason: {reason}"],
+  balanceAdded: {
+    uz: ["Balans toʻldirildi", "Balansingizga {amount} soʻm qoʻshildi. Sabab: {reason}"],
+    ru: ["Баланс пополнен", "На ваш баланс добавлено {amount} сум. Причина: {reason}"],
+    en: ["Balance increased", "{amount} soʻm were added to your balance. Reason: {reason}"],
+  },
+  balanceDeducted: {
+    uz: ["Balansdan ayirildi", "Balansingizdan {amount} soʻm ayirildi. Sabab: {reason}"],
+    ru: ["Списание с баланса", "С вашего баланса списано {amount} сум. Причина: {reason}"],
+    en: ["Balance decreased", "{amount} soʻm were deducted from your balance. Reason: {reason}"],
   },
   referralFirstJob: {
     uz: ["Referal bonusi", "Doʻstingiz birinchi ishini oldi. Sizga {amount} soʻm bonus!"],

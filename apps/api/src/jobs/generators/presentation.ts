@@ -1,4 +1,4 @@
-import { SLIDE_DEFS, clampValue, fieldsOf, fitLimits, usesLatinScript, type DeckLimits, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { SLIDE_DEFS, clampValue, fieldsOf, usesLatinScript, type DeckLimits, type DeckTheme, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { cleanItem } from "../../ai/clean.js";
 import { AiError } from "../../ai/index.js";
 import { mockTypedDeck } from "../../ai/mock-content/typed-deck.js";
@@ -29,6 +29,7 @@ import {
   type RawDeck,
   type Review,
 } from "../../presentation/typed.js";
+import { limitsOf, neutralDeckSetup } from "../../templates/limits.js";
 import { findTheme } from "../../templates/themes.js";
 import type { Generator } from "../types.js";
 
@@ -55,9 +56,20 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
     density: String(answers.density),
     latin: usesLatinScript(language),
   };
-  const { theme, dynamic } = await findTheme(db, String(answers.template));
-  // Shablon xavfsiz hududiga sigʻadigan limitlar: AI shu limitlar bilan yozadi, sigʻmaydigan turlar ishlatilmaydi.
-  input.limits = fitLimits(theme);
+  // Yangi oqim: shablon matn tayyor boʻlgandan keyin tanlanadi. Hozir birinchi koʻrinish dizayni va hamma faol
+  // shablonga sigʻadigan umumiy limitlar ishlatiladi. Eski oqim (shablon oldindan tanlangan) avvalgidek ishlaydi.
+  const awaitingTemplate = !answers.template;
+  let theme: DeckTheme;
+  let dynamic: boolean;
+  if (awaitingTemplate) {
+    const setup = await neutralDeckSetup(db);
+    ({ theme, dynamic } = setup);
+    input.limits = setup.limits;
+  } else {
+    ({ theme, dynamic } = await findTheme(db, String(answers.template)));
+    // Shablon xavfsiz hududiga sigʻadigan limitlar: AI shu limitlar bilan yozadi, sigʻmaydigan turlar ishlatilmaydi.
+    input.limits = limitsOf(theme);
+  }
   const labels = DECK_LABELS[language];
   const spell = orthography(language);
   // Turlar katalogi system promptda: asosiy va tuzatish soʻrovlarida keshdan oʻqiladi.
@@ -181,7 +193,8 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
   });
 
   const deck: TypedDeck = attachMath({ version: 2, title: String(coverData.title ?? input.topic), theme: theme.id, ...(dynamic ? { themeData: theme } : {}), slides: final });
-  const pptx = await buildPptx(deck);
+  // Shablon tanlanmagan: .pptx foydalanuvchi «Tasdiqlash»ni bosganda (tanlangan shablon bilan) yasaladi.
+  const pptx = awaitingTemplate ? null : await buildPptx(deck);
 
   // Har taqdimot boʻyicha sarf (ApiUsage da har chaqiruv alohida ham yozilgan).
   const usage = await db.apiUsage.aggregate({ where: { jobId: job.id }, _sum: { inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true, costUsd: true }, _count: true });
@@ -191,6 +204,6 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
 
   return {
     result: deck as unknown as Record<string, never>,
-    files: [{ kind: "PPTX", name: safeName(job.title, "pptx"), data: pptx }],
+    files: pptx ? [{ kind: "PPTX", name: safeName(job.title, "pptx"), data: pptx }] : [],
   };
 };

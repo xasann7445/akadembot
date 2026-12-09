@@ -1,21 +1,12 @@
-import { RANDOM_TEMPLATE, type Answers, type FileRef, type WizardConfig } from "@akadembot/shared";
+import { type Answers, type FileRef, type WizardConfig } from "@akadembot/shared";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
-import { pickTemplate } from "../templates/themes.js";
 
 /** Ish yaratishdan oldin serverda aniqlanadigan qiymatlar. */
 export async function resolveAnswers(db: Db, userId: string, wizard: WizardConfig, answers: Answers): Promise<Answers> {
   const resolved = { ...answers };
-  if (wizard.service === "presentation") {
-    // Faqat tayyor va admin panelda yoqilgan shablonlar.
-    const picked = resolved.template;
-    const random = !picked || picked === RANDOM_TEMPLATE;
-    const template = await pickTemplate(db, random ? undefined : String(picked));
-    // Yoqilgan shablon umuman yoʻq: ish yaratilmaydi (wizardda tushunarli xabar). Tanlangani yoʻqolgan boʻlsa — xato.
-    if (!template) throw new HttpError(400, random ? "no_templates" : "invalid_input");
-    resolved.template = template.slug;
-    resolved.templateName = template.name;
-  }
+  // Taqdimot: shablon wizardda soʻralmaydi (javobda boʻlsa ham validateAnswers tashlab yuboradi) — u matn
+  // tayyor boʻlgach saytda tanlanadi va tasdiqlanadi. Shuning uchun bu yerda shablon aniqlanmaydi.
   // Fayl javoblari faqat shu foydalanuvchining yuklamalariga ishora qila oladi.
   for (const step of wizard.steps.filter((s) => s.type === "file")) {
     const refs = (resolved[step.id] as FileRef[] | undefined) ?? [];

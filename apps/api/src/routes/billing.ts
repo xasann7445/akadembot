@@ -113,7 +113,7 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
       id: r.id,
       type: r.type,
       amount: r.realDelta + r.bonusDelta,
-      title: r.job?.title ?? null,
+      title: r.job?.title ?? r.note ?? null,
       createdAt: r.createdAt.toISOString(),
     }));
     res.json(body);

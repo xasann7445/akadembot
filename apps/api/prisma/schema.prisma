@@ -237,6 +237,11 @@ model LedgerEntry {
   /// Bir amal ikki marta yozilmasligi uchun (masalan "refund:<jobId>")
   idempotencyKey String     @unique
   note           String?
+  /// Admin qoʻlda oʻzgartirgan boʻlsa: kim (AuditLog bilan ham bogʻlanadi)
+  adminId        String?
+  /// Admin oʻzgartirishidan keyingi balans (oldingisi = keyingi − delta)
+  realAfter      Int?
+  bonusAfter     Int?
   createdAt      DateTime   @default(now())
 
   @@index([userId, createdAt])

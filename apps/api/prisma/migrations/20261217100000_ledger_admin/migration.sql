@@ -1,0 +1,1 @@
+ALTER TABLE "LedgerEntry" ADD COLUMN "adminId" TEXT, ADD COLUMN "realAfter" INTEGER, ADD COLUMN "bonusAfter" INTEGER;

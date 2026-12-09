@@ -13,6 +13,7 @@ import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
 import { PendingCover } from "@/components/results/pending-cover";
 import { SwitchTemplate } from "@/components/results/switch-template";
+import { TemplateChooser } from "@/components/results/template-chooser";
 import { ReferatView } from "@/components/results/referat-result";
 import { SummaryView } from "@/components/results/summary-result";
 import { TelegramSend } from "@/components/results/telegram-send";
@@ -54,6 +55,8 @@ export default function JobPage() {
   if (!job) return <SkeletonList rows={2} className="h-32" />;
 
   const running = job.status === "queued" || job.status === "processing";
+  // Yangi oqim: matn tayyor, shablon hali tasdiqlanmagan (fayllar yoʻq, input.template yoʻq)
+  const awaiting = job.status === "done" && job.service === "presentation" && !job.input.template && isTypedDeck(job.result as unknown as AnyDeck);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -102,7 +105,9 @@ export default function JobPage() {
         </section>
       )}
 
-      {job.status === "done" && (
+      {awaiting && <TemplateChooser job={job} onDone={() => void reload()} />}
+
+      {job.status === "done" && !awaiting && (
         <>
           <div className="flex flex-wrap gap-2">
             <DownloadButtons files={job.files} />

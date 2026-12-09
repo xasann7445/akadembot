@@ -196,14 +196,6 @@ export const presentationWizard: WizardConfig = {
       ],
     },
     {
-      id: "template",
-      type: "templates",
-      templates: "presentation",
-      title: l("Dizaynni tanlang", "Выберите дизайн", "Pick a design"),
-      label: l("Dizayn", "Дизайн", "Design"),
-      default: "random",
-    },
-    {
       id: "slides",
       type: "slider",
       title: l("Necha sahifa boʻlsin?", "Сколько слайдов?", "How many slides?"),

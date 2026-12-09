@@ -62,3 +62,28 @@ export function fitLimits(theme: DeckTheme): DeckLimits {
 
 /** AI ga beriladigan asosiy turlar */
 export const bodyKindsOf = (limits?: DeckLimits): SlideKind[] => (limits?.excluded.length ? AI_BODY_KINDS.filter((k) => !limits.excluded.includes(k)) : AI_BODY_KINDS);
+
+/**
+ * Hamma berilgan shablonga birdan sigʻadigan umumiy limitlar: har tur uchun eng kichik koeffitsient,
+ * birorta shablonda ishlatilmaydigan tur umumiy ham ishlatilmaydi (turlar juda kam qolmasa).
+ * Shablon tanlanmasdan matn yozilganda AI shu limit bilan yozadi; keyin qaysi shablonga sigʻmasligi
+ * almashtirishda ogohlantirish boʻlib chiqadi.
+ */
+export function commonLimits(list: DeckLimits[]): DeckLimits {
+  if (list.length === 0) return FULL_LIMITS;
+  if (list.length === 1) return list[0]!;
+  const smallest = LIMIT_SCALES[LIMIT_SCALES.length - 1]!;
+  const union = new Set(list.flatMap((l) => l.excluded));
+  const common = AI_BODY_KINDS.filter((k) => list.every((l) => l.excluded.includes(k)));
+  const dropped = AI_BODY_KINDS.length - union.size >= MIN_KINDS ? [...union] : common;
+  const scale: DeckLimits["scale"] = {};
+  const tight = new Set(list.flatMap((l) => l.tight));
+  for (const kind of [...FRAME_KINDS, ...AI_BODY_KINDS]) {
+    if (dropped.includes(kind)) continue;
+    // Boshqa shablonda tashlangan, lekin bu yerda ishlatiladigan tur: eng kichik limit bilan
+    const s = list.some((l) => l.excluded.includes(kind)) ? smallest : Math.min(...list.map((l) => l.scale[kind] ?? 1));
+    if (s < 1) scale[kind] = s;
+    if (list.some((l) => l.excluded.includes(kind))) tight.add(kind);
+  }
+  return { scale, excluded: dropped, tight: [...tight].filter((k) => !dropped.includes(k)) };
+}

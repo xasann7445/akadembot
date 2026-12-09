@@ -40,6 +40,8 @@ const uz = {
   pricePresentation: "{base} soʻm (8–30 slayd)",
   history: "Amallar tarixi",
   historyEmpty: "Hali amallar yoʻq.",
+  adminAdded: "Admin tomonidan qoʻshildi",
+  adminDeducted: "Admin tomonidan ayirildi",
   types: {
     SIGNUP_BONUS: "Roʻyxatdan oʻtish bonusi",
     TOPUP: "Balans toʻldirildi",
@@ -95,6 +97,8 @@ const ru: TopupStrings = {
   pricePresentation: "{base} сум (8–30 слайдов)",
   history: "История операций",
   historyEmpty: "Операций пока нет.",
+  adminAdded: "Добавлено администратором",
+  adminDeducted: "Списано администратором",
   types: {
     SIGNUP_BONUS: "Бонус за регистрацию",
     TOPUP: "Пополнение",
@@ -148,6 +152,8 @@ const en: TopupStrings = {
   pricePresentation: "{base} soʻm (8–30 slides)",
   history: "History",
   historyEmpty: "No operations yet.",
+  adminAdded: "Added by admin",
+  adminDeducted: "Deducted by admin",
   types: {
     SIGNUP_BONUS: "Sign-up bonus",
     TOPUP: "Top-up",

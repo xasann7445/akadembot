@@ -26,7 +26,6 @@ async function presentationSteps(page: Page) {
   await stepIs(page, "chapters");
   await next(page);
   await choose(page, "density", /^Qisqa/);
-  await choose(page, "template", "Sinov dizayni");
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");
