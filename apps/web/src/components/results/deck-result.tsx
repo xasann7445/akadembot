@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { isTypedDeck, slideTitle, type AnyDeck } from "@akadembot/shared";
+import { AlertTriangle } from "lucide-react";
+import { deckWarnings, isTypedDeck, slideTitle, type AnyDeck } from "@akadembot/shared";
+import { fill } from "@/lib/i18n";
 import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
 import { getBearer, authHeaders } from "@/lib/telegram";
@@ -50,15 +52,29 @@ export function DeckView({ jobId, deck }: { jobId: string; deck: AnyDeck }) {
   }, [open, deck.slides.length]);
 
   const current = open === null ? null : deck.slides[open]!;
+  // Matn shablon hududiga sigʻmagan slaydlar (shablon almashtirilganda yoki tor hududli shablonda)
+  const overflow = useMemo(() => new Set(deckWarnings(deck).map((w) => w.index)), [deck]);
 
   return (
     <section>
       <h2 className="mb-3 text-lg font-bold">{t.tasks.preview}</h2>
+      {overflow.size > 0 && (
+        <p role="status" className="mb-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300" data-testid="deck-overflow">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {fill(t.tasks.overflowNote, { n: String(overflow.size) })}
+        </p>
+      )}
       <ol className="grid gap-3 sm:grid-cols-2">
         {deck.slides.map((_, i) => (
           <li key={i}>
-            <button type="button" onClick={() => setOpen(i)} aria-label={`${i + 1}. ${slideTitle(deck, i)}`} data-testid="slide" className="block w-full overflow-hidden rounded-xl border border-line transition-colors hover:border-brand">
+            <button type="button" onClick={() => setOpen(i)} aria-label={`${i + 1}. ${slideTitle(deck, i)}`} data-testid="slide" className={`relative block w-full overflow-hidden rounded-xl border transition-colors hover:border-brand ${overflow.has(i) ? "border-amber-500" : "border-line"}`}>
               <SlideView deck={deck} index={i} imageUrl={imageUrl(imageOf(i))} />
+              {overflow.has(i) && (
+                <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-xs font-semibold text-black" data-testid="slide-overflow">
+                  <AlertTriangle className="size-3" aria-hidden="true" />
+                  {t.tasks.overflowBadge}
+                </span>
+              )}
             </button>
           </li>
         ))}

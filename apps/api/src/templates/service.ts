@@ -7,7 +7,8 @@ import type { Env } from "../env.js";
 import { HttpError } from "../lib/errors.js";
 import { analyzePptx, type Analysis } from "./analyze.js";
 import { ImportError, LIMITS, importTemplate, openPptx, slug as slugify } from "./import.js";
-import { storedDesign } from "./themes.js";
+import { renderPreviews } from "./previews.js";
+import { storedDesign, themeOf } from "./themes.js";
 
 /** Xato kodi → admin koʻradigan matn. */
 const ERRORS: Record<string, string> = {
@@ -66,10 +67,23 @@ export function createTemplates(db: Db, env: Env) {
         new Promise<never>((_, reject) => setTimeout(() => reject(new ImportError("import_timeout")), LIMITS.timeoutMs + 10_000).unref()),
       ]);
       const analysis: Analysis = { ...(await analyzePptx(await openPptx(pptx))), picked };
-      await db.template.update({ where: { id }, data: { status: "ready", error: null, theme: theme as never, analysis: analysis as never } });
+      const ready = await db.template.update({ where: { id }, data: { status: "ready", error: null, theme: theme as never, analysis: analysis as never } });
+      // Namuna rasmlar admin sozlamalari (rang, shrift, hudud) bilan qayta yasaladi
+      await refresh(ready);
     } catch (error) {
       console.error("templates import:", error instanceof ImportError ? error.code : (error as Error).message);
       await db.template.update({ where: { id }, data: { status: "failed", error: message(error) } }).catch(() => {});
+    }
+  }
+
+  /** Namuna rasmlarni (titul + 2 slayd) hozirgi dizayn bilan qayta yasaydi; xato boʻlsa eski rasmlar qoladi. */
+  async function refresh(row: Template): Promise<void> {
+    const theme = themeOf(row);
+    if (!theme) return;
+    try {
+      await renderPreviews(theme, path.join(dir(row.id), "assets"), path.join(dir(row.id), "previews"));
+    } catch (error) {
+      console.error("templates previews:", (error as Error).message);
     }
   }
 
@@ -92,6 +106,7 @@ export function createTemplates(db: Db, env: Env) {
   return {
     root,
     dir,
+    refreshPreviews: refresh,
     /** Sinov va yopilish uchun: navbatdagi importlar tugashini kutadi. */
     idle: () => pending,
 

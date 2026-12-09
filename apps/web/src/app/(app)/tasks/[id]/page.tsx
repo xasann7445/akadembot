@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, FileQuestion } from "lucide-react";
-import { formatSom, type AnyDeck, type EssayResult, type SummaryResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
+import { formatSom, isTypedDeck, type AnyDeck, type EssayResult, type SummaryResult, type JobDetailDto, type ReferatResult } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { usePreferences } from "@/components/preferences";
 import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
+import { PendingCover } from "@/components/results/pending-cover";
+import { SwitchTemplate } from "@/components/results/switch-template";
 import { ReferatView } from "@/components/results/referat-result";
 import { SummaryView } from "@/components/results/summary-result";
 import { TelegramSend } from "@/components/results/telegram-send";
@@ -71,7 +73,13 @@ export default function JobPage() {
 
       {running && (
         <section className="card p-5" aria-live="polite">
-          <p className="mb-3 text-sm text-muted">{job.status === "queued" ? t.tasks.queuedText : text ? t.tasks.writing : t.tasks.preparing}</p>
+          {job.service === "presentation" && (
+            <div className="mb-4">
+              <PendingCover job={job} />
+            </div>
+          )}
+          {job.service !== "presentation" && <p className="mb-3 text-sm text-muted">{job.status === "queued" ? t.tasks.queuedText : text ? t.tasks.writing : t.tasks.preparing}</p>}
+          {job.service === "presentation" && job.status === "queued" && <p className="mb-3 text-sm text-muted">{t.tasks.queuedText}</p>}
           <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={job.progress} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(4, job.progress)}%` }} />
           </div>
@@ -100,6 +108,7 @@ export default function JobPage() {
             <DownloadButtons files={job.files} />
             <PdfButton job={job} onDone={() => void reload()} />
             <TelegramSend jobId={job.id} />
+            {job.service === "presentation" && isTypedDeck(job.result as unknown as AnyDeck) && <SwitchTemplate job={job} onDone={() => void reload()} />}
           </div>
           <Result job={job} />
         </>

@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import { usePreferences } from "../preferences";
 import { SlideView } from "../slide-view";
 import { SoonBadge } from "../ui";
+import { TemplatePreview } from "./template-preview";
 
 /** Rasmsiz shablon uchun namunaviy slaydlar (titul, kartalar, taqqoslash). */
 const PREVIEW_SLIDES = sampleSlides(PREVIEW_KINDS);
@@ -175,9 +176,11 @@ export function Templates({ step, value, onChange }: { step: WizardStep; value: 
 }
 
 /** Taqdimot shablonlari serverdan: faqat admin yuklagan, tayyor va yoqilganlar. */
-function DeckTemplates({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function DeckTemplates({ value, onChange, random = true, hide }: { value: string; onChange: (value: string) => void; random?: boolean; hide?: string }) {
   const { t, locale } = usePreferences();
   const [items, setItems] = useState<TemplateDto[] | null>(null);
+  // Karta bosilsa katta koʻrinish ochiladi; «Tanlash» bosilgandagina tanlanadi.
+  const [viewing, setViewing] = useState<TemplateDto | null>(null);
   useEffect(() => {
     let stop = false;
     api<{ items: TemplateDto[] }>("/templates")
@@ -190,12 +193,13 @@ function DeckTemplates({ value, onChange }: { value: string; onChange: (value: s
   const groups = useMemo(() => {
     const by = new Map<string, TemplateDto[]>();
     for (const item of items ?? []) {
+      if (item.id === hide) continue;
       const key = item.category && item.category in TEMPLATE_CATEGORY_LABELS ? item.category : "other";
       by.set(key, [...(by.get(key) ?? []), item]);
     }
     const order = [...TEMPLATE_CATEGORIES, "other"] as string[];
     return [...by.entries()].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
-  }, [items]);
+  }, [items, hide]);
   // Admin hali shablon qoʻshmagan: tanlov oʻrniga tushunarli xabar (ish yaratilmaydi, pul yechilmaydi).
   if (items && items.length === 0) {
     return (
@@ -204,21 +208,33 @@ function DeckTemplates({ value, onChange }: { value: string; onChange: (value: s
       </p>
     );
   }
+  const viewingTheme = viewing ? { ...findDeckTheme(viewing.id), name: viewing.name, previews: viewing.previews ?? undefined } : null;
   return (
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={value === RANDOM_TEMPLATE}
-        onClick={() => onChange(RANDOM_TEMPLATE)}
-        className={`${tile(value === RANDOM_TEMPLATE)} flex items-center gap-3 p-4 sm:col-span-2`}
-      >
-        <Shuffle className="size-6 text-brand" aria-hidden="true" />
-        <span>
-          <span className="block font-semibold">{t.wizard.random}</span>
-          <span className="block text-sm text-muted">{t.wizard.randomText}</span>
-        </span>
-      </button>
+      <TemplatePreview
+        item={viewing}
+        theme={viewingTheme}
+        onClose={() => setViewing(null)}
+        onChoose={(id) => {
+          setViewing(null);
+          onChange(id);
+        }}
+      />
+      {random && (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === RANDOM_TEMPLATE}
+          onClick={() => onChange(RANDOM_TEMPLATE)}
+          className={`${tile(value === RANDOM_TEMPLATE)} flex items-center gap-3 p-4 sm:col-span-2`}
+        >
+          <Shuffle className="size-6 text-brand" aria-hidden="true" />
+          <span>
+            <span className="block font-semibold">{t.wizard.random}</span>
+            <span className="block text-sm text-muted">{t.wizard.randomText}</span>
+          </span>
+        </button>
+      )}
       {groups.map(([category, list]) => (
         <div key={category} className="sm:col-span-2" role="group" aria-label={category === "other" ? undefined : TEMPLATE_CATEGORY_LABELS[category as TemplateCategory][locale]} data-category={category}>
           {groups.length > 1 && <h3 className="mb-2 mt-2 text-sm font-semibold text-muted">{category === "other" ? "…" : TEMPLATE_CATEGORY_LABELS[category as TemplateCategory][locale]}</h3>}
@@ -226,7 +242,7 @@ function DeckTemplates({ value, onChange }: { value: string; onChange: (value: s
             {list.map((item) => {
               const theme = { ...findDeckTheme(item.id), name: item.name, previews: item.previews ?? undefined };
               return (
-                <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} onClick={() => onChange(item.id)} className={`${tile(value === item.id)} p-2`}>
+                <button key={item.id} type="button" role="radio" aria-checked={value === item.id} aria-label={theme.name[locale]} aria-haspopup="dialog" onClick={() => setViewing(item)} className={`${tile(value === item.id)} p-2`}>
                   <span className="grid grid-cols-3 gap-1">
                     {theme.previews
                       ? theme.previews.map((src) => (

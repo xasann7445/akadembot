@@ -28,4 +28,8 @@ const templates = createTemplates(prisma, loadEnv());
 const row = await templates.upload({ file: readFileSync("e2e/fixtures/template.pptx"), filename: "sinov.pptx", name: "Sinov dizayni", category: "science", adminId: "e2e" });
 await templates.idle();
 await prisma.template.update({ where: { id: row.id }, data: { enabled: true } });
+// Shablonni almashtirish testi uchun ikkinchi shablon
+const second = await templates.upload({ file: readFileSync("e2e/fixtures/template.pptx"), filename: "ikkinchi.pptx", name: "Ikkinchi dizayn", category: "minimal", adminId: "e2e" });
+await templates.idle();
+await prisma.template.update({ where: { id: second.id }, data: { enabled: true } });
 console.log("e2e: test shabloni tayyor");

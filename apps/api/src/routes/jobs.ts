@@ -9,6 +9,7 @@ import type { Bot } from "../telegram/bot.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
+import { switchTemplate } from "../jobs/switch-template.js";
 import { jobFolder } from "../jobs/worker.js";
 import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
@@ -135,6 +136,13 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
     await db.generatedFile.deleteMany({ where: { jobId: job.id } });
     await storage.remove(jobFolder(job));
     res.json({ ok: true });
+  });
+
+  /** Tayyor taqdimotni boshqa shablonda qayta chizadi (AI chaqirilmaydi, pul yechilmaydi). */
+  router.post("/jobs/:id/template", requireAuth, async (req, res) => {
+    const { template } = parse(z.object({ template: z.string().min(1).max(80) }), req.body);
+    const { job } = await switchTemplate(db, storage, String(req.params.id), req.user!.id, template);
+    res.json(toJobDetail(job, Boolean(soffice)));
   });
 
   router.post("/jobs/:id/pdf", requireAuth, async (req, res) => {

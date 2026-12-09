@@ -189,6 +189,18 @@ export function renderDeckSlide(deck: AnyDeck, index: number): SlideLayout {
   return layoutSlide(deck.slides[index] as SlideData, theme, index);
 }
 
+/** Shablon almashtirilganda hududga sigʻmagan matnli slaydlar: slayd tartibi (0 dan) va sigʻmagan matn yorliqlari. */
+export function deckWarnings(deck: AnyDeck): { index: number; warnings: string[] }[] {
+  if (!isTypedDeck(deck)) return [];
+  const theme = deckTheme(deck);
+  const out: { index: number; warnings: string[] }[] = [];
+  deck.slides.forEach((slide, index) => {
+    const { warnings } = renderTypedSlide(slide, theme, index, deck.math ?? {});
+    if (warnings.length) out.push({ index, warnings: [...new Set(warnings)] });
+  });
+  return out;
+}
+
 /** Slayd sarlavhasi (roʻyxat va brauzer uchun). */
 export function slideTitle(deck: AnyDeck, index: number): string {
   if (!isTypedDeck(deck)) return (deck.slides[index] as SlideData | undefined)?.title ?? "";

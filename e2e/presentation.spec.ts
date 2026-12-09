@@ -28,6 +28,14 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await choose(page, "density", /^Qisqa/);
   await stepIs(page, "template");
   await shot(page, "05-shablonlar", true);
+  // Karta bosilsa katta koʻrinish: titul va 2 namuna slayd; «Yopish» tanlamaydi, «Tanlash» tanlaydi
+  await page.getByRole("radio", { name: "Sinov dizayni" }).click();
+  await expect(page.getByTestId("template-preview")).toBeVisible();
+  await expect(page.getByTestId("template-preview-image")).toHaveCount(3);
+  await expect.poll(() => page.getByTestId("template-preview-image").evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth >= 600))).toBe(true);
+  await page.getByTestId("template-preview-close").click();
+  await expect(page.getByTestId("template-preview")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Sinov dizayni" })).toHaveAttribute("aria-checked", "false");
   await choose(page, "template", "Sinov dizayni");
   await stepIs(page, "slides");
   await next(page);

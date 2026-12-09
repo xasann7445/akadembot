@@ -106,6 +106,23 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     res.json({ available: await templatesAvailable(db) });
   });
 
+  /**
+   * Shablon dizayni (titul fonida tayyorlanayotgan ishni koʻrsatish uchun). Yoqilgan shablon hammaga; nofaol
+   * shablon faqat uni ishlatgan foydalanuvchiga. Oʻchirilgan shablon — 404 (brauzer neytral dizaynda chizadi).
+   */
+  router.get("/templates/:slug/theme", requireAuth, async (req, res) => {
+    const slug = String(req.params.slug);
+    const row = await db.template.findUnique({ where: { slug } });
+    const theme = row && row.status === "ready" ? themeOf(row) : null;
+    if (!row || !theme) throw new HttpError(404, "not_found");
+    if (!row.enabled) {
+      const used = await db.job.count({ where: { userId: req.user!.id, service: "presentation", deletedAt: null, input: { path: ["template"], equals: slug } } });
+      if (used === 0) throw new HttpError(404, "not_found");
+    }
+    res.setHeader("Cache-Control", "private, no-cache");
+    res.json(theme);
+  });
+
   const sendFile = (kind: "assets" | "previews", ext: RegExp) => (req: import("express").Request, res: import("express").Response) => {
     const tid = id.safeParse(req.params.id);
     if (!tid.success) throw new HttpError(404, "not_found");
@@ -240,6 +257,8 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     let updated = await db.template.update({ where: { id: row.id }, data: { design: Object.keys(clean).length ? (clean as never) : Prisma.DbNull } });
     const moved = before.coverSlide !== next.coverSlide || before.contentSlide !== next.contentSlide;
     if (moved) updated = await templates.reimport(row.id);
+    // Qayta import oʻzi namunalarni yangilaydi; boshqa oʻzgarishda (rang, shrift, hudud) shu yerda, bir marta.
+    else await templates.refreshPreviews(updated);
     await audit(db, req.user!.id, "template.design", row.id, { slug: row.slug, ...body, redesign: moved } as never);
     res.json({ ...toAdminDto(updated), ...(await detailOf(updated)) });
   });

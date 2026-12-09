@@ -17,7 +17,9 @@ function withDesign(theme: DeckTheme, row: Template): DeckTheme {
 export function themeOf(row: Template): DeckTheme | null {
   if (!row.theme) return null;
   const theme = row.theme as unknown as DeckTheme;
-  return withDesign({ ...theme, id: row.slug, name: L3(row.name) }, row);
+  // Preview manzili shablon oʻzgarganda yangilanadi (brauzer keshi eskirmaydi, aks holda uzoq keshlanadi)
+  const previews = theme.previews?.map((_, i) => `/api/templates/${row.id}/preview/preview-${i + 1}.jpg?v=${row.updatedAt.getTime()}`);
+  return withDesign({ ...theme, id: row.slug, name: L3(row.name), ...(previews ? { previews } : {}) }, row);
 }
 
 /** Saytda koʻrinadigan (tayyor va yoqilgan) shablonlar, tartib boʻyicha. */

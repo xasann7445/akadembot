@@ -34,6 +34,8 @@ export const stepIs = (page: Page, id: string) => expect(page.locator(`[data-ste
 export async function choose(page: Page, id: string, name: string | RegExp) {
   await stepIs(page, id);
   await page.getByRole("radio", { name }).first().click();
+  // Taqdimot shabloni: karta katta koʻrinishni ochadi, «Tanlash» bilan tanlanadi (Tasodifiy — darrov)
+  if (id === "template") await page.getByTestId("template-preview-choose").click({ timeout: 1500 }).catch(() => {});
   await next(page);
 }
 
