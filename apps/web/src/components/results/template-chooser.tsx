@@ -27,14 +27,12 @@ export function TemplateChooser({ job, onDone }: { job: JobDetailDto; onDone: ()
       .then((r) => {
         if (stop) return;
         setOptions(r.items);
-        // Birinchi koʻrinish: generator tanlagan (birinchi faol) shablon
-        setSlug((r.items.find((i) => i.id === base.theme) ?? r.items[0])?.id ?? null);
       })
       .catch(() => !stop && setOptions([]));
     return () => {
       stop = true;
     };
-  }, [job.id, base.theme]);
+  }, [job.id]);
 
   // Tanlangan shablonning toʻliq dizayni (bir marta yuklanadi)
   useEffect(() => {
@@ -49,10 +47,14 @@ export function TemplateChooser({ job, onDone }: { job: JobDetailDto; onDone: ()
   }, [slug, themes]);
 
   const theme = slug ? themes[slug] : undefined;
-  const deck = useMemo((): AnyDeck => (theme ? { ...base, theme: theme.id, themeData: theme } : base), [base, theme]);
+  // Tanlashdan oldin slaydlar neytral dizaynda
+  const deck = useMemo((): AnyDeck => (theme ? { ...base, theme: theme.id, themeData: theme } : { ...base, theme: "", themeData: undefined }), [base, theme]);
 
   const confirm = async () => {
-    if (!slug) return;
+    if (!slug) {
+      setError(t.tasks.pickFirst);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -85,7 +87,7 @@ export function TemplateChooser({ job, onDone }: { job: JobDetailDto; onDone: ()
                   aria-checked={active}
                   data-testid="pick-template"
                   data-template={o.id}
-                  onClick={() => setSlug(o.id)}
+                  onClick={() => (setError(null), setSlug((cur) => (cur === o.id ? null : o.id)))}
                   className={`block w-full overflow-hidden rounded-xl border-2 text-left transition-colors ${active ? "border-brand" : "border-line hover:border-brand/60"}`}
                 >
                   {o.previews?.[0] ? (
@@ -116,6 +118,11 @@ export function TemplateChooser({ job, onDone }: { job: JobDetailDto; onDone: ()
       </section>
 
       <p className="text-xs text-muted">{t.tasks.zoomHint}</p>
+      {!slug && (
+        <p role="status" className="rounded-lg bg-brand/10 p-3 text-center font-semibold" data-testid="pick-first">
+          {t.tasks.pickFirst}
+        </p>
+      )}
       <DeckView jobId={job.id} deck={deck} />
 
       {error && (
@@ -125,7 +132,7 @@ export function TemplateChooser({ job, onDone }: { job: JobDetailDto; onDone: ()
       )}
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 shadow-lg">
         <p className="min-w-0 flex-1 text-xs text-muted">{t.tasks.confirmHint}</p>
-        <button type="button" onClick={() => void confirm()} disabled={busy || !slug || !theme} className="btn bg-brand text-on-brand hover:bg-brand-strong" data-testid="confirm-template">
+        <button type="button" onClick={() => void confirm()} disabled={busy || (!!slug && !theme)} className="btn bg-brand text-on-brand hover:bg-brand-strong" data-testid="confirm-template">
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
           {busy ? t.tasks.confirming : t.tasks.confirm}
         </button>
