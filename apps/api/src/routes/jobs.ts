@@ -9,7 +9,7 @@ import type { Bot } from "../telegram/bot.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
-import { awaitingTemplate, confirmTemplate, switchTemplate, templateOptions } from "../jobs/switch-template.js";
+import { awaitingTemplate, confirmTemplate, saveOverrides, switchTemplate, templateOptions } from "../jobs/switch-template.js";
 import { jobFolder } from "../jobs/worker.js";
 import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
@@ -142,6 +142,13 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
   router.post("/jobs/:id/template", requireAuth, async (req, res) => {
     const { template } = parse(z.object({ template: z.string().min(1).max(80) }), req.body);
     const { job } = await switchTemplate(db, storage, String(req.params.id), req.user!.id, template);
+    res.json(toJobDetail(job, Boolean(soffice)));
+  });
+
+  /** Qoʻlda tahrirlangan elementlar (faqat egasi): AI va pulsiz, .pptx qayta yasaladi. */
+  router.patch("/jobs/:id/overrides", requireAuth, async (req, res) => {
+    const { overrides } = parse(z.object({ overrides: z.record(z.string(), z.unknown()) }), req.body);
+    const { job } = await saveOverrides(db, storage, String(req.params.id), req.user!.id, overrides);
     res.json(toJobDetail(job, Boolean(soffice)));
   });
 

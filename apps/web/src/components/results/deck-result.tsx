@@ -9,9 +9,18 @@ import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
 import { getBearer, authHeaders } from "@/lib/telegram";
 import { SlideView } from "../slide-view";
+import { SlideEditor, useOverrides } from "./slide-editor";
 
-export function DeckView({ jobId, deck }: { jobId: string; deck: AnyDeck }) {
+export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck }) {
   const { t } = usePreferences();
+  // Qoʻlda tahrir (override) faqat yangi turdagi taqdimotlarda; eski taqdimotlar avvalgidek.
+  const typed = isTypedDeck(given);
+  const ovs = useOverrides(jobId, typed ? given.overrides : undefined);
+  const deck = useMemo((): AnyDeck => (typed ? { ...given, overrides: ovs.ov } : given), [given, typed, ovs.ov]);
+  const close = () => {
+    setOpen(null);
+    void ovs.flush();
+  };
   const [open, setOpen] = useState<number | null>(null);
   // Rasm faqat eski (layout) taqdimotlarda boʻlgan.
   const imageOf = (i: number): string | null => (isTypedDeck(deck) ? null : (deck.slides[i]?.image ?? null));
@@ -80,12 +89,16 @@ export function DeckView({ jobId, deck }: { jobId: string; deck: AnyDeck }) {
         ))}
       </ol>
 
-      <Modal open={open !== null} wide title={open === null ? "" : `${open + 1} / ${deck.slides.length}`} onClose={() => setOpen(null)}>
+      <Modal open={open !== null} wide title={open === null ? "" : `${open + 1} / ${deck.slides.length}`} onClose={close}>
         {current && (
           <>
-            <div className="overflow-hidden rounded-lg border border-line">
-              <SlideView deck={deck} index={open!} imageUrl={imageUrl(imageOf(open!))} />
-            </div>
+            {isTypedDeck(given) ? (
+              <SlideEditor deck={given} index={open!} state={ovs} imageUrl={null} />
+            ) : (
+              <div className="overflow-hidden rounded-lg border border-line">
+                <SlideView deck={deck} index={open!} imageUrl={imageUrl(imageOf(open!))} />
+              </div>
+            )}
             <div className="mt-3 flex items-start gap-3">
               <button type="button" onClick={() => move(-1)} disabled={open === 0} className="btn border border-line px-3" aria-label={t.wizard.back}>
                 <ChevronLeft className="size-4" />

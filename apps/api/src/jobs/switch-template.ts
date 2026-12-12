@@ -1,4 +1,4 @@
-import { deckWarnings, isTypedDeck, type JobTemplateOptionDto, type TypedDeck } from "@akadembot/shared";
+import { cleanOverrides, deckWarnings, isTypedDeck, type JobTemplateOptionDto, type TypedDeck } from "@akadembot/shared";
 import type { Job } from "@prisma/client";
 import type { Db } from "../db.js";
 import { buildPptx } from "../documents/pptx.js";
@@ -121,6 +121,44 @@ export async function switchTemplate(db: Db, storage: Storage, jobId: string, us
     for (const old of oldFiles) await storage.remove(old).catch(() => {});
     const updated = (await db.job.findUnique({ where: { id: job.id }, include: { files: true } }))!;
     return { job: updated, deck: next, warnings: deckWarnings(next) };
+  } finally {
+    busy.delete(job.id);
+  }
+}
+
+/**
+ * Foydalanuvchi qoʻlda tahrirlagan elementlar (joyi, rangi, shrifti, matni) taqdimot natijasiga yoziladi.
+ * Shablon tasdiqlangan boʻlsa .pptx shu override lar bilan qayta yasaladi (eskirgan PDF oʻchadi); tasdiqlanmagan
+ * boʻlsa faqat saqlanadi. AI chaqirilmaydi, pul oʻzgarmaydi, shablon tanlovi/tasdiqlash ta'sirlanmaydi.
+ */
+export async function saveOverrides(db: Db, storage: Storage, jobId: string, userId: string, raw: unknown) {
+  const { job, deck } = await ownedDeck(db, jobId, userId);
+  const overrides = cleanOverrides(raw);
+  const next: TypedDeck = { ...deck, overrides };
+  if (Object.keys(overrides).length === 0) delete next.overrides;
+  const pptxRow = job.files.find((f) => f.kind === "PPTX");
+  if (!pptxRow || awaitingTemplate(job)) {
+    await db.job.update({ where: { id: job.id }, data: { result: next as never } });
+    return { job: (await db.job.findUnique({ where: { id: job.id }, include: { files: true } }))! };
+  }
+  if (busy.has(job.id)) throw new HttpError(409, "job_active");
+  busy.add(job.id);
+  try {
+    const pptx = await buildPptx(next);
+    const storagePath = await storage.save(jobFolder(job), "pptx", pptx);
+    const oldFiles = job.files.filter((f) => f.kind === "PPTX" || f.kind === "PDF").map((f) => f.storagePath);
+    try {
+      await db.$transaction([
+        db.generatedFile.update({ where: { id: pptxRow.id }, data: { storagePath, size: pptx.length } }),
+        db.generatedFile.deleteMany({ where: { jobId: job.id, kind: "PDF" } }),
+        db.job.update({ where: { id: job.id }, data: { result: next as never } }),
+      ]);
+    } catch (error) {
+      await storage.remove(storagePath).catch(() => {});
+      throw error;
+    }
+    for (const old of oldFiles) await storage.remove(old).catch(() => {});
+    return { job: (await db.job.findUnique({ where: { id: job.id }, include: { files: true } }))! };
   } finally {
     busy.delete(job.id);
   }

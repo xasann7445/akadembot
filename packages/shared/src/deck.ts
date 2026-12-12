@@ -92,6 +92,8 @@ export interface ChartSpec {
 interface Tag {
   role?: string;
   item?: number;
+  /** Barqaror element id (tahrirlagich uchun): faqat yangi turdagi slaydlarning oʻz elementlarida */
+  id?: string;
 }
 
 export type DeckElement =

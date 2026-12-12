@@ -4,6 +4,7 @@ import { DEFAULT_SAFE, clampSafe, deckFont, findDeckTheme, type DeckTheme, type 
 import { contrast, distance, isHex, mix, readableOn, saturation, visibleOn } from "./color.js";
 import { checkField, type Field, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
+import { applyOverrides, type DeckOverrides, type ElementOverride } from "./overrides.js";
 import { SLIDE_DEFS, isSlideKind, type SlideKind, type SlideValues } from "./registry.js";
 
 /** Yangi tizimdagi slayd: tur va maʼlumot (AI yozadi, kod tekshiradi). */
@@ -25,6 +26,8 @@ export interface TypedDeck {
   theme: string;
   themeData?: DeckTheme;
   slides: TypedSlide[];
+  /** Foydalanuvchi tahriri: { slayd: { elementId: override } } */
+  overrides?: DeckOverrides;
   math?: Record<string, MathImage>;
 }
 
@@ -157,8 +160,19 @@ export interface TypedLayout extends SlideLayout {
   warnings: string[];
 }
 
+/** Element id: rol (yoki tur) + karta raqami; takrorlansa tartib raqami. Matn oʻzgarsa ham id oʻzgarmaydi. */
+function assignIds(elements: DeckElement[]): void {
+  const seen = new Map<string, number>();
+  for (const e of elements) {
+    const base = `${e.role ?? e.kind}${e.item ? `-${e.item}` : ""}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    e.id = n ? `${base}~${n}` : base;
+  }
+}
+
 /** Bitta slaydni joylashtiradi: fon va bezaklar shablondan, matn xavfsiz hudud ichida. */
-export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: number, math: Record<string, MathSize> = {}): TypedLayout {
+export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: number, math: Record<string, MathSize> = {}, overrides?: Record<string, ElementOverride>): TypedLayout {
   const def = SLIDE_DEFS[isSlideKind(slide.kind) ? slide.kind : "bullets"];
   const cover = Boolean(def.cover);
   const p = paletteFor(theme, cover);
@@ -179,13 +193,15 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   // Sahifa raqami hudud ostida; fon ramkasi boʻlsa yoki joy qolmasa chizilmaydi (ramka chizigʻi ustiga tushmasin).
   const framed = !theme.design?.safe && frameSafe(theme.premium?.content.deco) !== undefined;
   if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });
+  assignIds(kit.elements);
+  applyOverrides(kit.elements, overrides);
   return { background: role?.bg ?? theme.bg, elements: [...elements, ...kit.elements], warnings: kit.warnings };
 }
 
 /** Eski yoki yangi taqdimotning bitta slaydi. */
 export function renderDeckSlide(deck: AnyDeck, index: number): SlideLayout {
   const theme = deckTheme(deck);
-  if (isTypedDeck(deck)) return renderTypedSlide(deck.slides[index]!, theme, index, deck.math ?? {});
+  if (isTypedDeck(deck)) return renderTypedSlide(deck.slides[index]!, theme, index, deck.math ?? {}, deck.overrides?.[String(index)]);
   return layoutSlide(deck.slides[index] as SlideData, theme, index);
 }
 

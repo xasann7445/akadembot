@@ -16,6 +16,8 @@ export interface SvgOptions {
   image?: string | null;
   /** true: kenglik/balandlik atributlarisiz (konteynerga moslashadi) */
   fluid?: boolean;
+  /** true: id li elementlar `data-eid` bilan oʻraladi (tahrirlagich) */
+  ids?: boolean;
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -39,9 +41,9 @@ export function wrapLine(text: string, perLine: number): string[] {
 
 /** Rolli element (admin rangini oʻzgartiradi) `data-role`/`data-item` bilan oʻraladi: preview da bosilganini topish uchun. */
 function element(el: DeckElement, K: number, o: SvgOptions): string {
-  const svg = shape(el, K, o);
-  if (!el.role || el.kind === "chart" || !svg) return svg;
-  return `<g data-role="${el.role}"${el.item ? ` data-item="${el.item}"` : ""}>${svg}</g>`;
+  let svg = shape(el, K, o);
+  if (svg && el.role && el.kind !== "chart") svg = `<g data-role="${el.role}"${el.item ? ` data-item="${el.item}"` : ""}>${svg}</g>`;
+  return svg && o.ids && el.id ? `<g data-eid="${esc(el.id)}">${svg}</g>` : svg;
 }
 
 function shape(el: DeckElement, K: number, o: SvgOptions): string {

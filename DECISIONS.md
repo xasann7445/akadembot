@@ -227,3 +227,9 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - Telegram: matn tayyor boʻlganda fayl oʻrniga «Shablonni tanlash» tugmali xabar.
 - Admin balansi: `POST /api/admin/users/:id/balance` (summa ±, sabab majburiy ≥3 belgi, asosiy yoki bonus balans). `FOR UPDATE` qulfi tufayli parallel amallar ketma-ket bajariladi, manfiy balans 409 `balance_negative`; takroriy `requestKey` ikki marta ishlamaydi. `LedgerEntry` ga `adminId`, `realAfter`, `bonusAfter` (oldingisi = keyingi − delta) qoʻshildi; `AuditLog` da oldingi/keyingi balans. Foydalanuvchi oʻz tarixida «Admin tomonidan qoʻshildi/ayirildi» va sababni koʻradi, sayt bildirishnomasi va botga xabar ketadi.
 - Admin API ruxsati: admin boʻlmaganga endi 403 (oldin 404 edi), kirmaganga 401.
+
+## Element tahrirlagich (natija sahifasi)
+- Har slaydning oʻz elementi (`kit.elements`) `renderTypedSlide` oxirida barqaror `id` oladi (`rol-karta`, takrorlansa `~n`); shablon bezaklari idsiz, tahrirlanmaydi. Preview (SVG) va .pptx bir xil `renderDeckSlide` maketidan chizadi.
+- Override lar `TypedDeck.overrides` (`{slayd:{id:{dx,dy,w,h,color,fill,lineColor,lineWidth,fontFamily,fontSize,bold,italic,align,text}}}`) sifatida `Job.result` ichida: alohida ustun/migratsiya kerak emas, shablon almashtirilganda `{...deck}` bilan oʻzi saqlanadi. Qiymatlar `cleanOverrides` bilan tozalanadi, `applyOverrides` ranglardan (`design.colors`) keyin qoʻllanadi.
+- `PATCH /api/jobs/:id/overrides` (faqat egasi, AI va pulsiz): tasdiqlangan boʻlsa .pptx qayta yasaladi va PDF oʻchadi; tasdiqlanmagan boʻlsa faqat saqlanadi.
+- Brauzer: `slide-editor.tsx` — tanlash (Ctrl/Shift/«Koʻp tanlash»), sudrash, tutqichlar, strelkalar (0.5% / Shift 2%), undo/redo (50 qadam), ikki marta bosib matn tahriri, stil paneli, avtomatik saqlash (800 ms). Barmoq: tanlangan element ustida sudrash — harakat, boshqasida scroll.
