@@ -25,7 +25,6 @@ async function presentationSteps(page: Page) {
   await choose(page, "planMode", /AI tuzsin/);
   await stepIs(page, "chapters");
   await next(page);
-  await choose(page, "density", /^Qisqa/);
   await stepIs(page, "slides");
   await next(page);
   await stepIs(page, "summary");

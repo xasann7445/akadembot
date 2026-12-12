@@ -16,7 +16,7 @@ import {
   type ElementOverride,
   type TypedDeck,
 } from "@akadembot/shared";
-import { api } from "@/lib/api";
+import { api, errorCode } from "@/lib/api";
 import { usePreferences } from "../preferences";
 import { SlideView } from "../slide-view";
 
@@ -50,10 +50,12 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
       setStatus(dirty.current ? "saving" : "saved");
       // Soʻrov ketayotganda yana oʻzgargan boʻlsa: tinchlangach yana bir marta
       if (dirty.current) timer.current = setTimeout(() => void flush(), 1500);
-    } catch {
+    } catch (e) {
       inflight.current = false;
-      dirty.current = true;
       setStatus("failed");
+      // Fayl yetkazilgan: tahrir qotgan, qayta urinilmaydi
+      if (errorCode(e) === "template_locked") return;
+      dirty.current = true;
       timer.current = setTimeout(() => void flush(), 4000);
     }
   }, [jobId]);

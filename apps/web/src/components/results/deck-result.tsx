@@ -12,7 +12,7 @@ import { SlideView } from "../slide-view";
 import { SlideEditor, useOverrides } from "./slide-editor";
 import { DesktopEditor } from "./desktop-editor";
 
-export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck }) {
+export function DeckView({ jobId, deck: given, locked = false }: { jobId: string; deck: AnyDeck; locked?: boolean }) {
   const { t } = usePreferences();
   // Qoʻlda tahrir (override) faqat yangi turdagi taqdimotlarda; eski taqdimotlar avvalgidek.
   const typed = isTypedDeck(given);
@@ -79,7 +79,7 @@ export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck 
     <section>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">{t.tasks.preview}</h2>
-        {wide && isTypedDeck(given) && (
+        {wide && !locked && isTypedDeck(given) && (
           <button type="button" className="btn border border-line" onClick={() => setPro(open ?? 0)} data-testid="open-editor">
             {t.tasks.ed.open}
           </button>
@@ -111,7 +111,7 @@ export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck 
       <Modal open={open !== null} wide title={open === null ? "" : `${open + 1} / ${deck.slides.length}`} onClose={close}>
         {current && (
           <>
-            {isTypedDeck(given) ? (
+            {isTypedDeck(given) && !locked ? (
               <SlideEditor deck={given} index={open!} state={ovs} imageUrl={null} />
             ) : (
               <div className="overflow-hidden rounded-lg border border-line">

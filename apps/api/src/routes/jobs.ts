@@ -9,6 +9,7 @@ import type { Bot } from "../telegram/bot.js";
 import { createJob } from "../jobs/create.js";
 import { toJobDetail, toJobDto } from "../jobs/dto.js";
 import { hub } from "../jobs/hub.js";
+import { busy } from "../jobs/lock.js";
 import { awaitingTemplate, confirmTemplate, saveOverrides, switchTemplate, templateOptions } from "../jobs/switch-template.js";
 import { jobFolder } from "../jobs/worker.js";
 import { HttpError } from "../lib/errors.js";
@@ -210,6 +211,11 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
   router.get("/files/:id", requireAuth, async (req, res) => {
     const file = await db.generatedFile.findFirst({ where: { id: String(req.params.id), userId: req.user!.id } });
     if (!file) throw new HttpError(404, "not_found");
+    // Taqdimotni yuklab olish yetkazish hisoblanadi: shundan keyin shablon va tahrir qotadi (bir marta yoziladi)
+    if (file.kind === "PPTX" || file.kind === "PDF") {
+      if (busy.has(file.jobId)) throw new HttpError(409, "job_active");
+      await db.job.updateMany({ where: { id: file.jobId, service: "presentation", deliveredAt: null }, data: { deliveredAt: new Date() } });
+    }
     res.download(storage.resolve(file.storagePath), file.name, { dotfiles: "allow" }, (error) => {
       if (error && !res.headersSent) res.status(404).json({ error: "not_found" });
     });

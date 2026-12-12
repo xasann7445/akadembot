@@ -64,6 +64,8 @@ export interface JobDto {
   error: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** Fayl yetkazilgan: shablon va tahrir qotgan */
+  deliveredAt: string | null;
   files: FileDto[];
 }
 

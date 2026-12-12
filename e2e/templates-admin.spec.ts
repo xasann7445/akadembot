@@ -192,7 +192,6 @@ test("admin shablon yuklaydi → tayyor → yoqadi → foydalanuvchi tanlaydi �
   await choose(user, "planMode", /AI tuzsin/);
   await stepIs(user, "chapters");
   await next(user);
-  await choose(user, "density", /^Qisqa/);
   await stepIs(user, "slides");
   await next(user);
   await stepIs(user, "summary");

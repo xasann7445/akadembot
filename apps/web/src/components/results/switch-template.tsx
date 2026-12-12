@@ -27,7 +27,8 @@ export function SwitchTemplate({ job, onDone }: { job: JobDetailDto; onDone: () 
       setOpen(false);
       onDone();
     } catch (e) {
-      setError(errorCode(e) === "template_unavailable" ? t.tasks.switchUnavailable : t.tasks.switchFailed);
+      const code = errorCode(e);
+      setError(code === "template_unavailable" ? t.tasks.switchUnavailable : code === "template_locked" ? t.tasks.lockedNote : t.tasks.switchFailed);
     } finally {
       setBusy(false);
     }

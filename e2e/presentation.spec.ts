@@ -25,7 +25,6 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await expect(page.locator('[data-step="tier"]')).toHaveCount(0);
   await expect(page.getByText(/Standart|Premium/)).toHaveCount(0);
   await next(page);
-  await choose(page, "density", /^Qisqa/);
   // Wizardda shablon yoʻq: u matn tayyor boʻlgandan keyin tanlanadi
   await stepIs(page, "slides");
   await expect(page.locator('[data-step="template"]')).toHaveCount(0);

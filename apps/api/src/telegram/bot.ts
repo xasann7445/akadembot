@@ -1,3 +1,4 @@
+import { busy } from "../jobs/lock.js";
 import type { Job } from "@prisma/client";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
@@ -77,7 +78,18 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   }
 
   /** Ish fayllarini egasining Telegramiga yuboradi. */
+  /** Yuborish davomida shablon almashtirish/tahrir kirmasligi uchun ish band qilinadi. */
   async function sendJob(job: Pick<Job, "id" | "userId" | "title">): Promise<SendResult | "not_linked"> {
+    if (busy.has(job.id)) return "failed";
+    busy.add(job.id);
+    try {
+      return await sendJobFiles(job);
+    } finally {
+      busy.delete(job.id);
+    }
+  }
+
+  async function sendJobFiles(job: Pick<Job, "id" | "userId" | "title">): Promise<SendResult | "not_linked"> {
     const account = await db.authAccount.findFirst({ where: { userId: job.userId, provider: "TELEGRAM" } });
     if (!account) return "not_linked";
     const files = await db.generatedFile.findMany({ where: { jobId: job.id, userId: job.userId } });
@@ -101,6 +113,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
       });
       if (result !== "sent") return result;
     }
+    // Muvaffaqiyatli yuborildi: birinchi yetkazish vaqti bir marta yoziladi (shundan keyin shablon va tahrir qotadi)
+    await db.job.updateMany({ where: { id: job.id, service: "presentation", deliveredAt: null }, data: { deliveredAt: new Date() } }).catch(() => {});
     return result;
   }
 

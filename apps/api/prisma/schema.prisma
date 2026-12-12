@@ -199,6 +199,8 @@ model Job {
   createdAt   DateTime    @default(now())
   startedAt   DateTime?
   finishedAt  DateTime?
+  /// Fayl foydalanuvchiga birinchi muvaffaqiyatli yetkazilgan payt (Telegram yoki saytdan yuklash): shundan keyin shablon va tahrir qotadi
+  deliveredAt DateTime?
 
   files  GeneratedFile[]
   ledger LedgerEntry[]

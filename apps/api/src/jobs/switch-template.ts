@@ -7,8 +7,7 @@ import { HttpError } from "../lib/errors.js";
 import { visibleTemplates } from "../templates/themes.js";
 import { jobFolder } from "./worker.js";
 
-/** Bir vaqtda bitta ish uchun bitta almashtirish (ikki marta bosish fayllarni chalkashtirmasin). */
-const busy = new Set<string>();
+import { assertNotDelivered, busy } from "./lock.js";
 
 /** Matn tayyor, shablon hali tasdiqlanmagan (yangi oqim): fayl yoʻq, `input.template` yoʻq. */
 export const awaitingTemplate = (job: Pick<Job, "service" | "status" | "input">) =>
@@ -88,6 +87,8 @@ export async function confirmTemplate(db: Db, storage: Storage, jobId: string, u
  */
 export async function switchTemplate(db: Db, storage: Storage, jobId: string, userId: string, slug: string) {
   const { job, deck } = await ownedDeck(db, jobId, userId);
+  // Fayl yetkazilgan: shablon qotgan
+  if (job.deliveredAt) throw new HttpError(409, "template_locked");
   // Shablon hali tasdiqlanmagan: avval «Tasdiqlash» (confirmTemplate)
   if (awaitingTemplate(job)) throw new HttpError(409, "template_pending");
 
@@ -109,11 +110,12 @@ export async function switchTemplate(db: Db, storage: Storage, jobId: string, us
     const storagePath = await storage.save(folder, "pptx", pptx);
     const oldFiles = job.files.filter((f) => f.kind === "PPTX" || f.kind === "PDF").map((f) => f.storagePath);
     try {
-      await db.$transaction([
-        db.generatedFile.update({ where: { id: pptxRow.id }, data: { storagePath, size: pptx.length } }),
-        db.generatedFile.deleteMany({ where: { jobId: job.id, kind: "PDF" } }),
-        db.job.update({ where: { id: job.id }, data: { result: next as never, input: { ...(job.input as object), template: slug } as never } }),
-      ]);
+      await db.$transaction(async (tx) => {
+        await assertNotDelivered(tx, job.id);
+        await tx.generatedFile.update({ where: { id: pptxRow.id }, data: { storagePath, size: pptx.length } });
+        await tx.generatedFile.deleteMany({ where: { jobId: job.id, kind: "PDF" } });
+        await tx.job.update({ where: { id: job.id }, data: { result: next as never, input: { ...(job.input as object), template: slug } as never } });
+      });
     } catch (error) {
       await storage.remove(storagePath).catch(() => {});
       throw error;
@@ -133,6 +135,7 @@ export async function switchTemplate(db: Db, storage: Storage, jobId: string, us
  */
 export async function saveOverrides(db: Db, storage: Storage, jobId: string, userId: string, raw: unknown) {
   const { job, deck } = await ownedDeck(db, jobId, userId);
+  if (job.deliveredAt) throw new HttpError(409, "template_locked");
   const overrides = cleanOverrides(raw);
   const next: TypedDeck = { ...deck, overrides };
   if (Object.keys(overrides).length === 0) delete next.overrides;
@@ -148,11 +151,12 @@ export async function saveOverrides(db: Db, storage: Storage, jobId: string, use
     const storagePath = await storage.save(jobFolder(job), "pptx", pptx);
     const oldFiles = job.files.filter((f) => f.kind === "PPTX" || f.kind === "PDF").map((f) => f.storagePath);
     try {
-      await db.$transaction([
-        db.generatedFile.update({ where: { id: pptxRow.id }, data: { storagePath, size: pptx.length } }),
-        db.generatedFile.deleteMany({ where: { jobId: job.id, kind: "PDF" } }),
-        db.job.update({ where: { id: job.id }, data: { result: next as never } }),
-      ]);
+      await db.$transaction(async (tx) => {
+        await assertNotDelivered(tx, job.id);
+        await tx.generatedFile.update({ where: { id: pptxRow.id }, data: { storagePath, size: pptx.length } });
+        await tx.generatedFile.deleteMany({ where: { jobId: job.id, kind: "PDF" } });
+        await tx.job.update({ where: { id: job.id }, data: { result: next as never } });
+      });
     } catch (error) {
       await storage.remove(storagePath).catch(() => {});
       throw error;

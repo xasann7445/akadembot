@@ -15,6 +15,7 @@ export function toJobDto(job: Job & { files?: GeneratedFile[] }): JobDto {
     error: job.status === "FAILED" ? "generation_failed" : null,
     createdAt: job.createdAt.toISOString(),
     finishedAt: job.finishedAt?.toISOString() ?? null,
+    deliveredAt: job.deliveredAt?.toISOString() ?? null,
     files: (job.files ?? []).map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.size })),
   };
 }

@@ -53,7 +53,8 @@ export interface DeckInput {
   outline: string[];
   chapters: number;
   subject?: string;
-  density: string;
+  /** Eskirgan: matn hajmi tanlovi olib tashlangan, AI doim eng batafsil yozadi (eski chaqiruvlar uchun qoldirilgan) */
+  density?: string;
   latin: boolean;
   /** Shablon xavfsiz hududiga mos limitlar (fitLimits): kichraytirilgan limitlar va ishlatilmaydigan turlar */
   limits?: DeckLimits;
@@ -63,14 +64,12 @@ export interface DeckInput {
 export const bodyCount = (input: Pick<DeckInput, "total" | "withAgenda">): number => Math.max(1, input.total - 3 - (input.withAgenda ? 1 : 0));
 
 /** Maʼruzachi izohi: hamma taqdimotda, har slaydga. */
-const NOTES = `"notes" for every slide: 3-5 sentences the speaker can read aloud, expanding on the slide.`;
+const NOTES = `"notes" for every slide: 4-6 detailed sentences the speaker can read aloud, expanding on the slide with extra facts and examples.`;
 
-const FILL: Record<string, string> = {
-  veryShort: "Keep every text short: about 40% of its limit, and use the smallest allowed number of list items.",
-  short: "Keep texts concise: about 60% of each limit.",
-  detailed: "Write fuller texts: about 80% of each limit, with the usual number of list items.",
-  veryDetailed: "Use the space: texts close to their limits and the largest sensible number of list items.",
-};
+/** Matn hajmi tanlovi yoʻq: har slayd tur ruxsat etgan limitgacha mazmunli, batafsil yoziladi (limitdan oshmaydi). */
+const FILL =
+  "Always write at the MOST DETAILED level: fill every text field to about 90-100% of its limit (never above it) with substantive content - concrete facts, figures, names, dates, definitions and short examples - and use the largest sensible number of list items. No filler, no vague generalities, no repetition of the title.";
+
 
 /** Turlar katalogi: registrydan avtomatik (AI tavsifi + maydon limitlari). */
 export function catalog(limits?: DeckLimits, kinds: readonly SlideKind[] = aiKinds(limits)): string {
@@ -113,7 +112,7 @@ export function deckPrompt(input: DeckInput): string {
     `For content slides choose the type that best fits each piece of content, from: ${bodyKindsOf(input.limits).join(", ")}.`,
     "Never use the same type for two slides in a row; vary the types across the presentation.",
     `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.`,
-    FILL[input.density] ?? FILL.short!,
+    FILL,
     NOTES,
     `"title" at the top level is the presentation title (≤ 80 chars).`,
   ]
@@ -127,16 +126,16 @@ export function deckPrompt(input: DeckInput): string {
  * Bitta slayd uchun chiqish tokeni (zaxirasiz): matn hajmi + maʼruzachi izohi.
  * Oʻlchangan: oʻzbekcha "batafsil" Premium slayd ≈ 270 token; zaxira deckTokens da.
  */
-const SLIDE_TOKENS: Record<string, number> = { veryShort: 170, short: 230, detailed: 310, veryDetailed: 400 };
+const SLIDE_TOKENS = 400;
 /** Maʼruzachi izohi (3–5 gap) har slaydda: hamma taqdimotga qoʻshiladi. */
 const NOTE_TOKENS = 150;
 /** Bitta soʻrovning yuqori chegarasi (Haiku/Sonnet chiqishi bundan katta boʻlishi mumkin, lekin vaqt va narx uchun). */
 export const MAX_OUTPUT = 32_000;
 
-export const slideTokens = (input: Pick<DeckInput, "density">): number => (SLIDE_TOKENS[input.density] ?? SLIDE_TOKENS.short!) + NOTE_TOKENS;
+export const slideTokens = (_input?: unknown): number => SLIDE_TOKENS + NOTE_TOKENS;
 
 /** Slaydlar uchun max_tokens: 1.8 baravar zaxira (tokenizatsiya, JSON belgilari, kirill/lotin farqi) + 800 qoʻshimcha. */
-export const deckTokens = (input: Pick<DeckInput, "density">, slides: number): number => Math.min(MAX_OUTPUT, Math.max(4000, Math.round(800 + slides * slideTokens(input) * 1.8)));
+export const deckTokens = (input: unknown, slides: number): number => Math.min(MAX_OUTPUT, Math.max(4000, Math.round(800 + slides * slideTokens(input) * 1.8)));
 
 /** Bir qismda nechta asosiy slayd: javob uzilsa taqdimot shunday boʻlaklarda soʻraladi. */
 export const PART_SIZE = 6;
@@ -184,7 +183,7 @@ export function partPrompt(input: DeckInput, p: DeckPart, before: { type: string
     `For content slides choose the type that best fits each piece of content, from: ${bodyKindsOf(input.limits).join(", ")}.`,
     `Never use the same type for two slides in a row${lastType ? ` (the previous slide is "${lastType}")` : ""}; vary the types.`,
     last ? `Practice types (quiz, true_false, fill_blanks, matching, task, discussion) suit the end of the content part; use at most ${Math.max(1, Math.round(body / 5))} of them.` : "Do not use practice types (quiz, true_false, fill_blanks, matching, task, discussion) in this part.",
-    FILL[input.density] ?? FILL.short!,
+    FILL,
     NOTES,
     `"title" at the top level is the presentation title (≤ 80 chars).`,
   ]
@@ -300,7 +299,7 @@ export function morePrompt(input: DeckInput, r: Review): string {
     `Slides it already has:\n${r.slides.map((s, i) => `${i + 1}. ${s.type}: ${String(s.data.title ?? s.data.question ?? "")}`).join("\n")}`,
     `Return in "slides" exactly ${r.missing} new content slide(s) on parts of the topic not covered yet; they are inserted before the summary. Do not include title, plan, summary or thanks slides.`,
     `Choose types from: ${bodyKindsOf(input.limits).join(", ")}. Never use the same type for two slides in a row${before ? ` (the slide before them is "${before}")` : ""}; avoid practice types (quiz, true_false, fill_blanks, matching, task, discussion).`,
-    FILL[input.density] ?? FILL.short!,
+    FILL,
     NOTES,
     `"title" at the top level is the presentation title.`,
   ].join("\n");

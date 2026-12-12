@@ -183,19 +183,6 @@ export const presentationWizard: WizardConfig = {
       unit: l("bob", "разд.", "chapters"),
     },
     {
-      id: "density",
-      type: "choice",
-      title: l("Slaydlarda matn qancha boʻlsin?", "Сколько текста на слайдах?", "How much text per slide?"),
-      label: l("Matn hajmi", "Объём текста", "Text amount"),
-      default: "short",
-      options: [
-        option("veryShort", "Juda qisqa", "Очень кратко", "Very short"),
-        option("short", "Qisqa", "Кратко", "Short"),
-        option("detailed", "Batafsil", "Подробно", "Detailed"),
-        option("veryDetailed", "Juda batafsil", "Очень подробно", "Very detailed"),
-      ],
-    },
-    {
       id: "slides",
       type: "slider",
       title: l("Necha sahifa boʻlsin?", "Сколько слайдов?", "How many slides?"),

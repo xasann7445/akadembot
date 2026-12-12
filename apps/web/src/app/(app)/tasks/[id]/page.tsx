@@ -25,7 +25,7 @@ function Result({ job }: { job: JobDetailDto }) {
   if (!job.result) return null;
   switch (job.service) {
     case "presentation":
-      return <DeckView jobId={job.id} deck={job.result as unknown as AnyDeck} />;
+      return <DeckView jobId={job.id} deck={job.result as unknown as AnyDeck} locked={Boolean(job.deliveredAt)} />;
     case "essay":
       return <EssayView result={job.result as EssayResult} />;
     case "referat":
@@ -113,7 +113,14 @@ export default function JobPage() {
             <DownloadButtons files={job.files} />
             <PdfButton job={job} onDone={() => void reload()} />
             <TelegramSend jobId={job.id} />
-            {job.service === "presentation" && isTypedDeck(job.result as unknown as AnyDeck) && <SwitchTemplate job={job} onDone={() => void reload()} />}
+            {job.service === "presentation" && isTypedDeck(job.result as unknown as AnyDeck) &&
+              (job.deliveredAt ? (
+                <p className="text-sm text-muted" data-testid="template-locked">
+                  {t.tasks.lockedNote}
+                </p>
+              ) : (
+                <SwitchTemplate job={job} onDone={() => void reload()} />
+              ))}
           </div>
           <Result job={job} />
         </>

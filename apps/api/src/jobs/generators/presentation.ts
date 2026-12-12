@@ -53,7 +53,6 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
       .slice(0, 7),
     chapters: Number(answers.chapters) || 4,
     ...(answers.subject ? { subject: String(answers.subject) } : {}),
-    density: String(answers.density),
     latin: usesLatinScript(language),
   };
   // Yangi oqim: shablon matn tayyor boʻlgandan keyin tanlanadi. Hozir birinchi koʻrinish dizayni va hamma faol
