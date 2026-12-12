@@ -57,7 +57,7 @@ function decoColors(theme: DeckTheme): string[] {
 
 /**
  * Fondan avtomatik urgʻu ranglari (import / «Qayta hisoblash» da bir marta): toʻyingan nomzodlar (kulrang/qora emas),
- * har biri fonga nisbatan WCAG kontrasti ≥4.5 boʻlguncha qoraytiriladi (tus saqlanadi); tuslari ≥40° farq qiladi
+ * har biri fonga nisbatan WCAG kontrasti ≥4.5 boʻlguncha qoraytiriladi (tus saqlanadi); tuslari ≥30° (taxminan 40°) farq qiladi
  * yoki yorqinligi sezilarli farq qiladi.
  */
 export function autoAccentsFor(theme: DeckTheme): string[] {
@@ -73,7 +73,7 @@ export function autoAccentsFor(theme: DeckTheme): string[] {
     const apart = out.every((o) => {
       const [oh, , ol] = toHsl(o);
       const dh = Math.min(Math.abs(h - oh), 360 - Math.abs(h - oh));
-      return dh >= 40 || Math.abs(l - ol) >= 0.18;
+      return dh >= 30 || Math.abs(l - ol) >= 0.18;
     });
     if (apart && !out.includes(v)) out.push(v);
     if (out.length >= 3) break;

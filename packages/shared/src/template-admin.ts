@@ -33,6 +33,8 @@ export interface StoredTemplateDesign extends TemplateDesign {
   coverSlide?: number;
   /** Kontent foni olinadigan slayd (0 dan) */
   contentSlide?: number;
+  /** Urgʻu ranglarini admin qoʻlda bergan (keyingi avtomatik qayta hisoblashlar tegmaydi) */
+  accentsManual?: boolean;
 }
 
 /** Admin: bitta shablonning toʻliq maʼlumoti (koʻrish, tahrirlash). */
@@ -40,6 +42,8 @@ export interface AdminTemplateDetailDto {
   slides: AdminSlideAnalysis[];
   /** Admin saqlagan qiymatlar */
   design: StoredTemplateDesign;
+  /** Urgʻu ranglari qoʻlda berilganmi (belgi yoki eski shablonda palitradan farqidan) */
+  accentsManual: boolean;
   /** Amaldagi qiymatlar (saqlangan yoki avtomatik): formani toʻldirish uchun */
   /** Amaldagi qiymatlar: admin bermaganlari avtomatik (urgʻu ranglari fondan, shriftlar shablondan). */
   effective: { safe: SafeArea; coverSafe: SafeArea; text: string; title: string; accent: string; accents: string[]; head: string; body: string };

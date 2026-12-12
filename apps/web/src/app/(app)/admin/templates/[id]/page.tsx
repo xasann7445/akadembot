@@ -723,6 +723,24 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
               <button type="button" disabled={state.busy || form[target] === null} className="btn border border-line" data-testid="safe-auto" onClick={() => change({ [target]: null })}>
                 <RefreshCw className="size-4" aria-hidden="true" /> Avtomatikka qaytarish
               </button>
+              <button
+                type="button"
+                disabled={state.busy || !d.accentsManual}
+                className="btn border border-line"
+                data-testid="auto-accents"
+                title={d.accentsManual ? "Qoʻlda berilgan urgʻu ranglarini avtomatik hisobga qaytaradi" : "Urgʻu ranglari allaqachon avtomatik"}
+                onClick={() => {
+                  setState({ busy: true, error: null, saved: false });
+                  api(`/admin/templates/${d.id}/auto-accents`, { method: "POST", body: {} })
+                    .then(() => {
+                      setState({ busy: false, error: null, saved: true });
+                      onSaved();
+                    })
+                    .catch((e) => setState({ busy: false, error: errorCode(e), saved: false }));
+                }}
+              >
+                <RefreshCw className="size-4" aria-hidden="true" /> Avtomatik ranglar
+              </button>
               {state.saved && !dirty && <span className="text-sm text-brand-strong">Saqlandi</span>}
             </div>
             <ErrorNote code={state.error} />

@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
+import { applyAutoAccents, isManualAccents, weakManualAccents } from "../templates/accents.js";
 import { cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
@@ -150,6 +151,7 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     return {
       slides: (analysis?.slides ?? []).map((x) => ({ index: x.index, summary: x.summary, markers: x.markers, hasTable: x.hasTable, shapes: x.shapes.slice(0, 12) })),
       design: storedDesign(row),
+      accentsManual: theme ? isManualAccents(row, row.theme as unknown as DeckTheme) : false,
       effective: {
         safe: theme ? safeFor(theme, false) : DEFAULT_SAFE,
         coverSafe: theme ? safeFor(theme, true) : DEFAULT_SAFE,
@@ -201,6 +203,41 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     return row;
   };
 
+  /**
+   * Hamma shablonning avtomatik urgʻu ranglarini yangi qoidalar bilan qayta hisoblaydi (kontrast ≥4.5, farqli, kulrang emas).
+   * Qoʻlda berilganlarga tegmaydi; ulardan kontrasti past boʻlganlari hisobotda.
+   */
+  admin.post("/recompute-accents", async (req, res) => {
+    const rows = await db.template.findMany({ where: { status: "ready" }, orderBy: { position: "asc" } });
+    const changed: { id: string; name: string }[] = [];
+    const untouched: { id: string; name: string; weak: string[] }[] = [];
+    for (const row of rows) {
+      const base = row.theme as unknown as DeckTheme | null;
+      if (!base) continue;
+      if (isManualAccents(row, base)) {
+        untouched.push({ id: row.id, name: row.name, weak: weakManualAccents(row, base) });
+        continue;
+      }
+      const r = await applyAutoAccents(db, row);
+      if (r.changed) {
+        await templates.refreshPreviews(r.row);
+        changed.push({ id: row.id, name: row.name });
+      }
+    }
+    await audit(db, req.user!.id, "template.recompute_accents", "all", { changed: changed.length, untouched: untouched.length } as never);
+    res.json({ changed, untouched });
+  });
+
+  /** Bitta shablon: qoʻlda oʻzgartirilgan urgʻu ranglarini avtomatikka qaytaradi. */
+  admin.post("/:id/auto-accents", async (req, res) => {
+    const row = await find(req.params.id);
+    if (row.status !== "ready") throw new HttpError(409, "template_not_ready");
+    const r = await applyAutoAccents(db, row);
+    if (r.changed) await templates.refreshPreviews(r.row);
+    await audit(db, req.user!.id, "template.auto_accents", row.id, { slug: row.slug });
+    res.json({ ...toAdminDto(r.row), ...(await detailOf(r.row)) });
+  });
+
   admin.get("/:id", async (req, res) => {
     const row = await find(req.params.id);
     res.json({ ...toAdminDto(row, await templateUsage(db, row.slug)), ...(await detailOf(row)) });
@@ -234,6 +271,11 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const next: StoredTemplateDesign = { ...before };
     const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
     for (const key of ["text", "title", "accent", "accent2", "accent3", "headFont", "bodyFont"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
+    if (body.accent !== undefined || body.accent2 !== undefined || body.accent3 !== undefined) {
+      // Admin urgʻu rangini oʻzi berdi: keyingi avtomatik qayta hisoblashlar tegmaydi. Hammasi tozalansa — avtomatik.
+      const any = [next.accent, next.accent2, next.accent3].some(Boolean);
+      next.accentsManual = any ? true : undefined;
+    }
     if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
     if (body.elements !== undefined) {
       const els = cleanTemplateElements(body.elements ?? {});

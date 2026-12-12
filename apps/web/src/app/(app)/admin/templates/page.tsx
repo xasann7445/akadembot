@@ -24,6 +24,74 @@ interface Data {
 const PAGE_SIZE = 15;
 const baseName = (file: string) => file.replace(/\.pptx$/i, "").replace(/[_-]+/g, " ").trim();
 
+interface AccentReport {
+  changed: { id: string; name: string }[];
+  untouched: { id: string; name: string; weak: string[] }[];
+}
+
+/** Hamma shablonning avtomatik urgʻu ranglarini qayta hisoblash (qoʻlda berilganlarga tegmaydi). */
+function RecomputeAccents({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<AccentReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setReport(await api<AccentReport>("/admin/templates/recompute-accents", { method: "POST", body: {} }));
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setReport(null);
+  };
+  return (
+    <>
+      <button type="button" className="btn border border-line" onClick={() => setOpen(true)} data-testid="recompute-accents">
+        Barcha accent ranglarni qayta hisoblash
+      </button>
+      <Modal open={open} title="Accent ranglarni qayta hisoblash" onClose={close}>
+        {report ? (
+          <div className="space-y-3 text-sm" data-testid="accents-report">
+            <p>
+              <b>{report.changed.length} ta</b> shablon yangilandi{report.changed.length > 0 && `: ${report.changed.map((t) => t.name).join(", ")}`}.
+            </p>
+            <p>
+              <b>{report.untouched.length} ta</b> shablonga tegilmadi (accent ranglari qoʻlda berilgan){report.untouched.length > 0 && `: ${report.untouched.map((t) => t.name + (t.weak.length ? ` — kontrasti past: ${t.weak.join(", ")}` : "")).join("; ")}`}.
+            </p>
+            <div className="flex justify-end">
+              <button type="button" className="btn border border-line" onClick={close}>
+                Yopish
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 text-sm">
+            <p>Avtomatik hisoblangan accent ranglar yangi qoidalar bilan qayta hisoblanadi (fonga kontrasti kamida 4.5:1, bir-biridan farqli). Qoʻlda oʻzgartirilgan shablonlarga tegilmaydi. Davom etasizmi?</p>
+            <ErrorNote code={error} />
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn border border-line" onClick={close}>
+                Bekor qilish
+              </button>
+              <button type="button" disabled={busy} className="btn bg-brand text-on-brand" onClick={() => void run()} data-testid="confirm-recompute">
+                {busy && <Spinner />}
+                Ha, qayta hisoblash
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}
+
 export default function TemplatesAdmin() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -72,9 +140,12 @@ export default function TemplatesAdmin() {
     <div className="max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>Shablonlar</PageTitle>
-        <button type="button" className="btn bg-brand text-on-brand" onClick={() => setCreating((v) => !v)} aria-expanded={creating} data-testid="new-template">
-          <Plus className="size-4" aria-hidden="true" /> Yangi shablon
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <RecomputeAccents onDone={reload} />
+          <button type="button" className="btn bg-brand text-on-brand" onClick={() => setCreating((v) => !v)} aria-expanded={creating} data-testid="new-template">
+            <Plus className="size-4" aria-hidden="true" /> Yangi shablon
+          </button>
+        </div>
       </div>
 
       {creating && <CreateForm maxMb={data.limits.maxMb} />}
