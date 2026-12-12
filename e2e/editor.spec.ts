@@ -77,7 +77,7 @@ test("tahrirlagich: PowerPoint kabi harakatlar, saqlash va .pptx", async ({ page
       await fn();
       result[n] = `o'tdi (${Math.round((Date.now() - t0) / 1000)}s)`;
     } catch (e) {
-      result[n] = `O'TMADI: ${String(e).replace(/\u001b\[[0-9;]*m/g, "").split("\n").slice(0, 7).join(" | ")}`;
+      result[n] = `O'TMADI: ${String(e).replace(new RegExp(String.fromCharCode(27) + "\\[[0-9;]*m", "g"), "").split("\n").slice(0, 7).join(" | ")}`;
     }
   };
 
