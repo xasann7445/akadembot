@@ -92,8 +92,42 @@ async function colorBullets(file: Buffer, codes: BulletCodes): Promise<Buffer> {
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
+type TextEl = Extract<DeckElement, { kind: "text" }>;
+
+/** Matn boʻlaklari: oddiy matnda har band bitta boʻlak; rich matnda har boʻlak oʻz rang/qalin/kursiv/oʻlchami bilan. */
+function textRuns(el: TextEl, codes: BulletCodes) {
+  const bullet = el.bullet ? { bullet: { indent: Math.round(el.size * 1.1), ...(el.bulletColor ? { characterCode: bulletCode(codes, el.bulletColor) } : {}) } } : {};
+  if (!el.runs?.length) {
+    return el.lines.map((line, i) => ({
+      text: line,
+      options: { ...bullet, breakLine: i < el.lines.length - 1, paraSpaceAfter: i < el.lines.length - 1 ? Math.round(el.size * 0.4) : 0 },
+    }));
+  }
+  // yangi band belgisi — yangi band: oldingi boʻlak breakLine bilan yopiladi
+  const out: { text: string; options: Record<string, unknown> }[] = [];
+  for (const run of el.runs) {
+    run.t.split("\n").forEach((chunk, ci) => {
+      if (ci > 0 && out.length) out[out.length - 1]!.options.breakLine = true;
+      if (!chunk) return;
+      out.push({
+        text: chunk,
+        options: {
+          ...bullet,
+          paraSpaceAfter: Math.round(el.size * 0.4),
+          ...(run.c ? { color: run.c } : {}),
+          ...(run.b !== undefined ? { bold: run.b } : {}),
+          ...(run.i !== undefined ? { italic: run.i } : {}),
+          ...(run.u ? { underline: { style: "sng" } } : {}),
+          ...(run.s ? { fontSize: run.s } : {}),
+        },
+      });
+    });
+  }
+  return out as unknown as Parameters<Slide["addText"]>[0];
+}
+
 function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | undefined, math: MathPngs, codes: BulletCodes) {
-  const box = { x: el.x, y: el.y, w: el.w, h: el.h };
+  const box = { x: el.x, y: el.y, w: el.w, h: el.h, ...(el.rot ? { rotate: el.rot } : {}) };
   switch (el.kind) {
     case "rect":
     case "ellipse": {
@@ -182,14 +216,7 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | und
     }
     case "text":
       slide.addText(
-        el.lines.map((line, i) => ({
-          text: line,
-          options: {
-            ...(el.bullet ? { bullet: { indent: Math.round(el.size * 1.1), ...(el.bulletColor ? { characterCode: bulletCode(codes, el.bulletColor) } : {}) } } : {}),
-            breakLine: i < el.lines.length - 1,
-            paraSpaceAfter: i < el.lines.length - 1 ? Math.round(el.size * 0.4) : 0,
-          },
-        })),
+        textRuns(el, codes),
         {
           ...box,
           fontSize: el.size,
@@ -197,6 +224,7 @@ function draw(pptx: Pptx, slide: Slide, el: DeckElement, image: SlideImage | und
           color: el.color,
           bold: el.bold ?? false,
           italic: el.italic ?? false,
+          ...(el.underline ? { underline: { style: "sng" as const } } : {}),
           align: el.align ?? "left",
           valign: el.valign ?? "top",
           margin: 2,

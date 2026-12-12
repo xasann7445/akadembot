@@ -89,7 +89,19 @@ export interface ChartSpec {
  * Element roli (admin rangini alohida oʻzgartiradi, `ColorRole`) va karta/ustun raqami (1 dan).
  * Bezaklarda va sahifa raqamida yoʻq.
  */
+/** Matn boʻlagi (so'z belgilab alohida rang/qalin/kursiv/oʻlcham berilganda): hammasi ixtiyoriy, yoʻqi element qiymatida */
+export interface Run {
+  t: string;
+  c?: string;
+  b?: boolean;
+  i?: boolean;
+  u?: boolean;
+  s?: number;
+}
+
 interface Tag {
+  /** Aylantirish (daraja), markaz atrofida */
+  rot?: number;
   role?: string;
   item?: number;
   /** Barqaror element id (tahrirlagich uchun): faqat yangi turdagi slaydlarning oʻz elementlarida */
@@ -108,6 +120,10 @@ export type DeckElement =
         font: string;
         bold?: boolean;
         italic?: boolean;
+        underline?: boolean;
+        /** Boʻlaklar (bor boʻlsa `lines` oʻrniga shular chiziladi; "
+" — yangi band) */
+        runs?: Run[];
         bullet?: boolean;
         /** Bullet nuqtasi rangi (yoʻq boʻlsa matn rangida) */
         bulletColor?: string;

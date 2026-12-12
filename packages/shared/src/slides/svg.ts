@@ -1,4 +1,4 @@
-import { SLIDE_H, SLIDE_W, charsPerLine, type DeckElement, type SlideLayout } from "../deck.js";
+import { SLIDE_H, SLIDE_W, charsPerLine, type DeckElement, type Run, type SlideLayout } from "../deck.js";
 import { expandChart } from "./chart.js";
 
 /**
@@ -42,6 +42,7 @@ export function wrapLine(text: string, perLine: number): string[] {
 /** Rolli element (admin rangini oʻzgartiradi) `data-role`/`data-item` bilan oʻraladi: preview da bosilganini topish uchun. */
 function element(el: DeckElement, K: number, o: SvgOptions): string {
   let svg = shape(el, K, o);
+  if (svg && el.rot) svg = `<g transform="rotate(${el.rot} ${(el.x + el.w / 2) * K} ${(el.y + el.h / 2) * K})">${svg}</g>`;
   if (svg && el.role && el.kind !== "chart") svg = `<g data-role="${el.role}"${el.item ? ` data-item="${el.item}"` : ""}>${svg}</g>`;
   return svg && o.ids && el.id ? `<g data-eid="${esc(el.id)}">${svg}</g>` : svg;
 }
@@ -90,6 +91,7 @@ function shape(el: DeckElement, K: number, o: SvgOptions): string {
         .map((e) => element(e, K, o))
         .join("");
     case "text": {
+      if (el.runs?.length) return richText(el, K);
       const size = el.size * (K / 72);
       const per = charsPerLine(el.w, el.size, el.bullet);
       const lines = el.lines.flatMap((l, i) => wrapLine(l, per).map((t, j) => ({ t, first: j === 0, gap: j === 0 && i > 0 })));
@@ -110,6 +112,67 @@ function shape(el: DeckElement, K: number, o: SvgOptions): string {
         .join("");
     }
   }
+}
+
+/** Boʻlakli (rich) matn: soʻzlar qatorga oʻralib, har boʻlak oʻz uslubi bilan <tspan> da chiziladi. */
+function richText(el: Extract<DeckElement, { kind: "text" }>, K: number): string {
+  const x = el.x * K;
+  const y = el.y * K;
+  const w = el.w * K;
+  const h = el.h * K;
+  const size = el.size * (K / 72);
+  const per = charsPerLine(el.w, el.size, el.bullet);
+  type Piece = { t: string; r: Run };
+  const paras: Piece[][][] = [];
+  let lines: Piece[][] = [];
+  let line: Piece[] = [];
+  let used = 0;
+  const endLine = () => {
+    lines.push(line);
+    line = [];
+    used = 0;
+  };
+  const endPara = () => {
+    if (line.length || lines.length === 0) endLine();
+    paras.push(lines);
+    lines = [];
+  };
+  for (const run of el.runs ?? []) {
+    run.t.split("\n").forEach((chunk, ci) => {
+      if (ci > 0) endPara();
+      for (const tok of chunk.split(/(\s+)/).filter(Boolean)) {
+        if (used + tok.length > per && used > 0 && tok.trim()) endLine();
+        if (!line.length && !tok.trim()) continue;
+        line.push({ t: tok, r: run });
+        used += tok.length;
+      }
+    });
+  }
+  endPara();
+  const flat = paras.flatMap((p, pi) => p.map((l, li) => ({ l, gap: li === 0 && pi > 0, first: li === 0 })));
+  const lineH = size * 1.22;
+  const total = flat.length * lineH + flat.filter((l) => l.gap).length * size * 0.4;
+  const top = el.valign === "middle" ? y + (h - total) / 2 : el.valign === "bottom" ? y + h - total : y;
+  const anchor = el.align === "center" ? "middle" : el.align === "right" ? "end" : "start";
+  const indent = el.bullet ? size * 1.1 : 0;
+  const tx = el.align === "center" ? x + w / 2 : el.align === "right" ? x + w : x + 2 + indent;
+  let cy = top;
+  return flat
+    .map(({ l, gap, first }) => {
+      if (gap) cy += size * 0.4;
+      cy += lineH;
+      const bullet = el.bullet && first ? `<circle data-role="bullet"${el.item ? ` data-item="${el.item}"` : ""} cx="${x + 2 + size * 0.3}" cy="${cy - size * 0.35}" r="${size * 0.13}" fill="#${el.bulletColor ?? el.color}"/>` : "";
+      const spans = l
+        .map(({ t, r }) => {
+          const bold = r.b ?? el.bold;
+          const italic = r.i ?? el.italic;
+          const under = r.u ?? el.underline;
+          return `<tspan fill="#${r.c ?? el.color}" font-weight="${bold ? 700 : 400}"${italic ? ' font-style="italic"' : ""}${under ? ' text-decoration="underline"' : ""}${r.s ? ` font-size="${r.s * (K / 72)}"` : ""}>${esc(t)}</tspan>`;
+        })
+        .join("");
+      return `${bullet}<text x="${tx}" y="${cy - lineH * 0.22}" font-family="${esc(el.font)}, Arial, sans-serif" font-size="${size}" text-anchor="${anchor}" xml:space="preserve">${spans}</text>`;
+    })
+    .join("");
 }
 
 const toBase64 = (s: string): string => {

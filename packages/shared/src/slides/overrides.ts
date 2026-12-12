@@ -3,7 +3,7 @@
  * Maket (SlideLayout) elementlariga render oxirida qoʻllanadi, shuning uchun preview (SVG) va .pptx bir xil.
  * Override yoʻq boʻlsa chiqish aynan oldingidek.
  */
-import { SLIDE_H, SLIDE_W, type DeckElement, type SlideLayout } from "../deck.js";
+import { SLIDE_H, SLIDE_W, type DeckElement, type Run, type SlideLayout } from "../deck.js";
 
 /** dx/dy/w/h — slayd foizida (w/h mutlaq oʻlcham). Qolganlari element turiga qarab. */
 export interface ElementOverride {
@@ -26,6 +26,11 @@ export interface ElementOverride {
   align?: "left" | "center" | "right";
   /** Matn (qatorlar "\n" bilan) */
   text?: string;
+  /** Aylantirish (daraja) */
+  rot?: number;
+  underline?: boolean;
+  /** Matn boʻlaklari (rich text) */
+  runs?: Run[];
   /** Element oʻchirilgan */
   hidden?: boolean;
   /** Nusxa: shu asl element id sidan yasaladi (Ctrl+D) */
@@ -72,6 +77,25 @@ export function cleanOverride(raw: unknown): ElementOverride | undefined {
   if (typeof r.italic === "boolean") out.italic = r.italic;
   if (r.align === "left" || r.align === "center" || r.align === "right") out.align = r.align;
   if (typeof r.text === "string") out.text = r.text.slice(0, 2000);
+  set("rot", finite(r.rot, -360, 360));
+  if (typeof r.underline === "boolean") out.underline = r.underline;
+  if (Array.isArray(r.runs)) {
+    const runs: Run[] = [];
+    for (const x of r.runs.slice(0, 300)) {
+      if (!x || typeof x !== "object" || typeof (x as Run).t !== "string") continue;
+      const q = x as Record<string, unknown>;
+      const run: Run = { t: (q.t as string).slice(0, 2000) };
+      const c = hex(q.c);
+      if (c) run.c = c;
+      if (typeof q.b === "boolean") run.b = q.b;
+      if (typeof q.i === "boolean") run.i = q.i;
+      if (typeof q.u === "boolean") run.u = q.u;
+      const s = finite(q.s, 6, 200);
+      if (s !== undefined) run.s = s;
+      runs.push(run);
+    }
+    if (runs.length) out.runs = runs;
+  }
   if (r.hidden === true) out.hidden = true;
   if (typeof r.copyOf === "string" && /^[\w.~-]{1,60}$/.test(r.copyOf)) out.copyOf = r.copyOf;
   set("z", finite(r.z, -10000, 10000));
@@ -121,6 +145,7 @@ export function applyOverrides(elements: DeckElement[], map: Record<string, Elem
 function applyOne(e: DeckElement, o: ElementOverride): void {
   e.x += ((o.dx ?? 0) / 100) * SLIDE_W;
   e.y += ((o.dy ?? 0) / 100) * SLIDE_H;
+  if (o.rot) e.rot = o.rot;
   if (o.w !== undefined) e.w = (o.w / 100) * SLIDE_W;
   if (o.h !== undefined) e.h = (o.h / 100) * SLIDE_H;
   switch (e.kind) {
@@ -134,6 +159,8 @@ function applyOne(e: DeckElement, o: ElementOverride): void {
       if (o.bold !== undefined) e.bold = o.bold;
       if (o.italic !== undefined) e.italic = o.italic;
       if (o.align) e.align = o.align;
+      if (o.underline !== undefined) e.underline = o.underline;
+      if (o.runs?.length) e.runs = o.runs;
       if (o.text !== undefined) {
         const lines = o.text.split("\n").map((l) => l.trim()).filter(Boolean);
         if (lines.length) e.lines = lines;

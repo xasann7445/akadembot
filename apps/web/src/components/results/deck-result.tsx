@@ -10,6 +10,7 @@ import { usePreferences } from "../preferences";
 import { getBearer, authHeaders } from "@/lib/telegram";
 import { SlideView } from "../slide-view";
 import { SlideEditor, useOverrides } from "./slide-editor";
+import { DesktopEditor } from "./desktop-editor";
 
 export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck }) {
   const { t } = usePreferences();
@@ -17,6 +18,16 @@ export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck 
   const typed = isTypedDeck(given);
   const ovs = useOverrides(jobId, typed ? given.overrides : undefined);
   const deck = useMemo((): AnyDeck => (typed ? { ...given, overrides: ovs.ov } : given), [given, typed, ovs.ov]);
+  // Keng ekran + sichqoncha: toʻliq ekran tahrirlagich; telefon va Mini App: oddiy modal tahrirlagich
+  const [wide, setWide] = useState(false);
+  const [pro, setPro] = useState<number | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px) and (pointer: fine)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const close = () => {
     setOpen(null);
     void ovs.flush();
@@ -66,7 +77,15 @@ export function DeckView({ jobId, deck: given }: { jobId: string; deck: AnyDeck 
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-bold">{t.tasks.preview}</h2>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-lg font-bold">{t.tasks.preview}</h2>
+        {wide && isTypedDeck(given) && (
+          <button type="button" className="btn border border-line" onClick={() => setPro(open ?? 0)} data-testid="open-editor">
+            {t.tasks.ed.open}
+          </button>
+        )}
+      </div>
+      {pro !== null && isTypedDeck(given) && <DesktopEditor deck={given} state={ovs} start={pro} onClose={() => setPro(null)} />}
       {overflow.size > 0 && (
         <p role="status" className="mb-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300" data-testid="deck-overflow">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

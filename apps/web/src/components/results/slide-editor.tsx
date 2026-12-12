@@ -118,10 +118,10 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
   };
 }
 
-type Ovs = ReturnType<typeof useOverrides>;
+export type Ovs = ReturnType<typeof useOverrides>;
 
 /** Berilgan elementlarning override ini oʻzgartiradi; boʻsh qolganlari oʻchadi. */
-function patched(all: DeckOverrides, slide: number, ids: string[], fn: (o: ElementOverride) => ElementOverride | undefined): DeckOverrides {
+export function patched(all: DeckOverrides, slide: number, ids: string[], fn: (o: ElementOverride) => ElementOverride | undefined): DeckOverrides {
   const key = String(slide);
   const els = { ...(all[key] ?? {}) };
   for (const id of ids) {
@@ -595,7 +595,7 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
   );
 }
 
-function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: string; onPick: (hex: string) => void }) {
+export function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: string; onPick: (hex: string) => void }) {
   const { t } = usePreferences();
   const list = [...new Set([...colors, "FFFFFF", "000000"])];
   return (
