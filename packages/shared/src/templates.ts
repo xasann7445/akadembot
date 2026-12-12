@@ -21,6 +21,8 @@ export interface DeckTheme {
   previews?: string[];
   /** Fon bezaklarining yorqin ranglari (import): urgʻu ranglari admin bermasa shulardan olinadi */
   palette?: string[];
+  /** Import paytida fondan hisoblangan 3 tagacha urgʻu rangi (kontrast ≥4.5, bir-biridan farqli). Yoʻq boʻlsa eski hisob. */
+  autoAccents?: string[];
   /** Yangi (turli) slaydlar uchun: matn ranglari va xavfsiz hudud. Admin oʻzgartiradi, yoʻq boʻlsa avtomatik. */
   design?: TemplateDesign;
 }

@@ -1,7 +1,7 @@
 import { applyColors } from "./colors.js";
 import { MIN_FONT, SLIDE_H, SLIDE_W, layoutSlide, type DeckData, type DeckElement, type SlideData, type SlideLayout } from "../deck.js";
 import { DEFAULT_SAFE, clampSafe, deckFont, findDeckTheme, type DeckTheme, type SafeArea } from "../templates.js";
-import { contrast, distance, isHex, mix, readableOn, saturation, visibleOn } from "./color.js";
+import { contrast, contrastOn, distance, isHex, mix, readableOn, saturation, toHsl, visibleOn } from "./color.js";
 import { checkField, type Field, type FieldIssue } from "./fields.js";
 import { Kit, areaOf, type MathSize, type Palette } from "./kit.js";
 import { applyOverrides, type DeckOverrides, type ElementOverride } from "./overrides.js";
@@ -55,6 +55,32 @@ function decoColors(theme: DeckTheme): string[] {
   return [...new Set([...(theme.palette ?? []), ...fills])].filter((c) => isHex(c) && saturation(c) > 0.35);
 }
 
+/**
+ * Fondan avtomatik urgʻu ranglari (import / «Qayta hisoblash» da bir marta): toʻyingan nomzodlar (kulrang/qora emas),
+ * har biri fonga nisbatan WCAG kontrasti ≥4.5 boʻlguncha qoraytiriladi (tus saqlanadi); tuslari ≥40° farq qiladi
+ * yoki yorqinligi sezilarli farq qiladi.
+ */
+export function autoAccentsFor(theme: DeckTheme): string[] {
+  const bg = theme.premium?.content.bg ?? theme.bg;
+  const raw = [theme.accent, theme.accent2, ...decoColors(theme)].filter(isHex).map((c) => c.toUpperCase());
+  const strong = [...new Set(raw)].filter((c) => saturation(c) >= 0.3);
+  const pool = strong.length ? strong : [...new Set(raw)].filter((c) => saturation(c) >= 0.15);
+  const out: string[] = [];
+  for (const c of pool.sort((a, b) => saturation(b) - saturation(a))) {
+    const v = contrastOn(c, bg, 4.5);
+    if (saturation(v) < 0.25) continue;
+    const [h, , l] = toHsl(v);
+    const apart = out.every((o) => {
+      const [oh, , ol] = toHsl(o);
+      const dh = Math.min(Math.abs(h - oh), 360 - Math.abs(h - oh));
+      return dh >= 40 || Math.abs(l - ol) >= 0.18;
+    });
+    if (apart && !out.includes(v)) out.push(v);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 /** Titul/rahmat yoki kontent slaydi ranglari; admin bergan matn, sarlavha va urgʻu ranglari ustun. */
 export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
   const role = theme.premium ? (cover ? theme.premium.cover : theme.premium.content) : undefined;
@@ -80,7 +106,8 @@ export function paletteFor(theme: DeckTheme, cover: boolean): Palette {
   add(design.accent, true);
   add(design.accent2, true);
   add(design.accent3, true);
-  for (const c of ranked) add(c);
+  // Import paytida hisoblangan (kontrastli, farqli) urgʻu ranglari boʻlsa shular; eski shablonlarda avvalgi hisob
+  for (const c of theme.autoAccents?.length ? theme.autoAccents : ranked) add(c);
   const accent = accents[0] ?? visibleOn(base.accent, bg);
   const accent2 = accents[1] ?? visibleOn(base.accent2, bg);
   return {

@@ -10,7 +10,7 @@ import path from "node:path";
 import JSZip from "jszip";
 import sharp, { type Sharp } from "sharp";
 import { XMLParser } from "fast-xml-parser";
-import { PREVIEW_KINDS, SAMPLE_DATA, SLIDE_H, SLIDE_W, layoutToSvg, renderTypedSlide, type DeckElement, type DeckTheme, type PremiumDesign, type PremiumRole } from "@akadembot/shared";
+import { PREVIEW_KINDS, autoAccentsFor, SAMPLE_DATA, SLIDE_H, SLIDE_W, layoutToSvg, renderTypedSlide, type DeckElement, type DeckTheme, type PremiumDesign, type PremiumRole } from "@akadembot/shared";
 import { mapFont } from "./fonts.js";
 
 /** Import chegaralari (xavfsizlik). */
@@ -966,6 +966,8 @@ async function importCore(zip: JSZip, options: ImportOptions): Promise<ImportRes
     ...(palette.length ? { palette } : {}),
     previews: [1, 2, 3].map((n) => options.previewUrl(n)),
   };
+  const autoAccents = autoAccentsFor(result);
+  if (autoAccents.length) result.autoAccents = autoAccents;
   return { theme: result, picked };
 }
 
