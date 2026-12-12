@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Minus, MousePointerClick, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, Group, Italic, Minus, MousePointerClick, Plus, Redo2, RotateCcw, SendToBack, Trash2, Ungroup, Undo2 } from "lucide-react";
 import {
   FONT_CHOICES,
   SLIDE_H,
@@ -34,21 +34,27 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
   const gesture = useRef<DeckOverrides | null>(null);
   const last = useRef({ key: "", t: 0 });
   const dirty = useRef(false);
+  const inflight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [, bump] = useState(0);
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current);
-    if (!dirty.current) return;
+    if (!dirty.current || inflight.current) return;
     dirty.current = false;
+    inflight.current = true;
     setStatus("saving");
     try {
       await api(`/jobs/${jobId}/overrides`, { method: "PATCH", body: { overrides: cur.current } });
+      inflight.current = false;
       setStatus(dirty.current ? "saving" : "saved");
+      // Soʻrov ketayotganda yana oʻzgargan boʻlsa: tinchlangach yana bir marta
+      if (dirty.current) timer.current = setTimeout(() => void flush(), 1500);
     } catch {
+      inflight.current = false;
       dirty.current = true;
       setStatus("failed");
-      timer.current = setTimeout(() => void flush(), 3000);
+      timer.current = setTimeout(() => void flush(), 4000);
     }
   }, [jobId]);
 
@@ -58,7 +64,8 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
       setOv(next);
       dirty.current = true;
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), 800);
+      // .pptx server tomonda qayta yasaladi: tahrir tugaguncha (1.5 s) kutiladi
+      timer.current = setTimeout(() => void flush(), 1500);
     },
     [flush],
   );
@@ -118,7 +125,8 @@ function patched(all: DeckOverrides, slide: number, ids: string[], fn: (o: Eleme
   const key = String(slide);
   const els = { ...(all[key] ?? {}) };
   for (const id of ids) {
-    const n = fn(els[id] ?? {});
+    const raw = fn(els[id] ?? {});
+    const n = raw && (Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined)) as ElementOverride);
     if (n && Object.keys(n).length) els[id] = n;
     else delete els[id];
   }
@@ -150,6 +158,7 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
   const lastTap = useRef({ id: "", t: 0 });
   const selRef = useRef(sel);
   selRef.current = sel;
+  const actions = useRef({ duplicate: () => {}, group: () => {}, ungroup: () => {}, drop: () => {} });
 
   useEffect(() => setCoarse(window.matchMedia("(pointer: coarse)").matches), []);
   // Slayd almashganda tanlov bekor
@@ -164,6 +173,11 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
   const baseBox = useMemo(() => new Map(editableOf(base).map((e) => [e.id!, pct(e)])), [base]);
   const items = useMemo(() => editableOf(layout).sort((a, b) => b.w * b.h - a.w * a.h), [layout]);
   const byId = useMemo(() => new Map(items.map((e) => [e.id!, e])), [items]);
+  /** Guruhdagi elementlar birga tanlanadi */
+  const expand = (ids: string[]): string[] => {
+    const groups = new Set(ids.map((id) => slideOv?.[id]?.group).filter(Boolean));
+    return groups.size ? [...new Set([...ids, ...items.filter((e) => groups.has(slideOv?.[e.id!]?.group)).map((e) => e.id!)])] : ids;
+  };
   const selected = sel.map((id) => byId.get(id)).filter((e): e is DeckElement => Boolean(e));
 
   const palette = useMemo(() => {
@@ -208,7 +222,7 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
           y = clamp(b.y + dy, 0, b.y + b.h - MIN);
           h = b.y + b.h - y;
         }
-        const bb = baseBox.get(id)!;
+        const bb = baseBox.get(startOv[id]?.copyOf ?? id)!;
         state.live(
           patched(startAll, index, [id], (o) => ({
             ...o,
@@ -231,7 +245,11 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
     window.addEventListener("pointercancel", stop);
   };
 
-  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const group = expand([id]);
+      return s.includes(id) ? s.filter((x) => !group.includes(x)) : [...new Set([...s, ...group])];
+    });
 
   const onDown = (e: React.PointerEvent, id: string) => {
     if (editing) return;
@@ -241,8 +259,9 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
       e.stopPropagation();
       if (additive) return toggle(id);
       if (sel.includes(id)) return gestureOf(e, "move", sel);
-      setSel([id]);
-      return gestureOf(e, "move", [id]);
+      const group = expand([id]);
+      setSel(group);
+      return gestureOf(e, "move", group);
     }
     // Barmoq: tanlangan element ustida sudrash — harakat; qolgani scroll va bosish (onClick)
     if (sel.includes(id) && !multi) {
@@ -257,14 +276,14 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
     const el = byId.get(id);
     if (el?.kind === "text" && lastTap.current.id === id && now - lastTap.current.t < 350) {
       lastTap.current = { id: "", t: 0 };
-      setSel([id]);
+      setSel(expand([id]));
       setEditing(id);
       return;
     }
     lastTap.current = { id, t: now };
     if (lastType.current === "mouse") return;
     if (multi || e.ctrlKey || e.shiftKey) toggle(id);
-    else setSel([id]);
+    else setSel(expand([id]));
   };
 
   const onBackDown = (e: React.PointerEvent) => {
@@ -291,6 +310,18 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
       }
       const s = selRef.current;
       if (s.length === 0) return;
+      if (mod && (key === "g" || key === "d")) {
+        e.preventDefault();
+        e.stopPropagation();
+        actions.current[key === "d" ? "duplicate" : e.shiftKey ? "ungroup" : "group"]();
+        return;
+      }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        e.stopPropagation();
+        actions.current.drop();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -332,6 +363,40 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
     state.commit(next);
   };
 
+  const dropSel = () => {
+    state.commit(patched(state.ov, index, sel, (o) => (o.copyOf ? undefined : { ...o, hidden: true })));
+    setSel([]);
+  };
+  const duplicate = () => {
+    const stamp = Date.now().toString(36);
+    const regroup = new Map<string, string>();
+    const made: string[] = [];
+    let next = state.ov;
+    sel.forEach((id, i) => {
+      const o = slideOv?.[id] ?? {};
+      const copy = `${id.split("~c")[0]}~c${stamp}${i}`;
+      const group = o.group ? (regroup.get(o.group) ?? (regroup.set(o.group, `g${stamp}${regroup.size}`), regroup.get(o.group)!)) : undefined;
+      next = patched(next, index, [copy], () => ({ ...o, copyOf: o.copyOf ?? id, dx: (o.dx ?? 0) + 1.5, dy: (o.dy ?? 0) + 2, hidden: undefined, z: undefined, group }));
+      made.push(copy);
+    });
+    state.commit(next);
+    setSel(made);
+  };
+  const groupSel = () => state.commit(patched(state.ov, index, sel, (o) => ({ ...o, group: `g${Date.now().toString(36)}` })));
+  const ungroupSel = () => state.commit(patched(state.ov, index, sel, (o) => ({ ...o, group: undefined })));
+  /** Qatlam: tanlanganlar bir qadam oldinga/orqaga; barcha elementlarga yangi tartib raqami yoziladi */
+  const reorder = (dir: 1 | -1) => {
+    const ids = editableOf(layout).map((e) => e.id!);
+    const pick = (i: number) => sel.includes(ids[i]!);
+    if (dir === 1) for (let i = ids.length - 2; i >= 0; i--) if (pick(i) && !pick(i + 1)) [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!];
+    if (dir === -1) for (let i = 1; i < ids.length; i++) if (pick(i) && !pick(i - 1)) [ids[i], ids[i - 1]] = [ids[i - 1]!, ids[i]!];
+    let next = state.ov;
+    ids.forEach((id, i) => (next = patched(next, index, [id], (o) => ({ ...o, z: i }))));
+    state.commit(next);
+  };
+  actions.current = { duplicate, group: groupSel, ungroup: ungroupSel, drop: dropSel };
+  const grouped = sel.some((id) => slideOv?.[id]?.group);
+
   const finishEdit = (id: string, text: string | null) => {
     setEditing(null);
     if (text === null) return;
@@ -361,6 +426,25 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
           <RotateCcw className="size-4" aria-hidden="true" />
           {t.tasks.ed.resetSlide}
         </button>
+        {sel.length > 0 && (
+          <>
+            <button type="button" className={btn} onClick={() => reorder(1)} aria-label={t.tasks.ed.forward} title={t.tasks.ed.forward}>
+              <BringToFront className="size-4" />
+            </button>
+            <button type="button" className={btn} onClick={() => reorder(-1)} aria-label={t.tasks.ed.backward} title={t.tasks.ed.backward}>
+              <SendToBack className="size-4" />
+            </button>
+            <button type="button" className={btn} onClick={grouped ? ungroupSel : groupSel} disabled={!grouped && sel.length < 2} aria-label={grouped ? t.tasks.ed.ungroup : t.tasks.ed.group} title={`${grouped ? t.tasks.ed.ungroup : t.tasks.ed.group} (Ctrl+${grouped ? "Shift+" : ""}G)`}>
+              {grouped ? <Ungroup className="size-4" /> : <Group className="size-4" />}
+            </button>
+            <button type="button" className={btn} onClick={duplicate} aria-label={t.tasks.ed.duplicate} title={`${t.tasks.ed.duplicate} (Ctrl+D)`}>
+              <Copy className="size-4" />
+            </button>
+            <button type="button" className={btn} onClick={dropSel} aria-label={t.tasks.ed.del} title={`${t.tasks.ed.del} (Delete)`}>
+              <Trash2 className="size-4" />
+            </button>
+          </>
+        )}
         <span className="ml-auto text-xs text-muted" role="status">
           {statusText}
         </span>

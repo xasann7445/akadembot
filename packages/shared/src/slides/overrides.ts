@@ -26,6 +26,14 @@ export interface ElementOverride {
   align?: "left" | "center" | "right";
   /** Matn (qatorlar "\n" bilan) */
   text?: string;
+  /** Element oʻchirilgan */
+  hidden?: boolean;
+  /** Nusxa: shu asl element id sidan yasaladi (Ctrl+D) */
+  copyOf?: string;
+  /** Qatlam tartibi: kichigi orqada (yoʻq boʻlsa — element tartibi) */
+  z?: number;
+  /** Guruh id si: bir guruhdagilar birga tanlanadi va suriladi */
+  group?: string;
 }
 
 /** { [slayd tartibi (0 dan)]: { [element id]: override } } */
@@ -64,6 +72,10 @@ export function cleanOverride(raw: unknown): ElementOverride | undefined {
   if (typeof r.italic === "boolean") out.italic = r.italic;
   if (r.align === "left" || r.align === "center" || r.align === "right") out.align = r.align;
   if (typeof r.text === "string") out.text = r.text.slice(0, 2000);
+  if (r.hidden === true) out.hidden = true;
+  if (typeof r.copyOf === "string" && /^[\w.~-]{1,60}$/.test(r.copyOf)) out.copyOf = r.copyOf;
+  set("z", finite(r.z, -10000, 10000));
+  if (typeof r.group === "string" && /^[\w-]{1,30}$/.test(r.group)) out.group = r.group;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -83,50 +95,67 @@ export function cleanOverrides(raw: unknown): DeckOverrides {
   return out;
 }
 
-/** Elementlarga override qoʻllaydi (joyida). Id si yoʻq elementlar (shablon bezagi) tegilmaydi. */
+/** Elementlarga override qoʻllaydi (joyida): oʻchirish, nusxa, qatlam tartibi, joy, rang, shrift. Id si yoʻq elementlar (shablon bezagi) tegilmaydi va orqada qoladi. */
 export function applyOverrides(elements: DeckElement[], map: Record<string, ElementOverride> | undefined): void {
   if (!map) return;
-  for (const e of elements) {
-    const o = e.id ? map[e.id] : undefined;
-    if (!o) continue;
-    e.x += ((o.dx ?? 0) / 100) * SLIDE_W;
-    e.y += ((o.dy ?? 0) / 100) * SLIDE_H;
-    if (o.w !== undefined) e.w = (o.w / 100) * SLIDE_W;
-    if (o.h !== undefined) e.h = (o.h / 100) * SLIDE_H;
-    switch (e.kind) {
-      case "text":
-        if (o.color) {
-          e.color = o.color;
-          if (e.bullet) e.bulletColor = o.color;
-        }
-        if (o.fontFamily) e.font = o.fontFamily;
-        if (o.fontSize) e.size = o.fontSize;
-        if (o.bold !== undefined) e.bold = o.bold;
-        if (o.italic !== undefined) e.italic = o.italic;
-        if (o.align) e.align = o.align;
-        if (o.text !== undefined) {
-          const lines = o.text.split("\n").map((l) => l.trim()).filter(Boolean);
-          if (lines.length) e.lines = lines;
-        }
-        break;
-      case "rect":
-      case "ellipse":
-        if (o.fill) e.fill = o.fill;
-        if (o.lineColor || o.lineWidth !== undefined) {
-          const width = o.lineWidth ?? e.stroke?.width ?? 1;
-          e.stroke = width > 0 ? { color: o.lineColor ?? e.stroke?.color ?? "000000", width } : undefined;
-        }
-        break;
-      case "poly":
-        if (o.fill) e.fill = o.fill;
-        break;
-      case "line":
-        if (o.lineColor ?? o.color) e.color = (o.lineColor ?? o.color)!;
-        if (o.lineWidth !== undefined) e.width = Math.max(0.25, o.lineWidth);
-        break;
-      default:
-        break;
-    }
+  const fixed = elements.filter((e) => !e.id);
+  const live = elements.filter((e) => e.id);
+  // Nusxalar asl elementdan (oʻzgartirilmagan holda) yasaladi, keyin oʻz override i qoʻllanadi
+  const copies: DeckElement[] = [];
+  for (const [id, o] of Object.entries(map)) {
+    if (!o.copyOf || live.some((e) => e.id === id)) continue;
+    const src = live.find((e) => e.id === o.copyOf);
+    if (src) copies.push({ ...(JSON.parse(JSON.stringify(src)) as DeckElement), id });
+  }
+  const keyed: { e: DeckElement; key: number }[] = [];
+  [...live, ...copies].forEach((e, i) => {
+    const o = map[e.id!];
+    if (o?.hidden) return;
+    if (o) applyOne(e, o);
+    keyed.push({ e, key: o?.z ?? i });
+  });
+  keyed.sort((a, b) => a.key - b.key);
+  elements.splice(0, elements.length, ...fixed, ...keyed.map((k) => k.e));
+}
+
+function applyOne(e: DeckElement, o: ElementOverride): void {
+  e.x += ((o.dx ?? 0) / 100) * SLIDE_W;
+  e.y += ((o.dy ?? 0) / 100) * SLIDE_H;
+  if (o.w !== undefined) e.w = (o.w / 100) * SLIDE_W;
+  if (o.h !== undefined) e.h = (o.h / 100) * SLIDE_H;
+  switch (e.kind) {
+    case "text":
+      if (o.color) {
+        e.color = o.color;
+        if (e.bullet) e.bulletColor = o.color;
+      }
+      if (o.fontFamily) e.font = o.fontFamily;
+      if (o.fontSize) e.size = o.fontSize;
+      if (o.bold !== undefined) e.bold = o.bold;
+      if (o.italic !== undefined) e.italic = o.italic;
+      if (o.align) e.align = o.align;
+      if (o.text !== undefined) {
+        const lines = o.text.split("\n").map((l) => l.trim()).filter(Boolean);
+        if (lines.length) e.lines = lines;
+      }
+      break;
+    case "rect":
+    case "ellipse":
+      if (o.fill) e.fill = o.fill;
+      if (o.lineColor || o.lineWidth !== undefined) {
+        const width = o.lineWidth ?? e.stroke?.width ?? 1;
+        e.stroke = width > 0 ? { color: o.lineColor ?? e.stroke?.color ?? "000000", width } : undefined;
+      }
+      break;
+    case "poly":
+      if (o.fill) e.fill = o.fill;
+      break;
+    case "line":
+      if (o.lineColor ?? o.color) e.color = (o.lineColor ?? o.color)!;
+      if (o.lineWidth !== undefined) e.width = Math.max(0.25, o.lineWidth);
+      break;
+    default:
+      break;
   }
 }
 
