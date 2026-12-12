@@ -25,7 +25,8 @@ import { SlideView } from "../slide-view";
 const HISTORY = 50;
 type Status = "idle" | "saving" | "saved" | "failed";
 
-export function useOverrides(jobId: string, initial: DeckOverrides | undefined) {
+/** `save`: boshqa joyga saqlash (masalan, admin shablon sozlamasi); berilmasa taqdimot natijasiga PATCH. */
+export function useOverrides(jobId: string, initial: DeckOverrides | undefined, opts: { save?: (ov: DeckOverrides) => Promise<unknown> | void; onChange?: (ov: DeckOverrides) => void } = {}) {
   const [ov, setOv] = useState<DeckOverrides>(initial ?? {});
   const [status, setStatus] = useState<Status>("idle");
   const cur = useRef(ov);
@@ -35,6 +36,8 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
   const last = useRef({ key: "", t: 0 });
   const dirty = useRef(false);
   const inflight = useRef(false);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [, bump] = useState(0);
 
@@ -45,7 +48,8 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
     inflight.current = true;
     setStatus("saving");
     try {
-      await api(`/jobs/${jobId}/overrides`, { method: "PATCH", body: { overrides: cur.current } });
+      if (optsRef.current.save) await optsRef.current.save(cur.current);
+      else await api(`/jobs/${jobId}/overrides`, { method: "PATCH", body: { overrides: cur.current } });
       inflight.current = false;
       setStatus(dirty.current ? "saving" : "saved");
       // Soʻrov ketayotganda yana oʻzgargan boʻlsa: tinchlangach yana bir marta
@@ -64,6 +68,7 @@ export function useOverrides(jobId: string, initial: DeckOverrides | undefined) 
     (next: DeckOverrides) => {
       cur.current = next;
       setOv(next);
+      optsRef.current.onChange?.(next);
       dirty.current = true;
       clearTimeout(timer.current);
       // .pptx server tomonda qayta yasaladi: tahrir tugaguncha (1.5 s) kutiladi
@@ -474,10 +479,10 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
                   height: `${h}%`,
                   touchAction: isSel && !multi ? "none" : "pan-y",
                   cursor: isSel ? "move" : "pointer",
-                  outline: isSel ? "2px solid #2563eb" : undefined,
+                  outline: isSel ? "2px dashed #ef4444" : "1px dotted rgba(239,68,68,.55)",
                   outlineOffset: 0,
                 }}
-                className={isSel ? "" : "hover:outline hover:outline-1 hover:outline-blue-400/70"}
+                className={isSel ? "" : "hover:outline hover:outline-1 hover:outline-red-400"}
               >
                 {isSel && sel.length === 1 && !editing &&
                   HANDLES.filter((d) => (el.kind === "text" ? d === "e" || d === "w" : true))
@@ -502,7 +507,7 @@ export function SlideEditor({ deck, index, state, imageUrl }: { deck: TypedDeck;
                           placeItems: "center",
                         }}
                       >
-                        <span style={{ width: 10, height: 10, background: "#fff", border: "2px solid #2563eb", borderRadius: 2 }} />
+                        <span style={{ width: 10, height: 10, background: "#fff", border: "2px solid #ef4444", borderRadius: 2 }} />
                       </span>
                     ))}
               </div>
@@ -670,7 +675,7 @@ function TextEditor({ el, box, onDone }: { el: DeckElement & { kind: "text" }; b
         minHeight: `${b.h}%`,
         background: "rgba(255,255,255,0.95)",
         color: "#111",
-        outline: "2px solid #2563eb",
+        outline: "2px solid #ef4444",
         fontFamily: `${el.font}, Arial, sans-serif`,
         fontSize: px,
         fontWeight: el.bold ? 700 : 400,

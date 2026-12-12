@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -66,6 +66,7 @@ const designBody = z
     bodyFont: fontName.nullable(),
     panel: z.boolean().nullable(),
     colors: colorsBody.nullable(),
+    elements: z.record(z.string(), z.unknown()).nullable(),
     safe: area.nullable(),
     coverSafe: area.nullable(),
     coverSlide: slideNo.nullable(),
@@ -234,6 +235,10 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
     const slides = ((row.analysis ?? null) as Analysis | null)?.slides.length ?? 0;
     for (const key of ["text", "title", "accent", "accent2", "accent3", "headFont", "bodyFont"] as const) if (body[key] !== undefined) next[key] = body[key] ?? undefined;
     if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
+    if (body.elements !== undefined) {
+      const els = cleanTemplateElements(body.elements ?? {});
+      next.elements = Object.keys(els).length ? els : undefined;
+    }
     if (body.colors !== undefined) {
       const c = body.colors ?? {};
       const up = (m?: Record<string, string>) => (m && Object.keys(m).length ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.toUpperCase()])) : undefined);

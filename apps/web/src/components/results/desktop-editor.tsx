@@ -29,6 +29,16 @@ const pct = (e: DeckElement) => ({ x: (e.x / SLIDE_W) * 100, y: (e.y / SLIDE_H) 
 const MIN_PX = 12;
 const SNAP = 1;
 const rad = (d: number) => (d * Math.PI) / 180;
+/** Aylantirilgan elementning slayd foizidagi koʻrinadigan (aylanma) qutisi: chegaradan chiqmaslik uchun */
+const vbox = (e: DeckElement) => {
+  const b = pct(e);
+  if (!e.rot) return b;
+  const c = Math.abs(Math.cos(rad(e.rot)));
+  const s = Math.abs(Math.sin(rad(e.rot)));
+  const w = ((e.w * c + e.h * s) / SLIDE_W) * 100;
+  const h = ((e.w * s + e.h * c) / SLIDE_H) * 100;
+  return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
+};
 const isShape = (e: DeckElement) => e.kind === "rect" || e.kind === "ellipse" || e.kind === "poly";
 const GUIDE = "#ec4899";
 
@@ -181,7 +191,7 @@ function RichEditor({ el, cw, api, onDone }: { el: TextEl; cw: number; api: Reac
         transform: el.rot ? `rotate(${el.rot}deg)` : undefined,
         background: "rgba(255,255,255,0.96)",
         color: `#${el.color}`,
-        outline: "2px solid #2563eb",
+        outline: "2px solid #ef4444",
         fontFamily: `${el.font}, Arial, sans-serif`,
         fontSize: el.size * px,
         fontWeight: el.bold ? 700 : 400,
@@ -217,7 +227,12 @@ interface Clip {
   ov: ElementOverride;
 }
 
-export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck; state: Ovs; start: number; onClose: () => void }) {
+/**
+ * `variant="admin"`: shablon sozlash sahifasiga joylangan (bitta slayd turi, miniaturalarsiz, yopish tugmasiz);
+ * `state` — shablon element sozlamalari ({ "0": { id: override } }), deck — shu turdagi namuna (shablon override larisiz).
+ */
+export function DesktopEditor({ deck, state, start, onClose, variant = "user" }: { deck: TypedDeck; state: Ovs; start: number; onClose?: () => void; variant?: "user" | "admin" }) {
+  const embedded = variant === "admin";
   const { t } = usePreferences();
   const [index, setIndex] = useState(start);
   const [sel, setSel] = useState<string[]>([]);
@@ -315,12 +330,12 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
     const startAll = state.ov;
     const sx = e.clientX;
     const sy = e.clientY;
-    const boxes = ids.map((id) => pct(byId.get(id)!));
+    const boxes = ids.map((id) => vbox(byId.get(id)!));
     const L = Math.min(...boxes.map((b) => b.x));
     const R = Math.max(...boxes.map((b) => b.x + b.w));
     const T = Math.min(...boxes.map((b) => b.y));
     const B = Math.max(...boxes.map((b) => b.y + b.h));
-    const others = ordered.filter((x) => !ids.includes(x.id!)).map(pct);
+    const others = ordered.filter((x) => !ids.includes(x.id!)).map(vbox);
     const xs = [0, 50, 100, ...others.flatMap((b) => [b.x, b.x + b.w / 2, b.x + b.w])];
     const ys = [0, 50, 100, ...others.flatMap((b) => [b.y, b.y + b.h / 2, b.y + b.h])];
     let moved = false;
@@ -443,9 +458,16 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
         const dy = x.cy - gcy;
         const c = Math.cos(rad(delta));
         const s = Math.sin(rad(delta));
-        const cx = gcx + dx * c - dy * s;
-        const cy = gcy + dx * s + dy * c;
+        let cx = gcx + dx * c - dy * s;
+        let cy = gcy + dx * s + dy * c;
         const rot = (((x.rot + delta) % 360) + 540) % 360 - 180;
+        if (g.length === 1) {
+          // Aylantirilgan element ham slayd chegarasidan chiqmaydi
+          const hw = (x.w * Math.abs(Math.cos(rad(rot))) + x.h * Math.abs(Math.sin(rad(rot)))) / 2;
+          const hh = (x.w * Math.abs(Math.sin(rad(rot))) + x.h * Math.abs(Math.cos(rad(rot)))) / 2;
+          if (hw * 2 <= rect.width) cx = clamp(cx, hw, rect.width - hw);
+          if (hh * 2 <= rect.height) cy = clamp(cy, hh, rect.height - hh);
+        }
         next = patched(next, index, [x.id], (o) => ({ ...place(o, x.id, cx, cy, x.w, x.h, rect, false), rot: Math.abs(rot) < 0.01 ? undefined : Math.round(rot * 10) / 10 }));
       }
       state.live(next);
@@ -553,6 +575,12 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
     ids.forEach((id, i) => (next = patched(next, index, [id], (o) => ({ ...o, z: i }))));
     state.commit(next);
   };
+  const resetSlide = () => {
+    const next = { ...state.ov };
+    delete next[String(index)];
+    state.commit(next);
+    setSel([]);
+  };
   const resetSel = () => state.commit(patched(state.ov, index, sel, () => undefined));
   const grouped = sel.some((id) => slideOv?.[id]?.group);
   actions.current = { copy: copySel, cut, paste, duplicate, drop: dropSel, group: groupSel, ungroup: ungroupSel };
@@ -622,7 +650,7 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
       if (!dir) return;
       eat();
       const step = e.shiftKey ? 2 : 0.5;
-      const boxes = s.map((id) => byIdRef.current.get(id)).filter((x): x is DeckElement => Boolean(x)).map(pct);
+      const boxes = s.map((id) => byIdRef.current.get(id)).filter((x): x is DeckElement => Boolean(x)).map(vbox);
       if (!boxes.length) return;
       const ddx = clamp(dir[0]! * step, -Math.min(...boxes.map((b) => b.x)), 100 - Math.max(...boxes.map((b) => b.x + b.w)));
       const ddy = clamp(dir[1]! * step, -Math.min(...boxes.map((b) => b.y)), 100 - Math.max(...boxes.map((b) => b.y + b.h)));
@@ -663,11 +691,11 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
 
   const close = () => {
     void state.flush();
-    onClose();
+    onClose?.();
   };
   const frame = (() => {
     if (selected.length < 2) return null;
-    const b = selected.map(pct);
+    const b = selected.map(vbox);
     const x = Math.min(...b.map((v) => v.x));
     const y = Math.min(...b.map((v) => v.y));
     return { x, y, w: Math.max(...b.map((v) => v.x + v.w)) - x, h: Math.max(...b.map((v) => v.y + v.h)) - y };
@@ -693,12 +721,12 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
             zIndex: 10,
           }}
         >
-          <span style={{ width: 9, height: 9, background: "#fff", border: "2px solid #2563eb", borderRadius: 2 }} />
+          <span style={{ width: 9, height: 9, background: "#fff", border: "2px solid #ef4444", borderRadius: 2 }} />
         </span>
       ));
   const rotateHandle = (ids: string[]) => (
     <span data-handle="rotate" onPointerDown={(e) => e.button === 0 && startRotate(e, ids)} style={{ position: "absolute", left: "50%", top: -30, width: 16, height: 16, transform: "translateX(-50%)", cursor: "grab", zIndex: 10 }}>
-      <span style={{ display: "block", width: 12, height: 12, margin: 2, borderRadius: 99, background: "#fff", border: "2px solid #2563eb" }} />
+      <span style={{ display: "block", width: 12, height: 12, margin: 2, borderRadius: 99, background: "#fff", border: "2px solid #ef4444" }} />
     </span>
   );
 
@@ -714,12 +742,14 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
   ];
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-surface-2 text-text" data-testid="pro-editor" onContextMenu={(e) => e.preventDefault()}>
+    <div className={embedded ? "relative flex h-[78vh] min-h-[480px] flex-col overflow-hidden rounded-lg border border-line bg-surface-2 text-text" : "fixed inset-0 z-[100] flex flex-col bg-surface-2 text-text"} data-testid={embedded ? "element-editor" : "pro-editor"} onContextMenu={(e) => e.preventDefault()}>
       {/* Asboblar paneli */}
       <div data-ribbon className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2">
+        {!embedded && (
         <button type="button" onClick={close} className={`${btn} mr-2`} aria-label={t.tasks.ed.close} title={t.tasks.ed.close} data-testid="editor-close">
           <X className="size-4" />
         </button>
+        )}
         <button type="button" onMouseDown={keep} className={btn} onClick={state.undo} disabled={!state.canUndo} aria-label={t.tasks.ed.undo} title={`${t.tasks.ed.undo} (Ctrl+Z)`}>
           <Undo2 className="size-4" />
         </button>
@@ -790,17 +820,22 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
         <button type="button" onMouseDown={keep} className={btn} disabled={!sel.length} onClick={dropSel} aria-label={t.tasks.ed.del} title={`${t.tasks.ed.del} (Delete)`} data-testid="editor-delete">
           <Trash2 className="size-4" />
         </button>
+        <button type="button" className="h-8 rounded-md border border-line px-2 text-sm hover:bg-surface-2 disabled:opacity-40" disabled={!slideOv} onClick={resetSlide} data-testid="reset-slide">
+          {t.tasks.ed.resetSlide}
+        </button>
         <span className="ml-auto text-xs text-muted" role="status" data-testid="save-status">
-          {statusText}
+          {embedded ? "" : statusText}
         </span>
       </div>
 
       <div className="flex min-h-0 flex-1">
+        {!embedded && (
         <aside className="w-44 shrink-0 space-y-2 overflow-y-auto border-r border-line bg-surface p-2">
           {deck.slides.map((_, i) => (
             <Thumb key={i} deck={baseDeck as TypedDeck} base={bases[i]!} ov={state.ov[String(i)]} active={i === index} n={i + 1} onPick={() => setIndex(i)} />
           ))}
         </aside>
+        )}
         <div ref={viewport} className="relative flex min-w-0 flex-1 overflow-auto p-6" onPointerDown={onBackDown} data-testid="viewport">
           <div ref={canvas} className="relative m-auto shrink-0 select-none shadow-lg" style={{ width: cw, height: ch }} data-testid="canvas">
             <SlideView deck={baseDeck as TypedDeck} index={index} layout={layout} />
@@ -838,24 +873,29 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
                         height: `${h}%`,
                         transform: el.rot ? `rotate(${el.rot}deg)` : undefined,
                         cursor: isSel ? "move" : "default",
-                        outline: isSel ? "2px solid #2563eb" : undefined,
+                        outline: isSel ? "2px dashed #ef4444" : "1px dotted rgba(239,68,68,.55)",
                       }}
-                      className={isSel ? "" : "hover:outline hover:outline-1 hover:outline-blue-400/70"}
+                      className={isSel ? "" : "hover:outline hover:outline-1 hover:outline-red-400"}
                     >
                       {single && handleEls([el.id!], b)}
                       {single && rotateHandle([el.id!])}
+                      {single && (
+                        <span data-testid="size-label" style={{ position: "absolute", left: "50%", top: "100%", transform: "translate(-50%, 14px)", whiteSpace: "nowrap", pointerEvents: "none" }} className="rounded bg-red-500 px-1.5 py-0.5 text-[11px] text-white">
+                          {Math.round(b.w)}×{Math.round(b.h)}%
+                        </span>
+                      )}
                     </div>
                   );
                 })}
               {frame && !editing && (
-                <div data-testid="multi-frame" style={{ position: "absolute", left: `${frame.x}%`, top: `${frame.y}%`, width: `${frame.w}%`, height: `${frame.h}%`, outline: "1px dashed #2563eb", pointerEvents: "none" }}>
+                <div data-testid="multi-frame" style={{ position: "absolute", left: `${frame.x}%`, top: `${frame.y}%`, width: `${frame.w}%`, height: `${frame.h}%`, outline: "1px dashed #ef4444", pointerEvents: "none" }}>
                   <div style={{ pointerEvents: "auto" }}>
                     {handleEls(sel, frame)}
                     {rotateHandle(sel)}
                   </div>
                 </div>
               )}
-              {marquee && <div style={{ position: "absolute", left: `${marquee.x}%`, top: `${marquee.y}%`, width: `${marquee.w}%`, height: `${marquee.h}%`, border: "1px solid #2563eb", background: "rgba(37,99,235,.12)", pointerEvents: "none" }} />}
+              {marquee && <div style={{ position: "absolute", left: `${marquee.x}%`, top: `${marquee.y}%`, width: `${marquee.w}%`, height: `${marquee.h}%`, border: "1px solid #ef4444", background: "rgba(239,68,68,.12)", pointerEvents: "none" }} />}
               {guides.v.map((x) => (
                 <div key={`v${x}`} data-testid="guide" style={{ position: "absolute", left: `${x}%`, top: 0, bottom: 0, width: 1, background: GUIDE, pointerEvents: "none" }} />
               ))}

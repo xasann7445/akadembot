@@ -18,6 +18,7 @@ import {
   sampleSlides,
   type ColorMap,
   type DeckTheme,
+  type ElementOverride,
   type TemplateColors,
   type AdminTemplateDetailDto,
   type AdminTemplateDto,
@@ -34,6 +35,8 @@ import { CATEGORY_OPTIONS, DeleteNote, StatusBadge } from "@/components/admin/te
 import { Modal } from "@/components/modal";
 import { ColorPanel, ColorPickArea, type Picked } from "@/components/admin/color-picker";
 import { SafeAreaEditor } from "@/components/admin/safe-area-editor";
+import { DesktopEditor } from "@/components/results/desktop-editor";
+import { useOverrides } from "@/components/results/slide-editor";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
@@ -279,6 +282,8 @@ interface DesignForm {
   bodyFont: string | null;
   panel: boolean;
   colors: TemplateColors;
+  /** Har slayd turi uchun element sozlamalari */
+  elements: Record<string, Record<string, ElementOverride>>;
   safe: SafeArea | null;
   coverSafe: SafeArea | null;
   coverSlide: number | null;
@@ -320,6 +325,7 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
   bodyFont: design.bodyFont ?? null,
   panel: design.panel ?? false,
   colors: design.colors ?? {},
+  elements: design.elements ?? {},
   safe: design.safe ?? null,
   coverSafe: design.coverSafe ?? null,
   coverSlide: design.coverSlide ?? null,
@@ -333,6 +339,29 @@ type Scope = "cover" | "content";
 const scopeOf = (kind: SlideKind): Scope => (isCover(kind) ? "cover" : "content");
 
 /** Admin sozlamalari: matn ranglari, xavfsiz hudud (foizda), fon slaydlari; namuna slaydlarda darhol koʻrinadi. */
+/**
+ * Element sozlamalari (bitta slayd turi): har bir element qizil punktir ramkada, surish/oʻlcham/aylantirish/rang.
+ * Tahrir asosi — shu turning shablon sozlamalarisiz maketi; natija `design.elements[tur]` ga yoziladi (Saqlash tugmasi bilan).
+ */
+function ElementsMode({ theme, kind, saved, onChange }: { theme: DeckTheme; kind: SlideKind; saved: Record<string, ElementOverride> | undefined; onChange: (ov: Record<string, ElementOverride> | undefined) => void }) {
+  // Asos: shu tur uchun admin sozlamalarisiz (ular tahrirlanayotgan override sifatida alohida turadi)
+  const base = useMemo((): TypedDeck => {
+    const { [kind]: _own, ...others } = theme.design?.elements ?? {};
+    const t: DeckTheme = { ...theme, design: { ...theme.design, elements: others } };
+    return { version: 2, title: "", theme: t.id, themeData: t, slides: sampleSlides([kind]) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme.id, kind]);
+  const state = useOverrides("admin", saved ? { "0": saved } : undefined, { save: async () => {}, onChange: (ov) => onChange(ov["0"]) });
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted">
+        Har bir element qizil punktir ramkada. Bosing — tanlanadi (tutqichlar, aylantirish); sudrab suring; Ctrl/Shift bilan koʻp tanlash, boʻsh joyda toʻrtburchak chizing; strelkalar 0.5% (Shift — 2%); Alt — yopishmasdan. «Slaydni asliga qaytarish» shu tur sozlamalarini oʻchiradi. Oʻzgarishlar «Saqlash» bilan shablonga yoziladi; foydalanuvchi oʻz tahririda ustun turadi.
+      </p>
+      <DesktopEditor deck={base} state={state} start={0} variant="admin" />
+    </div>
+  );
+}
+
 function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   const initial = useMemo(() => formOf(d.design), [d.design]);
   const [form, setForm] = useState<DesignForm>(initial);
@@ -348,6 +377,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   const [testError, setTestError] = useState<string | null>(null);
   const [kind, setKind] = useState<SlideKind>("cards_3");
   const [showSafe, setShowSafe] = useState(true);
+  const [mode, setMode] = useState<"safe" | "elements">("safe");
   const [target, setTarget] = useState<AreaKey>("safe");
   // Element rangi: preview da 3 marta bosilgan (telefonda uzoq bosilgan) element
   const [sel, setSel] = useState<(Picked & { scope: Scope }) | null>(null);
@@ -592,6 +622,13 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                   </button>
                 ))}
               </div>
+              <div role="tablist" aria-label="Rejim" className="flex overflow-hidden rounded-lg border border-line">
+                {([["safe", "Xavfsiz zona"], ["elements", "Elementlar"]] as const).map(([m, label]) => (
+                  <button key={m} type="button" role="tab" aria-selected={mode === m} className={`px-3 py-1.5 ${mode === m ? "bg-brand text-on-brand" : ""}`} onClick={() => setMode(m)} data-testid={`mode-${m}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <label className="flex items-center gap-2">
                 Tur
                 <select className="field py-1.5" value={kind} onChange={(e) => setKind(e.target.value as SlideKind)} data-testid="preview-kind">
@@ -603,6 +640,23 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 </select>
               </label>
             </div>
+            {mode === "elements" && previewTheme ? (
+              <ElementsMode
+                key={`${kind}-${d.id}`}
+                theme={previewTheme}
+                kind={kind}
+                saved={form.elements[kind]}
+                onChange={(ov) =>
+                  change({
+                    elements: (() => {
+                      const { [kind]: _drop, ...others } = form.elements;
+                      return ov && Object.keys(ov).length ? { ...others, [kind]: ov } : others;
+                    })(),
+                  })
+                }
+              />
+            ) : (
+            <>
             <p className="text-sm text-muted">
               {AREAS.find((a) => a.key === target)!.note}. Qizil ramkani ichidan ushlab suring, burchak va tomonlardagi tutqichlardan kattalashtiring yoki kichraytiring (sensorli ekranda ham). Ramka slayddan chiqmaydi va {MIN_SAFE.w}×{MIN_SAFE.h}% dan kichrayamaydi.
             </p>
@@ -629,6 +683,8 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 </label>
               ))}
             </div>
+            </>
+            )}
             {areaProblem && (
               <p role="alert" className="text-sm text-red-600" data-testid="safe-problem">
                 {areaProblem === "safe_too_small" ? `Hudud juda kichik: kamida ${MIN_SAFE.w}×${MIN_SAFE.h}%.` : "Hudud slayddan chiqib ketdi: chap + kenglik va yuqori + balandlik 100 dan oshmasin."}

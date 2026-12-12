@@ -3,6 +3,7 @@
  * Maket (SlideLayout) elementlariga render oxirida qoʻllanadi, shuning uchun preview (SVG) va .pptx bir xil.
  * Override yoʻq boʻlsa chiqish aynan oldingidek.
  */
+import { isSlideKind } from "./registry.js";
 import { SLIDE_H, SLIDE_W, type DeckElement, type Run, type SlideLayout } from "../deck.js";
 
 /** dx/dy/w/h — slayd foizida (w/h mutlaq oʻlcham). Qolganlari element turiga qarab. */
@@ -115,6 +116,19 @@ export function cleanOverrides(raw: unknown): DeckOverrides {
       if (c) clean[id] = c;
     }
     if (Object.keys(clean).length) out[slide] = clean;
+  }
+  return out;
+}
+
+/** Shablon element sozlamalarini tozalaydi: { [slayd turi]: { [element id]: override } } (admin API uchun). */
+export function cleanTemplateElements(raw: unknown): Record<string, Record<string, ElementOverride>> {
+  const out: Record<string, Record<string, ElementOverride>> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [kind, els] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isSlideKind(kind)) continue;
+    // Bitta "0" kalitli DeckOverrides sifatida tozalanadi
+    const clean = cleanOverrides({ "0": els })["0"];
+    if (clean) out[kind] = clean;
   }
   return out;
 }

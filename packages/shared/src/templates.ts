@@ -77,6 +77,11 @@ export interface TemplateDesign {
   bodyFont?: string;
   /** Kontent ortida panel (fon juda rang-barang boʻlsa). Standart: oʻchiq */
   panel?: boolean;
+  /**
+   * Element sozlamalari (admin, har slayd turi uchun alohida): { [slayd turi]: { [element id]: override } }.
+   * Tur layout i -> shu override lar -> foydalanuvchi override lari (oxirgisi ustun).
+   */
+  elements?: Record<string, Record<string, import("./slides/overrides.js").ElementOverride>>;
 }
 
 /**

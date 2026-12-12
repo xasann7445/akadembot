@@ -196,6 +196,8 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const all = [...elements, ...kit.elements];
   // Id: panel va slaydning oʻz elementlari; shablon bezagi (deco) idsiz va tahrirlanmaydi.
   assignIds(all.filter((e) => !(role?.deco ?? []).includes(e)));
+  // Tartib: tur layout i -> shablon (admin) override lari -> foydalanuvchi override lari
+  applyOverrides(all, theme.design?.elements?.[slide.kind]);
   applyOverrides(all, overrides);
   return { background: role?.bg ?? theme.bg, elements: all, warnings: kit.warnings };
 }
