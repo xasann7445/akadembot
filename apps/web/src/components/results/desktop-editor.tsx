@@ -571,7 +571,8 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const typing = target instanceof HTMLInputElement ? !["color", "checkbox", "radio", "range", "button"].includes(target.type) : false;
+      if (target && (target.isContentEditable || typing || /^(TEXTAREA|SELECT)$/.test(target.tagName))) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       const eat = () => {
@@ -672,9 +673,8 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
     return { x, y, w: Math.max(...b.map((v) => v.x + v.w)) - x, h: Math.max(...b.map((v) => v.y + v.h)) - y };
   })();
 
-  const handleEls = (ids: string[], kinds: DeckElement[], extra?: { w: number; h: number }) =>
-    HANDLES.filter((d) => (kinds.length === 1 && kinds[0]!.kind === "text" ? d === "e" || d === "w" : true))
-      .filter((d) => !(extra && extra.h < 0.3 && /[ns]/.test(d)) && !(extra && extra.w < 0.3 && /[ew]/.test(d)))
+  const handleEls = (ids: string[], extra?: { w: number; h: number }) =>
+    HANDLES.filter((d) => !(extra && extra.h < 0.3 && /[ns]/.test(d)) && !(extra && extra.w < 0.3 && /[ew]/.test(d)))
       .map((d) => (
         <span
           key={d}
@@ -815,6 +815,7 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
                     <div
                       key={el.id}
                       data-eid={el.id}
+                      data-kind={el.kind}
                       data-selected={isSel ? "1" : undefined}
                       onPointerDown={(e) => onElementDown(e, el.id!)}
                       onDoubleClick={() => {
@@ -841,7 +842,7 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
                       }}
                       className={isSel ? "" : "hover:outline hover:outline-1 hover:outline-blue-400/70"}
                     >
-                      {single && handleEls([el.id!], [el], b)}
+                      {single && handleEls([el.id!], b)}
                       {single && rotateHandle([el.id!])}
                     </div>
                   );
@@ -849,7 +850,7 @@ export function DesktopEditor({ deck, state, start, onClose }: { deck: TypedDeck
               {frame && !editing && (
                 <div data-testid="multi-frame" style={{ position: "absolute", left: `${frame.x}%`, top: `${frame.y}%`, width: `${frame.w}%`, height: `${frame.h}%`, outline: "1px dashed #2563eb", pointerEvents: "none" }}>
                   <div style={{ pointerEvents: "auto" }}>
-                    {handleEls(sel, selected, frame)}
+                    {handleEls(sel, frame)}
                     {rotateHandle(sel)}
                   </div>
                 </div>
