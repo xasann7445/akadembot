@@ -77,7 +77,7 @@ function domToRuns(root: HTMLElement, el: TextEl): Run[] {
   };
   const walk = (n: Node) => {
     if (n.nodeType === 3) {
-      const t = (n.textContent ?? "").replace(/ /g, " ");
+      const t = (n.textContent ?? "").replace(/\u00a0/g, " ");
       if (t) push(t, n);
       return;
     }
