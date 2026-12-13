@@ -17,6 +17,7 @@ const SECTIONS = [
   ["ai-instructions", "AI koʻrsatmalari"],
   ["subscription", "Majburiy obuna"],
   ["templates", "Shablonlar"],
+  ["slide-types", "Slayd turlari"],
   ["promos", "Promokodlar"],
   ["announcements", "Eʼlonlar"],
   ["support", "Yordam xabarlari"],

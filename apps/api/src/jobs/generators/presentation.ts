@@ -1,4 +1,4 @@
-import { SLIDE_DEFS, clampValue, fieldsOf, usesLatinScript, type DeckLimits, type DeckTheme, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
+import { SLIDE_DEFS, clampValue, withDisabled, fieldsOf, usesLatinScript, type DeckLimits, type DeckTheme, type SlideValues, type TypedDeck, type TypedSlide } from "@akadembot/shared";
 import { cleanItem } from "../../ai/clean.js";
 import { AiError } from "../../ai/index.js";
 import { mockTypedDeck } from "../../ai/mock-content/typed-deck.js";
@@ -30,6 +30,7 @@ import {
   type Review,
 } from "../../presentation/typed.js";
 import { limitsOf, neutralDeckSetup } from "../../templates/limits.js";
+import { getDisabledKinds } from "../../templates/slide-types.js";
 import { findTheme } from "../../templates/themes.js";
 import type { Generator } from "../types.js";
 
@@ -63,11 +64,11 @@ export const presentationGenerator: Generator = async ({ db, ai, answers, job, p
   if (awaitingTemplate) {
     const setup = await neutralDeckSetup(db);
     ({ theme, dynamic } = setup);
-    input.limits = setup.limits;
+    input.limits = withDisabled(setup.limits, await getDisabledKinds(db));
   } else {
     ({ theme, dynamic } = await findTheme(db, String(answers.template)));
     // Shablon xavfsiz hududiga sigʻadigan limitlar: AI shu limitlar bilan yozadi, sigʻmaydigan turlar ishlatilmaydi.
-    input.limits = limitsOf(theme);
+    input.limits = withDisabled(limitsOf(theme), await getDisabledKinds(db));
   }
   const labels = DECK_LABELS[language];
   const spell = orthography(language);

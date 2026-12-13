@@ -12,6 +12,25 @@ import { maxSlide } from "./samples.js";
 
 /** Titul, reja, xulosa, rahmat va zaxira roʻyxat: ular tashlab boʻlmaydi (eng kichik limit bilan qoladi). */
 export const FRAME_KINDS: readonly SlideKind[] = ["title", "plan", "summary", "thanks", "bullets"];
+/** Admin oʻchira olmaydigan (majburiy) turlar: taqdimot tuzilmasi ularga tayanadi */
+export const LOCKED_KINDS: readonly SlideKind[] = FRAME_KINDS;
+/** Kamida shuncha asosiy tur yoqiq qolishi shart */
+export const MIN_ENABLED_KINDS = 6;
+
+/** Admin oʻchirgan turlarni tozalaydi: faqat asosiy (qulflanmagan) turlar, takrorsiz. */
+export const cleanDisabledKinds = (v: unknown): SlideKind[] =>
+  Array.isArray(v) ? AI_BODY_KINDS.filter((k) => v.includes(k)) : [];
+
+/** Oʻchirilganlar chegaradan keyin ham kamida MIN_ENABLED_KINDS ta asosiy tur qoldiradimi */
+export const enoughKinds = (disabled: readonly SlideKind[]): boolean => AI_BODY_KINDS.length - disabled.length >= MIN_ENABLED_KINDS;
+
+/** Limitlarga admin oʻchirgan turlarni qoʻshadi (AI ga berilmaydi). Mavjud taqdimotlar chizilishiga taʼsir qilmaydi. */
+export function withDisabled(limits: DeckLimits, disabled: readonly SlideKind[]): DeckLimits {
+  if (!disabled.length) return limits;
+  const excluded = [...new Set([...limits.excluded, ...disabled])];
+  return { ...limits, excluded, tight: limits.tight.filter((k) => !excluded.includes(k)) };
+}
+
 /** AI tanlaydigan asosiy turlar */
 export const AI_BODY_KINDS: SlideKind[] = BODY_KINDS.filter((k) => !FRAME_KINDS.includes(k));
 

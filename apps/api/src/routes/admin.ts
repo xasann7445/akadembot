@@ -18,7 +18,15 @@ import {
   type JobStatusDto,
   type Paged,
   type SettingKey,
+  AI_BODY_KINDS,
+  LOCKED_KINDS,
+  MIN_ENABLED_KINDS,
+  SLIDE_DEFS,
+  SLIDE_KINDS,
+  cleanDisabledKinds,
+  enoughKinds,
 } from "@akadembot/shared";
+import { getDisabledKinds, setDisabledKinds } from "../templates/slide-types.js";
 import { audit } from "../admin/audit.js";
 import { inputPriceUsd } from "../ai/cost.js";
 import { baseSystemPrompt } from "../ai/prompts.js";
@@ -319,6 +327,26 @@ ${text.body}`).catch(() => {});
       if (Object.keys(changed).length) await audit(tx, req.user!.id, "settings.update", null, changed);
     });
     res.json(await getSettings(db));
+  });
+
+  // ---------- Slayd turlarini yoqish/oʻchirish ----------
+  router.get("/slide-types", async (_req, res) => {
+    const disabled = await getDisabledKinds(db);
+    res.json({
+      min: MIN_ENABLED_KINDS,
+      items: SLIDE_KINDS.filter((k) => k !== "bullets").map((kind) => ({ kind, label: SLIDE_DEFS[kind].label, group: SLIDE_DEFS[kind].group, description: SLIDE_DEFS[kind].ai, locked: LOCKED_KINDS.includes(kind), enabled: !disabled.includes(kind) })),
+    });
+  });
+
+  router.put("/slide-types", async (req, res) => {
+    const { disabled } = parse(z.object({ disabled: z.array(z.string()).max(100) }), req.body);
+    const next = cleanDisabledKinds(disabled);
+    // Qulflangan yoki nomaʼlum tur oʻchirilmoqchi boʻlsa yoki yoqiq turlar juda kam qolsa rad etiladi
+    if (disabled.some((k) => !(AI_BODY_KINDS as string[]).includes(k)) || !enoughKinds(next)) throw new HttpError(400, "min_slide_types");
+    const before = await getDisabledKinds(db);
+    await setDisabledKinds(db, next);
+    await audit(db, req.user!.id, "slide_types.update", null, { from: before, to: next } as never);
+    res.json({ disabled: next });
   });
 
   // ---------- AI qoʻshimcha koʻrsatmalari ----------

@@ -80,6 +80,7 @@ export const uz = {
     template_in_use: "Bu shablon hozir navbatdagi yoki tayyorlanayotgan taqdimotda ishlatilmoqda. Taqdimot tayyor boʻlgach, qayta urinib koʻring.",
     no_templates: "Hozircha taqdimot dizaynlari yoʻq. Administrator shablon qoʻshgach, qayta urinib koʻring.",
     invalid_input: "Maʼlumot notoʻgʻri kiritilgan.",
+    min_slide_types: "Kamida 6 ta slayd turi yoqiq qolishi kerak; majburiy turlarni oʻchirib boʻlmaydi.",
     not_found: "Topilmadi.",
     file_too_large: "Fayl hajmi juda katta.",
     source_unreadable: "Bu skanerlangan yoki matnsiz fayl: ichidan matn chiqmadi. Matnli PDF yoki DOCX yuklang, yoki matnni oʻzingiz tashlang.",

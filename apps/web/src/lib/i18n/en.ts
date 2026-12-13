@@ -81,6 +81,7 @@ export const en: Dictionary = {
     template_in_use: "This template is used by a presentation that is queued or being prepared. Try again once it is ready.",
     no_templates: "There are no presentation designs yet. Try again once an administrator adds a template.",
     invalid_input: "Some of the data is invalid.",
+    min_slide_types: "At least 6 slide types must stay enabled, and required types cannot be disabled.",
     not_found: "Not found.",
     file_too_large: "The file is too large.",
     source_unreadable: "This is a scanned or empty file: no text could be extracted. Upload a text PDF or DOCX, or paste the text yourself.",
