@@ -12,6 +12,13 @@ export interface ExternalIdentity {
   email?: string;
 }
 
+/** Yangi foydalanuvchi yaratilganda chaqiriladi (bot adminga xabar yuboradi). Xatosi kirishga taʼsir qilmaydi. */
+type CreatedHook = (e: { userId: string; identity: ExternalIdentity }) => Promise<void>;
+let onCreated: CreatedHook | null = null;
+export const setUserCreatedHook = (fn: CreatedHook | null) => {
+  onCreated = fn;
+};
+
 /**
  * Tashqi hisob boʻyicha foydalanuvchini topadi, bogʻlaydi yoki yaratadi.
  * currentUserId berilsa, hisob oʻsha foydalanuvchiga bogʻlanadi.
@@ -43,7 +50,7 @@ export async function signInWith(
       return currentUserId;
     }
 
-    return await db.$transaction(async (tx) => {
+    const created = await db.$transaction(async (tx) => {
       const bonus = await getSetting(tx, "signup.bonus");
       // Telegram orqali kelganda taklif botdagi /start dan ham olinadi.
       const invitedBy =
@@ -68,6 +75,9 @@ export async function signInWith(
       });
       return user.id;
     });
+    // Faqat yozuv haqiqatan yangi yaratilganda (parallel poyga P2002 ga tushadi): fonda, kutilmaydi.
+    void onCreated?.({ userId: created, identity }).catch((e: Error) => console.error("yangi foydalanuvchi xabari:", e.name));
+    return created;
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
     // Parallel soʻrov hisobni oldinroq yaratib boʻldi.

@@ -1,3 +1,5 @@
+import { adminIds } from "../auth/admin.js";
+import { setUserCreatedHook } from "../auth/accounts.js";
 import { busy } from "../jobs/lock.js";
 import type { Job } from "@prisma/client";
 import type { Db } from "../db.js";
@@ -125,6 +127,25 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     const res = await call("sendMessage", { chat_id: account.providerUserId, text }).catch(() => null);
     return Boolean(res?.ok);
   }
+
+  /** Yangi foydalanuvchi haqida adminlarga xabar (adminning oʻziga yuborilmaydi). */
+  setUserCreatedHook(async ({ identity }) => {
+    const admins = adminIds(env);
+    if (!admins.length || (identity.provider === "TELEGRAM" && admins.includes(identity.providerUserId))) return;
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const total = await db.user.count();
+    const tg = identity.provider === "TELEGRAM" ? identity.providerUserId : null;
+    const viaBot = tg ? Boolean(await db.botUser.findUnique({ where: { telegramId: tg } })) : false;
+    const text = [
+      "<b>Yangi foydalanuvchi</b>",
+      `Ism: ${esc(identity.name)}`,
+      `Username: ${identity.username ? `@${esc(identity.username)}` : "yoʻq"}`,
+      `Telegram ID: ${tg ?? "yoʻq"}`,
+      `Qayerdan: ${viaBot ? "bot" : "sayt"}`,
+      `Jami foydalanuvchilar: ${total}`,
+    ].join("\n");
+    for (const chat_id of admins) await call("sendMessage", { chat_id, text, parse_mode: "HTML" }).catch((e: Error) => console.error("yangi foydalanuvchi xabari:", e.name));
+  });
 
   const topUps = topUpTelegram(db, env, call, storage);
   const subs = createSubscriptions(db, env, call);
