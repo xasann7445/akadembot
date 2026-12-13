@@ -9,6 +9,8 @@ import {
   FONT_OPTIONS,
   MIN_SAFE,
   PREVIEW_KINDS,
+  AI_BODY_KINDS,
+  MIN_ENABLED_KINDS,
   SLIDE_DEFS,
   SLIDE_H,
   SLIDE_W,
@@ -294,6 +296,8 @@ interface DesignForm {
   /** Har slayd turi uchun element sozlamalari */
   elements: Record<string, Record<string, ElementOverride>>;
   /** Shablon bezaklari (titul/kontent maketi): { decor-N: override } */
+  /** Shu shablonda oʻchirilgan slayd turlari */
+  disabledTypes: string[];
   decor: { cover?: Record<string, ElementOverride>; content?: Record<string, ElementOverride> };
   safe: SafeArea | null;
   coverSafe: SafeArea | null;
@@ -338,6 +342,7 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
   colors: design.colors ?? {},
   elements: design.elements ?? {},
   decor: design.decor ?? {},
+  disabledTypes: design.disabledTypes ?? [],
   safe: design.safe ?? null,
   coverSafe: design.coverSafe ?? null,
   coverSlide: design.coverSlide ?? null,
@@ -523,6 +528,47 @@ function BulkColors({ form, d, theme, kind, change, onApplied }: { form: DesignF
  * Element sozlamalari (bitta slayd turi): har bir element qizil punktir ramkada, surish/oʻlcham/aylantirish/rang.
  * Tahrir asosi — shu turning shablon sozlamalarisiz maketi; natija `design.elements[tur]` ga yoziladi (Saqlash tugmasi bilan).
  */
+/** Shu shablonda tur yoqiq/oʻchirilgan: oʻchirilgan tur foydalanuvchida oddiy roʻyxat slaydiga oʻtadi. */
+function TypeToggles({ off, kind, onKind, onChange }: { off: string[]; kind: SlideKind; onKind: (k: SlideKind) => void; onChange: (next: string[]) => void }) {
+  const body = AI_BODY_KINDS;
+  const enabled = body.filter((k) => !off.includes(k)).length;
+  const atMin = enabled <= MIN_ENABLED_KINDS;
+  return (
+    <section className="space-y-2 rounded-lg border border-line p-3" aria-label="Shablonda slayd turlari" data-testid="type-toggles">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">Shablonda slayd turlari</span>
+        <span className="text-muted">Yoqiq: {enabled} / {body.length}</span>
+        <button type="button" className="btn border border-line" disabled={off.length === 0} onClick={() => onChange([])} data-testid="types-restore-all">
+          Hammasini qaytarish
+        </button>
+      </div>
+      {atMin && <p className="text-sm text-amber-700 dark:text-amber-300">Kamida {MIN_ENABLED_KINDS} ta tur yoqiq qolishi kerak: boshqa turni oʻchirib boʻlmaydi.</p>}
+      <ul className="flex flex-wrap gap-1.5">
+        {body.map((k) => {
+          const isOff = off.includes(k);
+          return (
+            <li key={k} className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${k === kind ? "border-brand" : "border-line"} ${isOff ? "opacity-50" : ""}`} data-testid={`tt-${k}`}>
+              <button type="button" onClick={() => onKind(k)} className="font-medium">
+                {SLIDE_DEFS[k].label}
+              </button>
+              <span className="text-muted">{isOff ? "Oʻchirilgan" : "Yoqiq"}</span>
+              {isOff ? (
+                <button type="button" className="text-brand-strong underline" onClick={() => onChange(off.filter((x) => x !== k))}>
+                  Qaytarish
+                </button>
+              ) : (
+                <button type="button" className="text-red-700 underline disabled:no-underline disabled:opacity-40 dark:text-red-300" disabled={atMin} title={atMin ? `Kamida ${MIN_ENABLED_KINDS} ta tur yoqiq qolishi kerak` : "Bu shablonda ishlatilmasin"} onClick={() => onChange([...off, k])}>
+                  Bu shablonda ishlatilmasin
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Maketdagi (titul/kontent) alohida bezaklar: miniatura + koʻz belgisi. Katta fon rasmi sanalmaydi. */
 function DecorList({ theme, layout, ov, onToggle }: { theme: DeckTheme; layout: "cover" | "content"; ov: Record<string, ElementOverride>; onToggle: (id: string, hidden: boolean) => void }) {
   const role = layout === "cover" ? theme.premium?.cover : theme.premium?.content;
@@ -562,7 +608,8 @@ function ElementsMode({ theme, kind, saved, decorSaved, layout, onChange }: { th
     const { [kind]: _own, ...others } = theme.design?.elements ?? {};
     // Bezaklar ham shu maketning sozlamalarisiz: ular ham tahrirlanayotgan override sifatida turadi
     const { [layout]: _dec, ...decorOthers } = theme.design?.decor ?? {};
-    const t: DeckTheme = { ...theme, design: { ...theme.design, elements: others, decor: decorOthers } };
+    // Admin namunani oʻchirilgan turda ham koʻra olsin
+    const t: DeckTheme = { ...theme, design: { ...theme.design, elements: others, decor: decorOthers, disabledTypes: undefined } };
     return { version: 2, title: "", theme: t.id, themeData: t, slides: sampleSlides([kind]) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme.id, kind]);
@@ -869,6 +916,8 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
             </div>
             <BulkColors form={form} d={d} theme={previewTheme} kind={kind} change={change} onApplied={() => setBulkNonce((n) => n + 1)} />
             {mode === "elements" && previewTheme ? (
+              <>
+              <TypeToggles off={form.disabledTypes} kind={kind} onKind={setKind} onChange={(next) => change({ disabledTypes: next })} />
               <ElementsMode
                 key={`${kind}-${d.id}-${bulkNonce}`}
                 theme={previewTheme}
@@ -890,6 +939,7 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                   })
                 }
               />
+              </>
             ) : (
             <>
             <p className="text-sm text-muted">

@@ -46,6 +46,8 @@ export interface DeckLimits {
   excluded: SlideKind[];
   /** Eng kichik limitda ham sigʻmaydigan (lekin tashlab boʻlmaydigan) turlar */
   tight: SlideKind[];
+  /** Shu shablonda admin oʻchirgan turlar: umumiy limit hisobiga shu shablon kirmaydi (AI roʻyxatiga taʼsir qilmaydi) */
+  off?: SlideKind[];
 }
 
 export const FULL_LIMITS: DeckLimits = { scale: {}, excluded: [], tight: [] };
@@ -66,7 +68,9 @@ export function fitsAt(theme: DeckTheme, kind: SlideKind, s: number): boolean {
 export function fitLimits(theme: DeckTheme): DeckLimits {
   const scale: DeckLimits["scale"] = {};
   const failed: SlideKind[] = [];
+  const off = cleanDisabledKinds(theme.design?.disabledTypes);
   for (const kind of [...FRAME_KINDS, ...AI_BODY_KINDS]) {
+    if (off.includes(kind)) continue;
     const s = LIMIT_SCALES.find((v) => fitsAt(theme, kind, v));
     if (s === undefined) failed.push(kind);
     else if (s < 1) scale[kind] = s;
@@ -76,7 +80,7 @@ export function fitLimits(theme: DeckTheme): DeckLimits {
   const excluded = AI_BODY_KINDS.length - canDrop.length >= MIN_KINDS ? canDrop : [];
   const tight = failed.filter((k) => !excluded.includes(k));
   for (const k of tight) scale[k] = smallest;
-  return { scale, excluded, tight };
+  return { scale, excluded, tight, ...(off.length ? { off } : {}) };
 }
 
 /** AI ga beriladigan asosiy turlar */
@@ -100,9 +104,12 @@ export function commonLimits(list: DeckLimits[]): DeckLimits {
   for (const kind of [...FRAME_KINDS, ...AI_BODY_KINDS]) {
     if (dropped.includes(kind)) continue;
     // Boshqa shablonda tashlangan, lekin bu yerda ishlatiladigan tur: eng kichik limit bilan
-    const s = list.some((l) => l.excluded.includes(kind)) ? smallest : Math.min(...list.map((l) => l.scale[kind] ?? 1));
+    // Shu turni oʻchirgan shablon hisobga olinmaydi (hammasi oʻchirgan boʻlsa — hammasi)
+    const rel = list.filter((l) => !l.off?.includes(kind));
+    const use = rel.length ? rel : list;
+    const s = use.some((l) => l.excluded.includes(kind)) ? smallest : Math.min(...use.map((l) => l.scale[kind] ?? 1));
     if (s < 1) scale[kind] = s;
-    if (list.some((l) => l.excluded.includes(kind))) tight.add(kind);
+    if (use.some((l) => l.excluded.includes(kind))) tight.add(kind);
   }
   return { scale, excluded: dropped, tight: [...tight].filter((k) => !dropped.includes(k)) };
 }

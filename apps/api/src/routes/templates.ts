@@ -4,7 +4,7 @@ import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { applyAutoAccents, isManualAccents, weakManualAccents } from "../templates/accents.js";
-import { cleanDecor, cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { AI_BODY_KINDS, cleanDisabledKinds, enoughKinds, cleanDecor, cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -69,6 +69,7 @@ const designBody = z
     colors: colorsBody.nullable(),
     elements: z.record(z.string(), z.unknown()).nullable(),
     decor: z.record(z.string(), z.unknown()).nullable(),
+    disabledTypes: z.array(z.string()).max(100).nullable(),
     safe: area.nullable(),
     coverSafe: area.nullable(),
     coverSlide: slideNo.nullable(),
@@ -278,6 +279,12 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
       next.accentsManual = any ? true : undefined;
     }
     if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
+    if (body.disabledTypes !== undefined) {
+      const off = cleanDisabledKinds(body.disabledTypes ?? []);
+      // Majburiy turlar oʻchirilmaydi; kamida 6 asosiy tur yoqiq qolishi shart
+      if ((body.disabledTypes ?? []).some((k) => !(AI_BODY_KINDS as string[]).includes(k)) || !enoughKinds(off)) throw new HttpError(400, "min_slide_types");
+      next.disabledTypes = off.length ? off : undefined;
+    }
     if (body.decor !== undefined) {
       const dec = cleanDecor(body.decor ?? {});
       next.decor = Object.keys(dec).length ? dec : undefined;

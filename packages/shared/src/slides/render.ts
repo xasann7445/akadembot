@@ -199,7 +199,18 @@ function assignIds(elements: DeckElement[]): void {
 }
 
 /** Bitta slaydni joylashtiradi: fon va bezaklar shablondan, matn xavfsiz hudud ichida. */
-export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: number, math: Record<string, MathSize> = {}, overrides?: Record<string, ElementOverride>): TypedLayout {
+/** Ogohlantirish belgisi: tur shu shablonda oʻchirilgan, slayd oddiy roʻyxat koʻrinishida */
+export const KIND_OFF = "kind-off";
+const KEEP_KINDS: readonly string[] = ["title", "plan", "summary", "thanks", "bullets"];
+
+export function renderTypedSlide(slideIn: TypedSlide, theme: DeckTheme, index: number, math: Record<string, MathSize> = {}, overrides?: Record<string, ElementOverride>): TypedLayout {
+  // Shablon bu turni oʻchirgan (admin): slayd oddiy roʻyxatga oʻtadi. Majburiy turlar hech qachon oʻtmaydi.
+  const off = isSlideKind(slideIn.kind) && !KEEP_KINDS.includes(slideIn.kind) && Array.isArray(theme.design?.disabledTypes) && theme.design!.disabledTypes!.includes(slideIn.kind);
+  let slide = slideIn;
+  if (off) {
+    const l = SLIDE_DEFS[slideIn.kind].toList(slideIn.data);
+    slide = { kind: "bullets", data: { title: l.title, bullets: l.bullets }, ...(slideIn.notes ? { notes: slideIn.notes } : {}) };
+  }
   const def = SLIDE_DEFS[isSlideKind(slide.kind) ? slide.kind : "bullets"];
   const cover = Boolean(def.cover);
   const p = paletteFor(theme, cover);
@@ -230,7 +241,7 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   // Tartib: tur layout i -> shablon (admin) override lari -> foydalanuvchi override lari
   applyOverrides(all, theme.design?.elements?.[slide.kind]);
   applyOverrides(all, overrides);
-  return { background: role?.bg ?? theme.bg, elements: all, warnings: kit.warnings };
+  return { background: role?.bg ?? theme.bg, elements: all, warnings: off ? [KIND_OFF, ...kit.warnings] : kit.warnings };
 }
 
 /** Eski yoki yangi taqdimotning bitta slaydi. */

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AlertTriangle } from "lucide-react";
-import { deckWarnings, isTypedDeck, slideTitle, type AnyDeck } from "@akadembot/shared";
+import { KIND_OFF, deckWarnings, isTypedDeck, slideTitle, type AnyDeck } from "@akadembot/shared";
 import { fill } from "@/lib/i18n";
 import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
@@ -73,7 +73,10 @@ export function DeckView({ jobId, deck: given, locked = false }: { jobId: string
 
   const current = open === null ? null : deck.slides[open]!;
   // Matn shablon hududiga sigʻmagan slaydlar (shablon almashtirilganda yoki tor hududli shablonda)
-  const overflow = useMemo(() => new Set(deckWarnings(deck).map((w) => w.index)), [deck]);
+  const warned = useMemo(() => deckWarnings(deck), [deck]);
+  const overflow = useMemo(() => new Set(warned.map((w) => w.index)), [warned]);
+  // Shablon bu turni oʻchirgan: slayd oddiy roʻyxat koʻrinishida
+  const kindOff = useMemo(() => new Set(warned.filter((w) => w.warnings.includes(KIND_OFF)).map((w) => w.index)), [warned]);
 
   return (
     <section>
@@ -100,7 +103,7 @@ export function DeckView({ jobId, deck: given, locked = false }: { jobId: string
               {overflow.has(i) && (
                 <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-xs font-semibold text-black" data-testid="slide-overflow">
                   <AlertTriangle className="size-3" aria-hidden="true" />
-                  {t.tasks.overflowBadge}
+                  {kindOff.has(i) ? "Bu shablonda bu tur yoʻq, oddiy roʻyxat koʻrinishida" : t.tasks.overflowBadge}
                 </span>
               )}
             </button>

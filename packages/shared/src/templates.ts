@@ -88,6 +88,8 @@ export interface TemplateDesign {
    * Shablon bezaklari (fondagi alohida rasm/shakllar): { cover | content: { "decor-N": { hidden, dx, dy, w, h, rot } } }.
    * N — maketdagi bezaklar tartibi. Override yoʻq boʻlsa chiqish avvalgidek.
    */
+  /** Shu shablonda ishlatilmaydigan slayd turlari (slayd oddiy roʻyxatga oʻtadi). Yoʻq boʻlsa — hammasi yoqiq. */
+  disabledTypes?: string[];
   decor?: { cover?: Record<string, import("./slides/overrides.js").ElementOverride>; content?: Record<string, import("./slides/overrides.js").ElementOverride> };
 }
 
