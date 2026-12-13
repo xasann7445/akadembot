@@ -12,10 +12,15 @@ import {
   SLIDE_DEFS,
   SLIDE_KINDS,
   fitLimits,
+  contrast,
+  editableOf,
+  fromHsl,
   paletteFor,
+  renderDeckSlide,
   safeFor,
   safeProblem,
   sampleSlides,
+  toHsl,
   type ColorMap,
   type DeckTheme,
   type ElementOverride,
@@ -339,6 +344,174 @@ type Scope = "cover" | "content";
 const scopeOf = (kind: SlideKind): Scope => (isCover(kind) ? "cover" : "content");
 
 /** Admin sozlamalari: matn ranglari, xavfsiz hudud (foizda), fon slaydlari; namuna slaydlarda darhol koʻrinadi. */
+const TEXT_ROLES = ["title", "subhead", "text", "badgeText"];
+const SHAPE_ROLES = ["titleRule", "badge", "cardLine", "divider", "bullet", "table", "chart"];
+/** Aksent ranglardan kelib chiqmaydigan (oʻzi alohida hisoblanadigan) belgi rollari */
+const SHAPE_ROLES_OWN = ["divider", "bullet"];
+const roleOf = (key: string) => key.split(".")[0]!;
+const stripRoles = (m: ColorMap | undefined, roles: string[]): ColorMap => Object.fromEntries(Object.entries(m ?? {}).filter(([k]) => !roles.includes(roleOf(k))));
+type BulkKeys = "text" | "title" | "accent" | "accent2" | "accent3" | "colors" | "elements";
+
+/**
+ * Ommaviy rang: hamma matn (A) yoki hamma belgi/shakl (B) bir rangga. Faqat shablon darajasi (design) oʻzgaradi;
+ * foydalanuvchi taqdimotlaridagi override larga tegilmaydi. Saqlanmagan formada: «Saqlash» bilan yoziladi, «Bekor qilish» qaytaradi.
+ */
+function BulkColors({ form, d, theme, kind, change, onApplied }: { form: DesignForm; d: Detail; theme: DeckTheme; kind: SlideKind; change: (p: Partial<DesignForm>) => void; onApplied: () => void }) {
+  const [textHex, setTextHex] = useState("#333333");
+  const [shapeHex, setShapeHex] = useState("#0E6E5C");
+  const [scope, setScope] = useState<"all" | "kind">("all");
+  const [tones, setTones] = useState(false);
+  const [ask, setAsk] = useState<"text" | "shape" | null>(null);
+  const [undo, setUndo] = useState<Pick<DesignForm, BulkKeys> | null>(null);
+  const hexOf = (v: string) => v.replace("#", "").toUpperCase();
+  const bg = theme.premium?.content.bg ?? theme.bg;
+  const weak = (v: string) => contrast(hexOf(v), bg) < 4.5;
+
+  // Tanlangan tur elementlari (faqat «tanlangan turga» doirasi uchun)
+  const kindEls = useMemo(() => editableOf(renderDeckSlide({ version: 2, title: "", theme: theme.id, themeData: theme, slides: sampleSlides([kind]) }, 0)), [theme, kind]);
+
+  const countText = () =>
+    scope === "all"
+      ? (["cover", "content"] as const).reduce((n, s) => n + Object.keys(form.colors[s] ?? {}).filter((k) => TEXT_ROLES.includes(roleOf(k))).length, 0) + Object.values(form.elements).reduce((n, m) => n + Object.values(m).filter((o) => o.color).length, 0)
+      : Object.values(form.elements[kind] ?? {}).filter((o) => o.color).length;
+
+  const snapshot = (): Pick<DesignForm, BulkKeys> => ({ text: form.text, title: form.title, accent: form.accent, accent2: form.accent2, accent3: form.accent3, colors: form.colors, elements: form.elements });
+  const setRoles = (colors: TemplateColors, roles: string[], hex: string): TemplateColors => {
+    const out: TemplateColors = {};
+    for (const s of ["cover", "content"] as const) out[s] = { ...stripRoles(colors[s], roles), ...Object.fromEntries(roles.map((r) => [r, hex])) };
+    return out;
+  };
+  const patchEls = (els: DesignForm["elements"], k: string, fn: (o: ElementOverride, id: string) => ElementOverride | undefined, ids?: string[]) => {
+    const cur = { ...(els[k] ?? {}) };
+    for (const id of ids ?? Object.keys(cur)) {
+      const n = fn(cur[id] ?? {}, id);
+      if (n && Object.keys(n).length) cur[id] = n;
+      else delete cur[id];
+    }
+    const next = { ...els };
+    if (Object.keys(cur).length) next[k] = cur;
+    else delete next[k];
+    return next;
+  };
+
+  const applyText = () => {
+    const hex = hexOf(textHex);
+    setUndo(snapshot());
+    if (scope === "all") {
+      let elements = form.elements;
+      for (const k of Object.keys(form.elements)) elements = patchEls(elements, k, ({ color: _c, ...o }) => o);
+      change({ text: hex, title: hex, colors: setRoles(form.colors, TEXT_ROLES, hex), elements });
+    } else {
+      const ids = kindEls.filter((e) => e.kind === "text").map((e) => e.id!);
+      change({ elements: patchEls(form.elements, kind, (o) => ({ ...o, color: hex }), ids) });
+    }
+    setAsk(null);
+    onApplied();
+  };
+
+  const applyShapes = () => {
+    const hex = hexOf(shapeHex);
+    setUndo(snapshot());
+    if (scope === "all") {
+      let elements = form.elements;
+      for (const k of Object.keys(form.elements)) elements = patchEls(elements, k, ({ fill: _f, lineColor: _l, ...o }) => o);
+      // Panel (admin yoqqan boʻlsa) ham shu rangda
+      if (form.panel) for (const k of SLIDE_KINDS) elements = patchEls(elements, k, (o) => ({ ...o, fill: hex }), ["panel"]);
+      const cur = [0, 1, 2].map((i) => hexOf(effectiveColor(d, (["accent", "accent2", "accent3"] as const)[i]!)));
+      const [h, s, l] = toHsl(hex);
+      const l0 = toHsl(cur[0]!)[2];
+      // «Tonlar saqlansin»: tus almashadi, har accent ning yorqinlik farqi saqlanadi
+      const tone = (i: number) => (tones ? fromHsl(h, s, Math.min(0.95, Math.max(0.05, l + (toHsl(cur[i]!)[2] - l0)))) : hex);
+      // Tonlarda aksentga bogʻliq rollar aksentni kuzatadi; faqat oʻz rangi bor rollar (chiziq, bullet) tenglanadi
+      const roles = tones ? SHAPE_ROLES_OWN : SHAPE_ROLES;
+      const colors: TemplateColors = {};
+      for (const s of ["cover", "content"] as const) colors[s] = { ...stripRoles(form.colors[s], SHAPE_ROLES), ...Object.fromEntries(roles.map((r) => [r, hex])) };
+      change({ accent: tone(0), accent2: tone(1), accent3: tone(2), colors, elements });
+    } else {
+      const shapes = kindEls.filter((e) => e.kind === "rect" || e.kind === "ellipse" || e.kind === "poly" || e.kind === "line");
+      change({
+        elements: patchEls(
+          form.elements,
+          kind,
+          (o, id) => {
+            const el = shapes.find((e) => e.id === id)!;
+            return el.kind === "line" ? { ...o, lineColor: hex } : { ...o, fill: hex, ...(el.kind !== "poly" && el.stroke ? { lineColor: hex } : {}) };
+          },
+          shapes.map((e) => e.id!),
+        ),
+      });
+    }
+    setAsk(null);
+    onApplied();
+  };
+
+  const row = "flex flex-wrap items-center gap-3 text-sm";
+  const pick = (label: string, value: string, set: (v: string) => void, testId: string) => (
+    <label className="flex items-center gap-2">
+      {label}
+      <input type="color" value={value} onChange={(e) => set(e.target.value)} className="size-8 cursor-pointer rounded border border-line p-0" data-testid={testId} />
+    </label>
+  );
+  const warn = (v: string) => weak(v) && <span className="text-amber-700 dark:text-amber-300">Fonga kontrasti 4.5:1 dan past ({contrast(hexOf(v), bg).toFixed(1)}:1)</span>;
+
+  return (
+    <section className="space-y-2 rounded-lg border border-line p-3" aria-label="Ommaviy rang" data-testid="bulk-colors">
+      <div className={row}>
+        <span className="font-semibold">Ommaviy rang</span>
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name="bulk-scope" checked={scope === "all"} onChange={() => setScope("all")} /> Barcha slayd turlariga
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name="bulk-scope" checked={scope === "kind"} onChange={() => setScope("kind")} /> Faqat tanlangan turga ({kindLabel(kind)})
+        </label>
+        <button type="button" className="btn border border-line" disabled={!undo} onClick={() => { if (undo) { change(undo); setUndo(null); onApplied(); } }} data-testid="bulk-undo">
+          <RotateCcw className="size-4" aria-hidden="true" /> Bekor qilish
+        </button>
+      </div>
+      <div className={row}>
+        {pick("Hamma matn rangi", textHex, setTextHex, "bulk-text-color")}
+        <button type="button" className="btn bg-brand text-on-brand" onClick={() => setAsk("text")} data-testid="bulk-text-apply">
+          Qoʻllash
+        </button>
+        {warn(textHex)}
+      </div>
+      <div className={row}>
+        {pick("Hamma belgi rangi", shapeHex, setShapeHex, "bulk-shape-color")}
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={tones} onChange={(e) => setTones(e.target.checked)} disabled={scope === "kind"} /> Tonlar saqlansin
+        </label>
+        <button type="button" className="btn bg-brand text-on-brand" onClick={() => setAsk("shape")} data-testid="bulk-shape-apply">
+          Qoʻllash
+        </button>
+        {warn(shapeHex)}
+      </div>
+      <Modal open={ask !== null} title={ask === "text" ? "Hamma matn rangini almashtirish" : "Hamma belgi rangini almashtirish"} onClose={() => setAsk(null)}>
+        <div className="space-y-3 text-sm">
+          {ask === "text" ? (
+            <p>
+              {scope === "all" ? "Shablondagi barcha matnlar (sarlavha, oddiy matn, karta matnlari)" : `«${kindLabel(kind)}» turidagi barcha matnlar`} bitta rangga oʻtadi. Alohida sozlangan <b>{countText()} ta</b> matn rangi ham almashtiriladi.
+            </p>
+          ) : (
+            <p>
+              {scope === "all" ? (tones ? "Barcha belgi va shakllar rangi tusi almashadi, aksent yorqinlik farqlari saqlanadi." : "1–3-aksent ranglar, doira, chiziq, bullet, diagramma va jadval ranglari bitta rangga oʻtadi: 3 xil rang bitta rangga birlashadi.") : `«${kindLabel(kind)}» turidagi barcha belgi va shakllar bitta rangga oʻtadi.`}
+            </p>
+          )}
+          {ask && warn(ask === "text" ? textHex : shapeHex) && <p role="alert">{warn(ask === "text" ? textHex : shapeHex)}</p>}
+          <p className="text-muted">Oʻzgarish «Saqlash» bosilganda shablonga yoziladi; taqdimotlardagi foydalanuvchi tahrirlariga tegilmaydi.</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn border border-line" onClick={() => setAsk(null)}>
+              Bekor qilish
+            </button>
+            <button type="button" className="btn bg-brand text-on-brand" onClick={ask === "text" ? applyText : applyShapes} data-testid="bulk-confirm">
+              Qoʻllash
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </section>
+  );
+}
+
 /**
  * Element sozlamalari (bitta slayd turi): har bir element qizil punktir ramkada, surish/oʻlcham/aylantirish/rang.
  * Tahrir asosi — shu turning shablon sozlamalarisiz maketi; natija `design.elements[tur]` ga yoziladi (Saqlash tugmasi bilan).
@@ -378,6 +551,8 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
   const [kind, setKind] = useState<SlideKind>("cards_3");
   const [showSafe, setShowSafe] = useState(true);
   const [mode, setMode] = useState<"safe" | "elements">("safe");
+  // Ommaviy rang elementlar tahrirlagichini qayta yaratadi (uning ichki holati eskirmasligi uchun)
+  const [bulkNonce, setBulkNonce] = useState(0);
   const [target, setTarget] = useState<AreaKey>("safe");
   // Element rangi: preview da 3 marta bosilgan (telefonda uzoq bosilgan) element
   const [sel, setSel] = useState<(Picked & { scope: Scope }) | null>(null);
@@ -640,9 +815,10 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 </select>
               </label>
             </div>
+            <BulkColors form={form} d={d} theme={previewTheme} kind={kind} change={change} onApplied={() => setBulkNonce((n) => n + 1)} />
             {mode === "elements" && previewTheme ? (
               <ElementsMode
-                key={`${kind}-${d.id}`}
+                key={`${kind}-${d.id}-${bulkNonce}`}
                 theme={previewTheme}
                 kind={kind}
                 saved={form.elements[kind]}
