@@ -256,8 +256,8 @@ export function DesktopEditor({ deck, state, start, onClose, variant = "user" }:
   const base = bases[index]!;
   const slideOv = state.ov[String(index)];
   const layout = useMemo(() => layoutWithOverrides(base, slideOv), [base, slideOv]);
-  const baseBox = useMemo(() => new Map(editableOf(base).map((e) => [e.id!, pct(e)])), [base]);
-  const ordered = useMemo(() => editableOf(layout), [layout]);
+  const baseBox = useMemo(() => new Map(editableOf(base, embedded).map((e) => [e.id!, pct(e)])), [base, embedded]);
+  const ordered = useMemo(() => editableOf(layout, embedded), [layout, embedded]);
   const byId = useMemo(() => new Map(ordered.map((e) => [e.id!, e])), [ordered]);
   const selected = sel.map((id) => byId.get(id)).filter((e): e is DeckElement => Boolean(e));
   const first = selected[0];
@@ -615,7 +615,7 @@ export function DesktopEditor({ deck, state, start, onClose, variant = "user" }:
       }
       if (mod && key === "a") {
         eat();
-        setSel(editableOf(layoutRef.current).map((x) => x.id!));
+        setSel(editableOf(layoutRef.current, embedded).map((x) => x.id!));
         return;
       }
       if (e.key === "PageDown" || e.key === "PageUp") {
@@ -658,7 +658,7 @@ export function DesktopEditor({ deck, state, start, onClose, variant = "user" }:
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [state, deck.slides.length]);
+  }, [state, deck.slides.length, embedded]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const byIdRef = useRef(byId);

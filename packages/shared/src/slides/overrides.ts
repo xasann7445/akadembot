@@ -133,6 +133,20 @@ export function cleanTemplateElements(raw: unknown): Record<string, Record<strin
   return out;
 }
 
+/** Shablon bezaklari sozlamalarini tozalaydi: faqat cover/content, `decor-N` idlar, joy/oʻlcham/aylantirish/yashirish. */
+export function cleanDecor(raw: unknown): { cover?: Record<string, ElementOverride>; content?: Record<string, ElementOverride> } {
+  const out: { cover?: Record<string, ElementOverride>; content?: Record<string, ElementOverride> } = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const layout of ["cover", "content"] as const) {
+    const m = (raw as Record<string, unknown>)[layout];
+    if (!m || typeof m !== "object") continue;
+    const only = Object.fromEntries(Object.entries(m as Record<string, unknown>).filter(([id]) => /^decor-\d{1,3}$/.test(id)));
+    const clean = cleanOverrides({ "0": only })["0"];
+    if (clean) out[layout] = clean;
+  }
+  return out;
+}
+
 /** Elementlarga override qoʻllaydi (joyida): oʻchirish, nusxa, qatlam tartibi, joy, rang, shrift. Id si yoʻq elementlar (shablon bezagi) tegilmaydi va orqada qoladi. */
 export function applyOverrides(elements: DeckElement[], map: Record<string, ElementOverride> | undefined): void {
   if (!map) return;
@@ -208,4 +222,5 @@ export function layoutWithOverrides(layout: SlideLayout, map: Record<string, Ele
 }
 
 /** Slayd elementlarining id si (tahrirlanadiganlar). */
-export const editableOf = (layout: SlideLayout): DeckElement[] => layout.elements.filter((e) => Boolean(e.id));
+/** Tahrirlanadigan elementlar. Shablon bezaklari (`decor-N`) faqat admin tahrirlagichida (`withDecor`). */
+export const editableOf = (layout: SlideLayout, withDecor = false): DeckElement[] => layout.elements.filter((e) => Boolean(e.id) && (withDecor || !e.id!.startsWith("decor-")));

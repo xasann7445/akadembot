@@ -84,6 +84,11 @@ export interface TemplateDesign {
    * Tur layout i -> shu override lar -> foydalanuvchi override lari (oxirgisi ustun).
    */
   elements?: Record<string, Record<string, import("./slides/overrides.js").ElementOverride>>;
+  /**
+   * Shablon bezaklari (fondagi alohida rasm/shakllar): { cover | content: { "decor-N": { hidden, dx, dy, w, h, rot } } }.
+   * N — maketdagi bezaklar tartibi. Override yoʻq boʻlsa chiqish avvalgidek.
+   */
+  decor?: { cover?: Record<string, import("./slides/overrides.js").ElementOverride>; content?: Record<string, import("./slides/overrides.js").ElementOverride> };
 }
 
 /**

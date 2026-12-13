@@ -10,6 +10,9 @@ import {
   MIN_SAFE,
   PREVIEW_KINDS,
   SLIDE_DEFS,
+  SLIDE_H,
+  SLIDE_W,
+  layoutToSvg,
   SLIDE_KINDS,
   fitLimits,
   contrast,
@@ -41,7 +44,8 @@ import { Modal } from "@/components/modal";
 import { ColorPanel, ColorPickArea, type Picked } from "@/components/admin/color-picker";
 import { SafeAreaEditor } from "@/components/admin/safe-area-editor";
 import { DesktopEditor } from "@/components/results/desktop-editor";
-import { useOverrides } from "@/components/results/slide-editor";
+import { assetUrl } from "@/components/slide-view";
+import { patched, useOverrides } from "@/components/results/slide-editor";
 import { SlideView } from "@/components/slide-view";
 import { ErrorNote, LoadError, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 
@@ -289,6 +293,8 @@ interface DesignForm {
   colors: TemplateColors;
   /** Har slayd turi uchun element sozlamalari */
   elements: Record<string, Record<string, ElementOverride>>;
+  /** Shablon bezaklari (titul/kontent maketi): { decor-N: override } */
+  decor: { cover?: Record<string, ElementOverride>; content?: Record<string, ElementOverride> };
   safe: SafeArea | null;
   coverSafe: SafeArea | null;
   coverSlide: number | null;
@@ -331,6 +337,7 @@ const formOf = (design: StoredTemplateDesign): DesignForm => ({
   panel: design.panel ?? false,
   colors: design.colors ?? {},
   elements: design.elements ?? {},
+  decor: design.decor ?? {},
   safe: design.safe ?? null,
   coverSafe: design.coverSafe ?? null,
   coverSlide: design.coverSlide ?? null,
@@ -516,20 +523,65 @@ function BulkColors({ form, d, theme, kind, change, onApplied }: { form: DesignF
  * Element sozlamalari (bitta slayd turi): har bir element qizil punktir ramkada, surish/oʻlcham/aylantirish/rang.
  * Tahrir asosi — shu turning shablon sozlamalarisiz maketi; natija `design.elements[tur]` ga yoziladi (Saqlash tugmasi bilan).
  */
-function ElementsMode({ theme, kind, saved, onChange }: { theme: DeckTheme; kind: SlideKind; saved: Record<string, ElementOverride> | undefined; onChange: (ov: Record<string, ElementOverride> | undefined) => void }) {
+/** Maketdagi (titul/kontent) alohida bezaklar: miniatura + koʻz belgisi. Katta fon rasmi sanalmaydi. */
+function DecorList({ theme, layout, ov, onToggle }: { theme: DeckTheme; layout: "cover" | "content"; ov: Record<string, ElementOverride>; onToggle: (id: string, hidden: boolean) => void }) {
+  const role = layout === "cover" ? theme.premium?.cover : theme.premium?.content;
+  const items = (role?.deco ?? []).flatMap((e, i) => ((e.w * e.h) / (SLIDE_W * SLIDE_H) >= 0.7 ? [] : [{ e, id: `decor-${i}` }]));
+  const title = layout === "cover" ? "Titul bezaklari" : "Kontent bezaklari";
+  if (!role) return null;
+  if (items.length === 0)
+    return (
+      <p className="rounded-lg border border-line p-3 text-sm text-muted" data-testid={`decor-${layout}-flat`}>
+        {title}: bu shablonda bezaklar fon rasmiga qoʻshilgan, alohida olib boʻlmaydi.
+      </p>
+    );
+  return (
+    <section className="space-y-1 rounded-lg border border-line p-3" aria-label={title} data-testid={`decor-${layout}`}>
+      <h4 className="text-sm font-semibold">{title}</h4>
+      <ul className="flex flex-wrap gap-2">
+        {items.map(({ e, id }) => {
+          const hidden = Boolean(ov[id]?.hidden);
+          const svg = layoutToSvg({ background: role.bg, elements: [e] }, { scale: 14, asset: assetUrl });
+          return (
+            <li key={id} className="w-24 text-xs">
+              <div className={`overflow-hidden rounded border border-line ${hidden ? "opacity-40" : ""}`} dangerouslySetInnerHTML={{ __html: svg }} />
+              <button type="button" className="mt-1 flex w-full items-center justify-center gap-1 rounded border border-line py-1" aria-pressed={hidden} aria-label={`${id} ${hidden ? "koʻrsatish" : "yashirish"}`} onClick={() => onToggle(id, !hidden)} data-testid={`decor-eye-${id}`}>
+                {hidden ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />} {e.kind === "picture" ? "rasm" : "shakl"} {id.slice(6)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function ElementsMode({ theme, kind, saved, decorSaved, layout, onChange }: { theme: DeckTheme; kind: SlideKind; saved: Record<string, ElementOverride> | undefined; decorSaved: Record<string, ElementOverride> | undefined; layout: "cover" | "content"; onChange: (ov: Record<string, ElementOverride> | undefined, decor: Record<string, ElementOverride> | undefined) => void }) {
   // Asos: shu tur uchun admin sozlamalarisiz (ular tahrirlanayotgan override sifatida alohida turadi)
   const base = useMemo((): TypedDeck => {
     const { [kind]: _own, ...others } = theme.design?.elements ?? {};
-    const t: DeckTheme = { ...theme, design: { ...theme.design, elements: others } };
+    // Bezaklar ham shu maketning sozlamalarisiz: ular ham tahrirlanayotgan override sifatida turadi
+    const { [layout]: _dec, ...decorOthers } = theme.design?.decor ?? {};
+    const t: DeckTheme = { ...theme, design: { ...theme.design, elements: others, decor: decorOthers } };
     return { version: 2, title: "", theme: t.id, themeData: t, slides: sampleSlides([kind]) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme.id, kind]);
-  const state = useOverrides("admin", saved ? { "0": saved } : undefined, { save: async () => {}, onChange: (ov) => onChange(ov["0"]) });
+  const merged = { ...(decorSaved ?? {}), ...(saved ?? {}) };
+  const state = useOverrides("admin", Object.keys(merged).length ? { "0": merged } : undefined, {
+    save: async () => {},
+    onChange: (ov) => {
+      // `decor-N` — shablon bezagi (butun maket uchun), qolgani shu tur elementlari
+      const all = Object.entries(ov["0"] ?? {});
+      const pick = (decor: boolean) => Object.fromEntries(all.filter(([id]) => id.startsWith("decor-") === decor));
+      onChange(pick(false), pick(true));
+    },
+  });
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted">
         Har bir element qizil punktir ramkada. Bosing — tanlanadi (tutqichlar, aylantirish); sudrab suring; Ctrl/Shift bilan koʻp tanlash, boʻsh joyda toʻrtburchak chizing; strelkalar 0.5% (Shift — 2%); Alt — yopishmasdan. «Slaydni asliga qaytarish» shu tur sozlamalarini oʻchiradi. Oʻzgarishlar «Saqlash» bilan shablonga yoziladi; foydalanuvchi oʻz tahririda ustun turadi.
       </p>
+      <DecorList theme={theme} layout={layout} ov={state.ov["0"] ?? {}} onToggle={(id, hidden) => state.commit(patched(state.ov, 0, [id], (o) => ({ ...o, hidden: hidden ? true : undefined })), `decor:${id}`)} />
       <DesktopEditor deck={base} state={state} start={0} variant="admin" />
     </div>
   );
@@ -822,11 +874,18 @@ function DesignSection({ d, onSaved }: { d: Detail; onSaved: () => void }) {
                 theme={previewTheme}
                 kind={kind}
                 saved={form.elements[kind]}
-                onChange={(ov) =>
+                layout={SLIDE_DEFS[kind].cover ? "cover" : "content"}
+                decorSaved={form.decor[SLIDE_DEFS[kind].cover ? "cover" : "content"]}
+                onChange={(ov, decor) =>
                   change({
                     elements: (() => {
                       const { [kind]: _drop, ...others } = form.elements;
                       return ov && Object.keys(ov).length ? { ...others, [kind]: ov } : others;
+                    })(),
+                    decor: (() => {
+                      const key = SLIDE_DEFS[kind].cover ? "cover" : "content";
+                      const { [key]: _d, ...rest } = form.decor;
+                      return decor && Object.keys(decor).length ? { ...rest, [key]: decor } : rest;
                     })(),
                   })
                 }

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { isTypedDeck, layoutToSvg, renderDeckSlide, slideTitle, type AnyDeck, type SlideLayout } from "@akadembot/shared";
 
 /** Shablon rasmi ("@<id>/<fayl>") API orqali; avvalgi ichki shablonlar rasmi endi yoʻq (eski natijada chizilmaydi). */
-const assetUrl = (asset: string) => {
+export const assetUrl = (asset: string) => {
   if (!asset.startsWith("@")) return null;
   const [id, file] = asset.slice(1).split("/");
   return `/api/templates/${id}/asset/${file}`;

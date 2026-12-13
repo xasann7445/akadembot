@@ -4,7 +4,7 @@ import { Prisma, type Template } from "@prisma/client";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { applyAutoAccents, isManualAccents, weakManualAccents } from "../templates/accents.js";
-import { cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
+import { cleanDecor, cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { isAdmin } from "../auth/admin.js";
 import { requireAuth } from "../auth/session.js";
@@ -68,6 +68,7 @@ const designBody = z
     panel: z.boolean().nullable(),
     colors: colorsBody.nullable(),
     elements: z.record(z.string(), z.unknown()).nullable(),
+    decor: z.record(z.string(), z.unknown()).nullable(),
     safe: area.nullable(),
     coverSafe: area.nullable(),
     coverSlide: slideNo.nullable(),
@@ -277,6 +278,10 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
       next.accentsManual = any ? true : undefined;
     }
     if (body.panel !== undefined) next.panel = body.panel ? true : undefined;
+    if (body.decor !== undefined) {
+      const dec = cleanDecor(body.decor ?? {});
+      next.decor = Object.keys(dec).length ? dec : undefined;
+    }
     if (body.elements !== undefined) {
       const els = cleanTemplateElements(body.elements ?? {});
       next.elements = Object.keys(els).length ? els : undefined;

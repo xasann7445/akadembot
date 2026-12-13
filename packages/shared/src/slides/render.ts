@@ -209,7 +209,11 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   const obstacles = cover ? [] : (role?.deco ?? []).filter((e) => e.kind !== "text" && e.w * e.h < SLIDE_W * SLIDE_H * 0.05);
   const fonts = fontsFor(theme);
   const kit = new Kit(p, { ...fonts, mono: "Consolas" }, area, (tex) => math[tex], obstacles);
-  const elements: DeckElement[] = [...(role?.deco ?? [])];
+  // Shablon bezaklari: nusxa + barqaror id (decor-N, N — maketdagi tartib); katta fon rasmi tahrirlanmaydi.
+  // Admin sozlamalari (yashirish, surish, oʻlcham, aylantirish) shu yerda qoʻllanadi; yoʻq boʻlsa avvalgidek.
+  const deco: DeckElement[] = (role?.deco ?? []).map((e, i) => ((e.w * e.h) / (SLIDE_W * SLIDE_H) >= 0.7 ? e : { ...e, id: `decor-${i}` }));
+  applyOverrides(deco, theme.design?.decor?.[cover ? "cover" : "content"]);
+  const elements: DeckElement[] = [...deco];
   const panel = cover ? undefined : panelFor(theme);
   if (panel) elements.push({ kind: "rect", x: area.x - 0.2, y: area.y - 0.15, w: area.w + 0.4, h: area.h + 0.3, fill: panel.color, transparency: panel.transparency, radius: 0.15 });
   // Titul va «Rahmat»: matn xavfsiz hudud ichida markazda (shablondagi sarlavha joyi ishlatilmaydi).
@@ -222,7 +226,7 @@ export function renderTypedSlide(slide: TypedSlide, theme: DeckTheme, index: num
   if (!cover && !framed && SLIDE_H - (area.y + area.h) >= 0.33) kit.text([String(index + 1)], { x: area.x + area.w - 0.8, y: area.y + area.h - 0.02, w: 0.8, h: 0.32 }, { max: 11, min: 9, color: p.muted, align: "right", valign: "top", label: "page" });
   const all = [...elements, ...kit.elements];
   // Id: panel va slaydning oʻz elementlari; shablon bezagi (deco) idsiz va tahrirlanmaydi.
-  assignIds(all.filter((e) => !(role?.deco ?? []).includes(e)));
+  assignIds(all.filter((e) => !deco.includes(e)));
   // Tartib: tur layout i -> shablon (admin) override lari -> foydalanuvchi override lari
   applyOverrides(all, theme.design?.elements?.[slide.kind]);
   applyOverrides(all, overrides);
