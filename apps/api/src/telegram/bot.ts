@@ -267,6 +267,18 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
     }
+    // Zaxira: boshqa hech qaysi handler ushlamagan xabar (shaxsiy chatda) — saytni Mini App sifatida ochadigan tugma.
+    if (message && message.chat.type === "private" && message.from && !message.text?.startsWith("/start")) {
+      const markup = openApp("", "Saytga kirish");
+      await call("sendMessage", {
+        chat_id: message.chat.id,
+        text: `Taqdimot, referat va boshqa ishlar uchun saytga kiring 👇${markup ? "" : `
+
+${env.WEB_URL}`}`,
+        ...(markup ? { reply_markup: markup } : {}),
+      });
+      return;
+    }
     if (!message?.text?.startsWith("/start") || message.chat.type !== "private" || !message.from) return;
     const telegramId = String(message.from.id);
     const ref = message.text.match(/^\/start\s+ref_([a-z0-9]{10,40})$/i)?.[1];
