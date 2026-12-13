@@ -269,6 +269,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     }
     // Zaxira: boshqa hech qaysi handler ushlamagan xabar (shaxsiy chatda) — saytni Mini App sifatida ochadigan tugma.
     if (message && message.chat.type === "private" && message.from && !message.text?.startsWith("/start")) {
+      // Rasm (chek boʻlmagan) — jim: hech narsa yozilmaydi
+      if (message.photo) return;
       const markup = openApp("", "Saytga kirish");
       await call("sendMessage", {
         chat_id: message.chat.id,
