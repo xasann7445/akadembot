@@ -205,6 +205,11 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
               <p className="text-2xl font-bold tabular-nums" data-testid="auto-amount">
                 {formatSom(auto.uniqueAmount)} {t.common.som}
               </p>
+              {auto.uniqueAmount !== auto.amount && (
+                <p className="text-sm font-medium text-accent" data-testid="auto-busy">
+                  {fill(t.topup.autoBusy, { base: formatSom(auto.amount), amount: formatSom(auto.uniqueAmount), minutes: "20" })}
+                </p>
+              )}
               <p className="text-sm font-medium">{fill(t.topup.autoExact, { amount: formatSom(auto.uniqueAmount) })}</p>
               <p className="text-sm text-muted">
                 {fill(t.topup.autoLeft, { time: left })} {t.topup.autoWaiting}

@@ -25,7 +25,11 @@ import { requireSubscription } from "./subscription/middleware.js";
 import { adminRoutes } from "./routes/admin.js";
 import { requireAdmin } from "./auth/admin.js";
 import { createBot, type Bot } from "./telegram/bot.js";
-import { smsRoutes } from "./routes/sms.js";
+import { smsRoutes, cardLast4 } from "./routes/sms.js";
+import { tgAccountRoutes } from "./routes/tg-account.js";
+import { createCardReader, type CardReader } from "./telegram/card-reader.js";
+import { gramFactory } from "./telegram/gram.js";
+import { processSms } from "./billing/sms-payments.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
 import { generationAvailable } from "./ai/availability.js";
 import { HttpError } from "./lib/errors.js";
@@ -45,6 +49,23 @@ export interface AppOptions {
   /** Yangi ish navbatga qoʻshilganda ishchini uygʻotadi */
   onJobCreated?: () => void;
   bot?: Bot | null;
+  /** Karta xabarlarini oʻqiydigan Telegram akkaunt (testlarda soxta) */
+  reader?: CardReader;
+}
+
+/** Telegram oʻquvchi: kelgan xabar SMS bilan bir xil moslashtirish yoʻlidan oʻtadi, natija adminlarga xabar qilinadi. */
+export function makeReader(db: Db, env: Env, bot: Bot | null): CardReader {
+  return createCardReader({
+    db,
+    env,
+    factory: env.TG_API_ID && env.TG_API_HASH ? gramFactory(env.TG_API_ID, env.TG_API_HASH) : null,
+    handle: async (sms) => {
+      const result = await processSms(db, sms, new Date(), { cardLast4: cardLast4(env) });
+      void bot?.notifySms(result).catch((e: Error) => console.error("tg xabari:", e.name));
+      return result;
+    },
+    notifyAdmins: (text) => (bot ? bot.notifyAdmins(text) : Promise.resolve()),
+  });
 }
 
 export function createApp(db: Db, env: Env, options: AppOptions = {}) {
@@ -54,6 +75,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const templates = createTemplates(db, env);
   setUploadedTemplatesRoot(templates.root);
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
+  const reader = options.reader ?? makeReader(db, env, bot);
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
@@ -106,6 +128,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", socialRoutes(db, env));
   // Shablonlar: oʻz tekshiruvi (admin boʻlmaganga 403), shuning uchun umumiy requireAdmin dan oldin.
   app.use("/api", templateRoutes(db, env, templates));
+  app.use("/api/admin/telegram-account", requireAdmin(env), tgAccountRoutes(db, env, reader));
   app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available, bot));
 
   app.use("/api", () => {

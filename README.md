@@ -128,6 +128,17 @@ Foydalanuvchi "⚡ Avtomatik toʻlov" ni bosganda tarif narxiga tasodifiy 1–99
 
 Qoidalar: faqat aynan 1 ta mos, muddati oʻtmagan toʻlov boʻlsa avtomatik beriladi; moslik yoʻq yoki 2+ boʻlsa adminga Telegramda xabar (SMS matni bilan) boradi va qoʻlda tasdiqlanadi. Tushunilmagan SMS ham adminga yuboriladi. Webhook daqiqasiga 30 soʻrov bilan cheklangan, takroriy SMS (id yoki matn+vaqt) eʼtiborsiz qoldiriladi.
 
+### Telegram orqali (@CardXabarBot) avto-tasdiqlash
+
+SMS forwarder oʻrniga karta egasining Telegram akkauntidagi @CardXabarBot xabarlari API ichida oʻqiladi (faqat oʻqiydi: hech narsa yubormaydi, oʻchirmaydi). Har kirim xabari ("➕ 15 000.00 UZS") yuqoridagi SMS bilan bir xil moslashtirishdan oʻtadi. Summa faqat "➕" qatoridan olinadi ("💵" qoldiq), karta oxiri `CARD_LAST4` (yoki `CARD_NUMBER`) bilan solishtiriladi, xabar vaqti (Toshkent) toʻlov yaratilgandan keyin va muddatidan oldin boʻlishi shart.
+
+Noyob summa: birinchi soʻragan aynan tarif narxini toʻlaydi; shu summa boshqaning kutilayotgan toʻlovida band boʻlsa narx+100, +200 … (20 qadamgacha) taklif qilinadi. Balansga haqiqiy tushgan summa qoʻshiladi.
+
+1. https://my.telegram.org → API development tools → `api_id` va `api_hash` oling.
+2. Railway (API servisi) oʻzgaruvchilari: `TG_API_ID`, `TG_API_HASH`, `TG_SESSION_ENC_KEY` (`openssl rand -base64 32`), `SMS_WEBHOOK_SECRET` (yuqoridagi bilan bir xil).
+3. Admin panel → **Telegram akkaunt**: telefon raqam → Telegram kodi → (bor boʻlsa) 2 bosqichli parol. Kod faqat shu sahifada kiritiladi (botga yozilsa Telegram uni bekor qiladi).
+4. Sessiya bekor boʻlsa holat "Uzilgan" boʻladi va adminlarga "Akkaunt qayta ulanishi kerak" xabari boradi: sahifadan qayta ulang. Server qayta ishga tushganda yoki ulanish uzilganda oxirgi 50 xabar qayta oʻqiladi (takroriylar id boʻyicha tashlanadi). Loglarda faqat id, natija chiqadi.
+
 ## GitHub ga ulash
 
 GitHub da **boʻsh, private** repozitoriy yarating (README qoʻshmang), keyin:

@@ -43,18 +43,18 @@ async function setup() {
 }
 
 describe("noyob summa", () => {
-  it("tarif + 1..99, 20 daqiqa muddat, foydalanuvchiga botda aniq koʻrsatma", async () => {
+  it("birinchi foydalanuvchi aynan tarif narxini oladi, 20 daqiqa muddat, botda aniq koʻrsatma", async () => {
     const { tg, order } = await setup();
     const t = await order(15_000);
-    expect(t.uniqueAmount).toBeGreaterThanOrEqual(15_001);
-    expect(t.uniqueAmount).toBeLessThanOrEqual(15_099);
+    expect(t.uniqueAmount).toBe(15_000);
     expect(Date.parse(t.expiresAt) - Date.now()).toBeGreaterThan(SMS_TTL_MS - 5000);
     await new Promise((r) => setTimeout(r, 50));
     const msg = texts(tg.calls, "555").at(-1)!;
-    expect(msg).toContain(`Aynan ${formatSom(t.uniqueAmount)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. 20 daqiqa ichida.`);
+    expect(msg).toContain(`Aynan ${formatSom(15_000)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. 20 daqiqa ichida.`);
+    expect(msg).not.toContain("band");
   });
 
-  it("bir xil summani qayta soʻrasa oʻsha toʻlov qaytadi", async () => {
+  it("bir xil summani qayta soʻrasa oʻz ochiq toʻlovi qaytadi", async () => {
     const { order } = await setup();
     const a = await order(15_000);
     const b = await order(15_000);
@@ -62,19 +62,46 @@ describe("noyob summa", () => {
     expect(await db.topUpRequest.count()).toBe(1);
   });
 
-  it("band summalar tanlanmaydi; hammasi band boʻlsa amount_busy; muddati oʻtgani boʻshaydi", async () => {
-    const owner = await db.user.create({ data: { name: "Band" } });
+  it("band boʻlsa +100, +200 ...; 20 qadamdan keyin amount_busy; tasdiqlansa/muddat oʻtsa boʻshaydi", async () => {
     const buyer = await db.user.create({ data: { name: "Oluvchi" } });
-    const soon = new Date(Date.now() + 60_000);
-    // 15 001..15 098 band: faqat 15 099 qoladi
-    await db.topUpRequest.createMany({ data: Array.from({ length: 98 }, (_, i) => ({ userId: owner.id, amount: 15_000, uniqueAmount: 15_001 + i, expiresAt: soon })) });
-    expect((await createSmsTopUp(db, buyer.id, 15_000)).uniqueAmount).toBe(15_099);
-    await db.user.update({ where: { id: buyer.id }, data: {} });
     const other = await db.user.create({ data: { name: "Yana" } });
-    await expect(createSmsTopUp(db, other.id, 15_000)).rejects.toMatchObject({ code: "amount_busy" });
-    // Muddati oʻtganlar boʻshaydi
-    await db.topUpRequest.updateMany({ where: { uniqueAmount: 15_001 }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    expect((await createSmsTopUp(db, other.id, 15_000)).uniqueAmount).toBe(15_001);
+    const soon = new Date(Date.now() + 60_000);
+    const first = await db.user.create({ data: { name: "Birinchi" } });
+    await createSmsTopUp(db, first.id, 5_000);
+    expect((await createSmsTopUp(db, buyer.id, 5_000)).uniqueAmount).toBe(5_100);
+    expect((await createSmsTopUp(db, other.id, 5_000)).uniqueAmount).toBe(5_200);
+    // 5 000 ... 7 000 (21 ta) band
+    const filler = await db.user.create({ data: { name: "To'ldiruvchi" } });
+    await db.topUpRequest.createMany({ data: Array.from({ length: 18 }, (_, i) => ({ userId: filler.id, amount: 5_000, uniqueAmount: 5_300 + i * 100, expiresAt: soon })) });
+    const last = await db.user.create({ data: { name: "Oxirgi" } });
+    await expect(createSmsTopUp(db, last.id, 5_000)).rejects.toMatchObject({ code: "amount_busy" });
+    // Birinchining toʻlovi tasdiqlansa summa boʻshaydi
+    const firstRow = await db.topUpRequest.findFirstOrThrow({ where: { userId: first.id } });
+    await db.topUpRequest.update({ where: { id: firstRow.id }, data: { status: "APPROVED" } });
+    expect((await createSmsTopUp(db, last.id, 5_000)).uniqueAmount).toBe(5_000);
+    // Muddati oʻtgan ham boʻshatadi
+    await db.topUpRequest.updateMany({ where: { userId: buyer.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const again = await db.user.create({ data: { name: "Yana bitta" } });
+    expect((await createSmsTopUp(db, again.id, 5_000)).uniqueAmount).toBe(5_100);
+  });
+
+  it("parallel 5 ta soʻrov: hammasiga har xil summa", async () => {
+    const users = await Promise.all(Array.from({ length: 5 }, (_, i) => db.user.create({ data: { name: `P${i}` } })));
+    const rows = await Promise.all(users.map((u) => createSmsTopUp(db, u.id, 9_000)));
+    expect(new Set(rows.map((r) => r.uniqueAmount)).size).toBe(5);
+    expect(Math.min(...rows.map((r) => r.uniqueAmount!))).toBe(9_000);
+  });
+
+  it("band summa uchun botda ogohlantirish va yangi summa, balansga haqiqiy tushgan summa qoʻshiladi", async () => {
+    const { tg, me, hook, order } = await setup();
+    const other = await db.user.create({ data: { name: "Band qildi" } });
+    await createSmsTopUp(db, other.id, 15_000);
+    const t = await order(15_000);
+    expect(t.uniqueAmount).toBe(15_100);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(texts(tg.calls, "555").at(-1)!).toContain(`⚠️ ${formatSom(15_000)} soʻm hozir boshqa toʻlovda band. Iltimos, ${formatSom(15_100)} soʻm tashlang (20 daqiqa ichida).`);
+    await hook({ text: income("15 100.00"), id: "busy-1" }).expect(200);
+    expect((await user(me.id)).realBalance).toBe(15_100);
   });
 
   it("bazada ham: ikki PENDING toʻlov bir xil summaga ega boʻlolmaydi", async () => {
@@ -249,5 +276,52 @@ describe("mavjud qoʻlda oqim zaxirada", () => {
     const out = await processSms(db, { text: income(String(t.uniqueAmount)), sender: null, receivedAt: null, id: "direct-1" });
     expect(out.outcome).toBe("paid");
     void WEB;
+  });
+});
+
+describe("CardXabar xabarlari", () => {
+  const card = (amount: number, last4 = "3333", at = new Date()) => {
+    const t = new Date(at.getTime() + 5 * 3_600_000);
+    const p = (n: number) => String(n).padStart(2, "0");
+    const time = `${p(t.getUTCDate())}.${p(t.getUTCMonth() + 1)}.${String(t.getUTCFullYear()).slice(2)} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`;
+    return `🟢 Perevod na kartu\n➕ ${amount.toLocaleString("en-US").replace(/,/g, " ")}.00 UZS\n💳 ***${last4}\n📍 PAYME P2P, UZ\n🕓 ${time}\n💵 183 145.71 UZS`;
+  };
+
+  it("mos xabar avto-tasdiqlanadi (karta CARD_NUMBER oxiri 3333)", async () => {
+    const { me, hook, order } = await setup();
+    const t = await order(15_000);
+    expect((await hook({ text: card(t.uniqueAmount), sender: "CardXabar", id: "tg-1-10" }).expect(200)).body.outcome).toBe("paid");
+    expect((await user(me.id)).realBalance).toBe(15_000);
+  });
+
+  it("boshqa kartaning xabari eʼtiborsiz", async () => {
+    const { me, hook, order } = await setup();
+    const t = await order(15_000);
+    expect((await hook({ text: card(t.uniqueAmount, "9999"), id: "tg-1-11" }).expect(200)).body.outcome).toBe("other_card");
+    expect((await user(me.id)).realBalance).toBe(0);
+  });
+
+  it("toʻlov yaratilishidan oldingi (eski) xabar qayta ishlatilmaydi", async () => {
+    const { me, hook, order } = await setup();
+    const t = await order(15_000);
+    const old = new Date(Date.now() - 30 * 60_000);
+    expect((await hook({ text: card(t.uniqueAmount, "3333", old), id: "tg-1-12" }).expect(200)).body.outcome).toBe("unmatched");
+    expect((await user(me.id)).realBalance).toBe(0);
+  });
+
+  it("muddatdan keyingi vaqtli xabar berilmaydi; chiqim eʼtiborsiz", async () => {
+    const { me, hook, order } = await setup();
+    const t = await order(15_000);
+    const late = new Date(Date.parse(t.expiresAt) + 10 * 60_000);
+    expect((await hook({ text: card(t.uniqueAmount, "3333", late), id: "tg-1-13" }).expect(200)).body.outcome).toBe("unmatched");
+    expect((await hook({ text: card(t.uniqueAmount).replace("➕", "➖"), id: "tg-1-14" }).expect(200)).body.outcome).toBe("expense");
+    expect((await user(me.id)).realBalance).toBe(0);
+  });
+
+  it("moslanmaydigan 1 soʻm: pul berilmaydi, adminga Moslanmagan kirim", async () => {
+    const { tg, hook } = await setup();
+    expect((await hook({ text: card(1), id: "tg-1-15" }).expect(200)).body.outcome).toBe("unmatched");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(texts(tg.calls, "900").some((x) => x.includes("Moslanmagan kirim: 1"))).toBe(true);
   });
 });

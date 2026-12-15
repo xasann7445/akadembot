@@ -56,3 +56,23 @@ describe("chiqim va tushunarsiz", () => {
     expect(parseSms("Popolnenie karty *1234 proizvedeno")).toEqual({ kind: "unknown" });
   });
 });
+
+describe("CardXabar xabari", () => {
+  const msg = (sign: string, amount: string, card = "***3544", time = "15.12.26 21:16") =>
+    `🟢 Perevod na kartu\n${sign} ${amount} UZS\n💳 ${card}\n📍 PAYME P2P, UZ\n🕓 ${time}\n💵 183 145.71 UZS`;
+
+  it("kirim: summa faqat ➕ qatoridan, balans emas; karta va Toshkent vaqti", () => {
+    const r = parseSms(msg("➕", "1 000.00"));
+    expect(r).toMatchObject({ kind: "income", amount: 1000, last4: "3544" });
+    expect((r as { at: Date }).at.toISOString()).toBe("2026-12-15T16:16:00.000Z");
+  });
+  it("15 037.00 va boshqa formatlar", () => {
+    expect(parseSms(msg("➕", "15 037.00"))).toMatchObject({ amount: 15037 });
+    expect(parseSms(msg("➕", "183 145.71"))).toMatchObject({ kind: "unknown" });
+  });
+  it("chiqim eʼtiborsiz", () => expect(parseSms(msg("➖", "5 000.00")).kind).toBe("expense"));
+  it("belgi yoʻq/notanish: unknown, balansni summa deb olmaydi", () => {
+    expect(parseSms("🟢 Perevod na kartu\n💳 ***3544\n🕓 15.12.26 21:16\n💵 183 145.71 UZS").kind).toBe("unknown");
+    expect(parseSms("🟢 Perevod na kartu\n➕ ??? UZS\n💵 183 145.71 UZS").kind).toBe("unknown");
+  });
+});

@@ -38,8 +38,15 @@ const schema = z.object({
 
   CARD_NUMBER: optional,
   CARD_HOLDER: optional,
+  /** Karta oxirgi 4 raqami (CardXabar xabarlarini filtrlash); boʻsh boʻlsa CARD_NUMBER dan olinadi */
+  CARD_LAST4: optional,
   /** SMS forwarder (telefon) webhook uchun uzun tasodifiy kalit; boʻsh boʻlsa avto-tasdiqlash oʻchiq */
   SMS_WEBHOOK_SECRET: optional.refine((v) => v === undefined || v.length >= 24, "SMS_WEBHOOK_SECRET kamida 24 belgi boʻlsin"),
+  /** Karta xabarlarini oʻqiydigan Telegram akkaunt (my.telegram.org) */
+  TG_API_ID: blankAsUnset(z.coerce.number().int().positive().optional()),
+  TG_API_HASH: optional,
+  /** Sessiyani bazada shifrlash kaliti: 32 bayt, base64. Yaratish: openssl rand -base64 32 */
+  TG_SESSION_ENC_KEY: optional.refine((v) => v === undefined || Buffer.from(v, "base64").length === 32, "TG_SESSION_ENC_KEY 32 bayt (base64) boʻlsin"),
   SUPPORT_TELEGRAM_URL: optional,
 
   FILES_DIR: withDefault("storage").transform((v) => path.resolve(v)),

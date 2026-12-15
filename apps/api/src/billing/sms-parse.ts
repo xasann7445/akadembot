@@ -4,7 +4,7 @@
  */
 
 export type ParsedSms =
-  | { kind: "income"; amount: number }
+  | { kind: "income"; amount: number; /** karta oxirgi 4 raqami (CardXabar) */ last4?: string; /** xabar vaqti (CardXabar, Toshkent) */ at?: Date }
   | { kind: "expense" }
   | { kind: "unknown" };
 
@@ -63,7 +63,30 @@ export function toSom(raw: string): number | null {
 const has = (text: string, words: string[]) => words.some((w) => text.includes(w));
 const firstIndex = (text: string, words: string[]) => Math.min(...words.map((w) => text.indexOf(w)).filter((i) => i >= 0), Infinity);
 
+/**
+ * @CardXabarBot xabari: "➕ 1 000.00 UZS" kirim, "➖ ..." chiqim. Summa FAQAT shu qatordan olinadi:
+ * "💵" qatori qoldiq (balans) — hech qachon summa emas. Vaqt "🕓 dd.mm.yy HH:mm" — Toshkent (UTC+5).
+ * Format boshqacha boʻlsa (belgi yoʻq/summa oʻqilmadi) — "unknown", pul berilmaydi.
+ */
+function parseCardXabar(raw: string): ParsedSms | null {
+  const lines = raw.split(/\r?\n/).map((l) => l.trim());
+  const plus = lines.find((l) => l.startsWith("➕"));
+  const minus = lines.some((l) => l.startsWith("➖"));
+  const looksLikeCard = lines.some((l) => l.startsWith("💳") || l.startsWith("💵") || l.startsWith("🕓"));
+  if (!plus && !minus) return looksLikeCard ? { kind: "unknown" } : null;
+  if (minus && !plus) return { kind: "expense" };
+  if (minus && plus) return { kind: "unknown" };
+  const amount = toSom(plus!.replace(/^➕\s*/u, "").replace(new RegExp(`\\s*${CURRENCY}\\s*$`, "iu"), "").trim());
+  if (!amount || amount <= 0) return { kind: "unknown" };
+  const last4 = lines.find((l) => l.startsWith("💳"))?.match(/(\d{4})\s*$/)?.[1];
+  const t = lines.find((l) => l.startsWith("🕓"))?.match(/(\d{2})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})/);
+  const at = t ? new Date(Date.UTC(2000 + Number(t[3]), Number(t[2]) - 1, Number(t[1]), Number(t[4]) - 5, Number(t[5]))) : undefined;
+  return { kind: "income", amount, ...(last4 ? { last4 } : {}), ...(at && !Number.isNaN(at.getTime()) ? { at } : {}) };
+}
+
 export function parseSms(raw: string): ParsedSms {
+  const card = parseCardXabar(raw);
+  if (card) return card;
   const text = raw.toLowerCase().replace(/\s+/g, " ").trim();
   if (!text) return { kind: "unknown" };
 

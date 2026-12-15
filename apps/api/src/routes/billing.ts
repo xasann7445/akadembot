@@ -40,8 +40,8 @@ export function cardInfo(env: Env): TopUpInfoDto {
 }
 
 /** Foydalanuvchiga botda yoziladigan aniq koʻrsatma. */
-export const smsInstruction = (amount: number, card: string | null) =>
-  `Aynan ${formatSom(amount)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. ${SMS_TTL_MS / 60_000} daqiqa ichida.${card ? `\n\n💳 ${card}` : ""}`;
+export const smsInstruction = (base: number, amount: number, card: string | null) =>
+  `${amount !== base ? `⚠️ ${formatSom(base)} soʻm hozir boshqa toʻlovda band. Iltimos, ${formatSom(amount)} soʻm tashlang (${SMS_TTL_MS / 60_000} daqiqa ichida).\n\n` : ""}Aynan ${formatSom(amount)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. ${SMS_TTL_MS / 60_000} daqiqa ichida.${card ? `\n\n💳 ${card}` : ""}`;
 
 export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
   const router = Router();
@@ -66,7 +66,7 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
     if (!info.auto) throw new HttpError(503, "sms_not_configured");
     const { amount } = parse(amountBody, req.body);
     const topUp = await createSmsTopUp(db, req.user!.id, amount);
-    void bot?.sendText(req.user!.id, smsInstruction(topUp.uniqueAmount!, info.cardNumber)).catch(() => {});
+    void bot?.sendText(req.user!.id, smsInstruction(topUp.amount, topUp.uniqueAmount!, info.cardNumber)).catch(() => {});
     res.status(201).json(toTopUpDto(topUp));
   });
 

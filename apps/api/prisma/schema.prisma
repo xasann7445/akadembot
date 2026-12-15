@@ -371,6 +371,18 @@ model LogChannel {
   updatedAt DateTime @updatedAt
 }
 
+/// Karta xabarlarini oʻqiydigan Telegram akkaunt (bitta). sessionEnc: AES-256-GCM, kalit TG_SESSION_ENC_KEY.
+model TgAccount {
+  id            String    @id @default("main")
+  phoneLast4    String
+  sessionEnc    String
+  /// connected | disconnected
+  status        String    @default("connected")
+  connectedAt   DateTime  @default(now())
+  lastMessageAt DateTime?
+  updatedAt     DateTime  @updatedAt
+}
+
 model Setting {
   key       String   @id
   value     Int

@@ -17,6 +17,7 @@ const SECTIONS = [
   ["ai-instructions", "AI koʻrsatmalari"],
   ["subscription", "Majburiy obuna"],
   ["log-channel", "Hisobot kanali"],
+  ["telegram", "Telegram akkaunt"],
   ["templates", "Shablonlar"],
   ["slide-types", "Slayd turlari"],
   ["promos", "Promokodlar"],

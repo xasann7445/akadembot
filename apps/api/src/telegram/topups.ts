@@ -236,7 +236,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
 
   /** SMS webhook natijasi: avto-tasdiq, moslanmagan kirim, bir nechta moslik yoki tushunilmagan SMS. */
   async function notifySms(result: SmsOutcome) {
-    if (result.outcome === "duplicate" || result.outcome === "expense") return;
+    if (result.outcome === "duplicate" || result.outcome === "expense" || result.outcome === "other_card") return;
     if (result.outcome === "paid") {
       await afterReview(result.topUpId);
       const topUp = await db.topUpRequest.findUnique({ where: { id: result.topUpId }, include: { messages: true, user: true } });
@@ -261,5 +261,5 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
     }
   }
 
-  return { notifyTopUp, notifySms, afterReview, handleButton, handleReasonText, handlePending };
+  return { notifyTopUp, notifySms, toAdmins, afterReview, handleButton, handleReasonText, handlePending };
 }
