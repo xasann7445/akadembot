@@ -16,6 +16,7 @@ const SECTIONS = [
   ["ai", "AI modellari"],
   ["ai-instructions", "AI koʻrsatmalari"],
   ["subscription", "Majburiy obuna"],
+  ["log-channel", "Hisobot kanali"],
   ["templates", "Shablonlar"],
   ["slide-types", "Slayd turlari"],
   ["promos", "Promokodlar"],

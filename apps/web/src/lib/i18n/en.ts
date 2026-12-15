@@ -51,6 +51,7 @@ export const en: Dictionary = {
     job_not_retryable: "This work cannot be restarted.",
     miniapp_login: "Could not sign in with Telegram. Close the app and open it again.",
     bot_not_admin: "Make the bot an admin of the channel.",
+    bot_cannot_post: "The bot cannot post to this channel: make it an admin with permission to post.",
     channel_not_found: "Channel not found. Check the @username or -100… ID.",
     channel_ref_invalid: "Invalid channel address: use @username, a -100… ID or a t.me link.",
     invite_link_required: "Private channel: enter an invite link or give the bot the invite-users right.",

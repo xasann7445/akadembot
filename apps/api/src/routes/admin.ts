@@ -519,6 +519,38 @@ ${text.body}`).catch(() => {});
     );
   });
 
+  // ---------- Ishlar hisoboti kanali ----------
+  const logChannel = () => {
+    if (!bot) throw new HttpError(503, "telegram_not_configured");
+    return bot.logChannel;
+  };
+  const logDto = (c: { chatId: string; title: string; enabled: boolean } | null) => (c ? { chatId: c.chatId, title: c.title, enabled: c.enabled } : null);
+
+  router.get("/log-channel", async (_req, res) => {
+    res.json({ channel: logDto(bot ? await bot.logChannel.get() : await db.logChannel.findUnique({ where: { id: "main" } })) });
+  });
+
+  router.put("/log-channel", async (req, res) => {
+    const input = parse(z.object({ ref: z.string().trim().min(3).max(200) }), req.body);
+    const channel = await logChannel().connect(input.ref);
+    await audit(db, req.user!.id, "logchannel.set", channel.chatId, { title: channel.title });
+    res.json({ channel: logDto(channel) });
+  });
+
+  router.patch("/log-channel", async (req, res) => {
+    const input = parse(z.object({ enabled: z.boolean() }), req.body);
+    const { count } = await db.logChannel.updateMany({ where: { id: "main" }, data: { enabled: input.enabled } });
+    if (!count) throw new HttpError(404, "not_found");
+    await audit(db, req.user!.id, "logchannel.toggle", null, input);
+    res.json({ channel: logDto(await db.logChannel.findUnique({ where: { id: "main" } })) });
+  });
+
+  router.delete("/log-channel", async (req, res) => {
+    await db.logChannel.deleteMany({ where: { id: "main" } });
+    await audit(db, req.user!.id, "logchannel.remove", null);
+    res.json({ ok: true });
+  });
+
   // ---------- Majburiy obuna ----------
   const subs = () => {
     if (!bot) throw new HttpError(503, "telegram_not_configured");

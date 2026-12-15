@@ -50,6 +50,7 @@ export const uz = {
     job_not_retryable: "Bu ishni qayta ishga tushirib boʻlmaydi.",
     miniapp_login: "Telegram orqali kirib boʻlmadi. Ilovani yopib, qayta oching.",
     bot_not_admin: "Botni kanalga admin qiling.",
+    bot_cannot_post: "Bot bu kanalga yozolmaydi: uni xabar yuborish huquqi bilan admin qiling.",
     channel_not_found: "Kanal topilmadi. @username yoki -100… ID ni tekshiring.",
     channel_ref_invalid: "Kanal manzili notoʻgʻri: @username, -100… ID yoki t.me havola kiriting.",
     invite_link_required: "Yopiq kanal: taklif havolasini kiriting yoki botga «Taklif havolalari» huquqini bering.",

@@ -1,4 +1,5 @@
 import { adminIds } from "../auth/admin.js";
+import { createLogChannel } from "./log-channel.js";
 import { freeJobAvailable } from "../billing/ledger.js";
 import { setUserCreatedHook } from "../auth/accounts.js";
 import { busy } from "../jobs/lock.js";
@@ -150,6 +151,7 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
 
   const topUps = topUpTelegram(db, env, call, storage);
   const subs = createSubscriptions(db, env, call);
+  const logChannel = createLogChannel(db, call);
   const receipts = receiptTelegram(db, env, call, storage, fetcher, topUps.notifyTopUp);
 
   const reply = (chatId: number, text: string, markup?: object) =>
@@ -380,7 +382,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

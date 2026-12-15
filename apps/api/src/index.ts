@@ -27,6 +27,8 @@ const worker = env.WORKER_ENABLED
       // Tayyor fayl Telegramga ham boradi (hisob bogʻlangan va /start bosilgan boʻlsa).
       onDone: async (job) => {
         await bot?.sendJob(job);
+        // Admin kanaliga hisobot (xatosi ishni buzmaydi)
+        await bot?.logChannel.logJob(job).catch((e: Error) => console.error("log kanali:", e.message));
       },
     })
   : null;

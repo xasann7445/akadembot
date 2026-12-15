@@ -339,6 +339,15 @@ model AiInstruction {
   updatedAt DateTime @updatedAt
 }
 
+/// Tayyor ishlar haqidagi xabarlar boradigan Telegram kanal (bitta qator: id = "main")
+model LogChannel {
+  id        String   @id @default("main")
+  chatId    String
+  title     String
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
 model Setting {
   key       String   @id
   value     Int
