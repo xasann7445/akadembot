@@ -3,6 +3,7 @@ import { SERVICE_NAMES, formatSom } from "@akadembot/shared";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { parseChannelRef } from "../subscription/index.js";
+import type { Storage } from "../files/storage.js";
 import type { Call } from "./topups.js";
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -12,7 +13,12 @@ const when = (date: Date) =>
   new Intl.DateTimeFormat("uz-UZ", { timeZone: "Asia/Tashkent", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
 
 /** Admin kanali: tayyor boʻlgan ishlar (kim, nima, necha pulga, qachon) shu kanalga tashlanadi. */
-export function createLogChannel(db: Db, call: Call) {
+export function createLogChannel(
+  db: Db,
+  call: Call,
+  storage: Storage,
+  sendDocument: (chatId: string, name: string, data: Buffer, extra?: { caption?: string }) => Promise<string>,
+) {
   const get = () => db.logChannel.findUnique({ where: { id: KEY } });
 
   /** Kanalni tekshiradi (bot admin boʻlishi shart), sinov xabarini yuboradi va saqlaydi. */
@@ -49,8 +55,23 @@ export function createLogChannel(db: Db, call: Call) {
       `Narxi: ${job.free ? "bepul (birinchi ish)" : `${formatSom(job.price)} soʻm`}`,
       `Vaqt: ${when(job.finishedAt ?? new Date())}`,
     ];
+    const hasFiles = (await db.generatedFile.count({ where: { jobId: job.id } })) > 0;
+    // Taqdimotda fayl shablon tanlangach yasaladi: u keyin logFiles bilan keladi.
+    if (!hasFiles) lines.push("Fayl: foydalanuvchi shablonni tasdiqlagach yuboriladi");
     await call("sendMessage", { chat_id: channel.chatId, text: lines.join("\n"), parse_mode: "HTML", disable_web_page_preview: true });
+    await logFiles(job);
   }
 
-  return { get, connect, logJob };
+  /** Ishning tayyor fayllarini (.docx, .pptx, PDF) kanalga tashlaydi. Xatosi ishga taʼsir qilmaydi. */
+  async function logFiles(job: Pick<Job, "id" | "title">) {
+    const channel = await get();
+    if (!channel?.enabled) return;
+    const files = await db.generatedFile.findMany({ where: { jobId: job.id }, orderBy: { createdAt: "asc" } });
+    for (const file of files) {
+      const result = await sendDocument(channel.chatId, file.name, await storage.read(file.storagePath), { caption: job.title.slice(0, 200) });
+      if (result !== "sent") console.error("log kanali: fayl yuborilmadi");
+    }
+  }
+
+  return { get, connect, logJob, logFiles };
 }

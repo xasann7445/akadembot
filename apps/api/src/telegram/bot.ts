@@ -151,7 +151,7 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
 
   const topUps = topUpTelegram(db, env, call, storage);
   const subs = createSubscriptions(db, env, call);
-  const logChannel = createLogChannel(db, call);
+  const logChannel = createLogChannel(db, call, storage, sendDocument);
   const receipts = receiptTelegram(db, env, call, storage, fetcher, topUps.notifyTopUp);
 
   const reply = (chatId: number, text: string, markup?: object) =>

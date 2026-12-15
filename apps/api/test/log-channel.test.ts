@@ -14,7 +14,7 @@ function fakeBot(canPost = true) {
   const sent: { method: string; body: Record<string, unknown> }[] = [];
   const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
     const method = String(url).split("/").pop()!;
-    const body = JSON.parse(String(init?.body ?? "{}"));
+    const body = init?.body instanceof FormData ? Object.fromEntries(init.body.entries()) : JSON.parse(String(init?.body ?? "{}"));
     sent.push({ method, body });
     if (method === "getChat") return Response.json({ ok: true, result: { id: -1001234567890, title: "Hisobot", type: "channel" } });
     if (method === "sendMessage" && !canPost) return Response.json({ ok: false, description: "forbidden" }, { status: 403 });
@@ -47,6 +47,8 @@ describe("hisobot kanali", () => {
     expect(String(post.body.text)).toMatch(/Insho/);
     expect(String(post.body.text)).toMatch(/bepul/);
     expect(String(post.body.text)).toMatch(/Vaqt: /);
+    // Fayl ham kanalga boradi
+    expect(tg.sent.filter((x) => x.method === "sendDocument")).toHaveLength(1);
 
     await admin.patch("/api/admin/log-channel").set("origin", WEB).send({ enabled: false }).expect(200);
     const before = tg.sent.length;

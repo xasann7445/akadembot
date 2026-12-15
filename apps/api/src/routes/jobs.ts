@@ -162,6 +162,8 @@ export function jobRoutes(db: Db, env: Env, onJobCreated: () => void, bot: Bot |
   router.post("/jobs/:id/confirm", requireAuth, async (req, res) => {
     const { template } = parse(z.object({ template: z.string().min(1).max(80) }), req.body);
     const { job } = await confirmTemplate(db, storage, String(req.params.id), req.user!.id, template);
+    // Taqdimot fayli endi tayyor: hisobot kanaliga ham tashlanadi
+    void bot?.logChannel.logFiles(job).catch((e: Error) => console.error("log kanali:", e.message));
     res.json(toJobDetail(job, Boolean(soffice)));
   });
 
