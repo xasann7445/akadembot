@@ -3,7 +3,9 @@ import { createLogChannel } from "./log-channel.js";
 import { freeJobAvailable } from "../billing/ledger.js";
 import { setUserCreatedHook } from "../auth/accounts.js";
 import { busy } from "../jobs/lock.js";
-import type { Job } from "@prisma/client";
+import type { GeneratedFile, Job } from "@prisma/client";
+import { findSoffice, toPdf } from "../documents/pdf.js";
+import { jobFolder } from "../jobs/worker.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
@@ -39,6 +41,13 @@ export const describeError = (error: unknown): string => {
   return `${e?.name ?? "Error"}: ${(e?.message ?? "").replace(/bot\d+:[\w-]+/g, "bot***").slice(0, 120)}${cause ? ` (sabab: ${cause})` : ""}`;
 };
 
+const DECK_CAPTION = "📊 Taqdimotingiz tayyor!";
+const DECK_CAPTION_WITH_PDF = `${DECK_CAPTION}
+
+⚠️ Ba'zi telefonlarda slaydlar biroz siljib yoki boshqacha ko'rinishi mumkin. Bu faqat telefondagi ko'rgich ilovasi sababli, fayl o'zi to'g'ri. Kompyuterda hammasi joyida chiqadi.
+
+📱 Telefonda ko'rish uchun pastdagi PDF faylni oching 👇`;
+
 export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
@@ -61,7 +70,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     return { ...data, status: res.status };
   }
 
-  async function sendDocument(chatId: string, name: string, data: Buffer, extra: { caption?: string; markup?: object } = {}): Promise<SendResult> {
+  async function sendDocument(chatId: string, name: string, data: Buffer, extra: { caption?: string; markup?: object; sent?: { messageId?: number } } = {}): Promise<SendResult> {
     const form = new FormData();
     form.append("chat_id", chatId);
     if (extra.caption) form.append("caption", extra.caption);
@@ -69,7 +78,10 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     form.append("document", new Blob([new Uint8Array(data)]), name);
     try {
       const res = await call("sendDocument", form);
-      if (res.ok) return "sent";
+      if (res.ok) {
+        if (extra.sent) extra.sent.messageId = (res.result as { message_id?: number } | undefined)?.message_id;
+        return "sent";
+      }
       // 403: foydalanuvchi /start bosmagan yoki botni bloklagan; 400 "chat not found" ham shu.
       if (res.status === 403 || /chat not found/i.test(res.description ?? "")) return "not_started";
       console.error("telegram sendDocument:", res.description);
@@ -83,7 +95,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
 
   /** Ish fayllarini egasining Telegramiga yuboradi. */
   /** Yuborish davomida shablon almashtirish/tahrir kirmasligi uchun ish band qilinadi. */
-  async function sendJob(job: Pick<Job, "id" | "userId" | "title">): Promise<SendResult | "not_linked"> {
+  async function sendJob(job: Pick<Job, "id" | "userId" | "title" | "service">): Promise<SendResult | "not_linked"> {
     if (busy.has(job.id)) return "failed";
     busy.add(job.id);
     try {
@@ -93,7 +105,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
     }
   }
 
-  async function sendJobFiles(job: Pick<Job, "id" | "userId" | "title">): Promise<SendResult | "not_linked"> {
+  async function sendJobFiles(job: Pick<Job, "id" | "userId" | "title" | "service">): Promise<SendResult | "not_linked"> {
     const account = await db.authAccount.findFirst({ where: { userId: job.userId, provider: "TELEGRAM" } });
     if (!account) return "not_linked";
     const files = await db.generatedFile.findMany({ where: { jobId: job.id, userId: job.userId } });
@@ -108,6 +120,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
       }).catch(() => null);
       return res?.ok ? "sent" : "failed";
     }
+    const deck = job.service === "presentation" ? files.find((f) => f.kind === "PPTX") : undefined;
+    if (deck) return sendDeck(job, account.providerUserId, deck, files.find((f) => f.kind === "PDF"));
     let result: SendResult = "failed";
     for (const [index, file] of files.entries()) {
       // "✅ Tayyor" xabari birinchi faylga, Mini App da ochish tugmasi oxirgisiga yoziladi.
@@ -119,6 +133,53 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     }
     // Muvaffaqiyatli yuborildi: birinchi yetkazish vaqti bir marta yoziladi (shundan keyin shablon va tahrir qotadi)
     await db.job.updateMany({ where: { id: job.id, service: "presentation", deliveredAt: null }, data: { deliveredAt: new Date() } }).catch(() => {});
+    return result;
+  }
+
+  /**
+   * Taqdimot: avval PPTX (izoh bilan), darrov keyin PDF nusxa. PDF yasalmasa PPTX baribir yetib boradi,
+   * izohdagi "PDF" jumlasi esa oddiy matnga almashtiriladi. PDF PPTX ni kechiktirmaydi: u PPTX yuborilishi bilan
+   * parallel yasaladi.
+   */
+  async function sendDeck(job: Pick<Job, "id" | "userId" | "title" | "service">, chatId: string, deck: GeneratedFile, existingPdf?: GeneratedFile): Promise<SendResult> {
+    const soffice = findSoffice(env.SOFFICE_PATH);
+    const pdfName = deck.name.replace(/\.pptx$/i, "") + ".pdf";
+    const makePdf = async (): Promise<Buffer | null> => {
+      try {
+        if (existingPdf) return await storage.read(existingPdf.storagePath);
+        if (!soffice) return null;
+        const data = await toPdf(soffice, storage.resolve(deck.storagePath));
+        const storagePath = await storage.save(jobFolder(job), "pdf", data);
+        await db.generatedFile.create({ data: { jobId: job.id, userId: job.userId, kind: "PDF", name: pdfName, storagePath, size: data.length } });
+        return data;
+      } catch (error) {
+        console.error("taqdimot PDF:", (error as Error).message);
+        return null;
+      }
+    };
+    const expectPdf = Boolean(existingPdf || soffice);
+    const pdfJob = expectPdf ? makePdf() : Promise.resolve(null);
+    const markup = openApp(`/tasks/${job.id}`, "📂 Ochish");
+
+    const sent: { messageId?: number } = {};
+    const result = await sendDocument(chatId, deck.name, await storage.read(deck.storagePath), {
+      caption: expectPdf ? DECK_CAPTION_WITH_PDF : DECK_CAPTION,
+      markup: expectPdf ? undefined : markup,
+      sent,
+    });
+    if (result !== "sent") return result;
+    // Muvaffaqiyatli yuborildi: birinchi yetkazish vaqti bir marta yoziladi (shundan keyin shablon va tahrir qotadi)
+    await db.job.updateMany({ where: { id: job.id, service: "presentation", deliveredAt: null }, data: { deliveredAt: new Date() } }).catch(() => {});
+    if (!expectPdf) return result;
+
+    const pdf = await pdfJob;
+    const pdfResult = pdf
+      ? await sendDocument(chatId, pdfName, pdf, { caption: "📄 Telefonda ko'rish uchun PDF nusxa", markup })
+      : "failed";
+    if (pdfResult !== "sent" && sent.messageId) {
+      // PDF kelmaydi: "pastdagi PDF" jumlasi olib tashlanadi. Foydalanuvchiga xato koʻrsatilmaydi.
+      await call("editMessageCaption", { chat_id: chatId, message_id: sent.messageId, caption: DECK_CAPTION, ...(markup ? { reply_markup: markup } : {}) }).catch(() => null);
+    }
     return result;
   }
 

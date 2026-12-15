@@ -23,22 +23,43 @@ export function findSoffice(explicit?: string): string | null {
   return null;
 }
 
-// Bir vaqtda bitta konvertatsiya: LibreOffice xotirani koʻp oladi.
-let queue: Promise<unknown> = Promise.resolve();
+/** Bir vaqtda ko'pi bilan shuncha konvertatsiya: LibreOffice xotirani koʻp oladi, qolganlari navbatda kutadi. */
+const MAX_PARALLEL = 2;
+const TIMEOUT_MS = 60_000;
+let running = 0;
+const waiting: (() => void)[] = [];
 
-export function toPdf(soffice: string, inputPath: string): Promise<Buffer> {
-  const task = queue.then(async () => {
+async function acquire() {
+  if (running < MAX_PARALLEL) {
+    running++;
+    return;
+  }
+  // Joy boʻshaganda `release` hisobni oʻzi uzatadi.
+  await new Promise<void>((resolve) => waiting.push(resolve));
+}
+
+function release() {
+  const next = waiting.shift();
+  if (next) next();
+  else running--;
+}
+
+export async function toPdf(soffice: string, inputPath: string): Promise<Buffer> {
+  await acquire();
+  try {
+    // Har soʻrovga alohida vaqtinchalik papka va alohida LibreOffice profili.
     const work = await mkdtemp(path.join(tmpdir(), "akadem-pdf-"));
     try {
       const profile = pathToFileURL(path.join(work, "profile")).href;
       await run(soffice, [`-env:UserInstallation=${profile}`, "--headless", "--convert-to", "pdf", "--outdir", work, inputPath], {
-        timeout: 120_000,
+        timeout: TIMEOUT_MS,
+        killSignal: "SIGKILL",
       });
       return await readFile(path.join(work, `${path.parse(inputPath).name}.pdf`));
     } finally {
       await rm(work, { recursive: true, force: true }).catch(() => {});
     }
-  });
-  queue = task.catch(() => {});
-  return task;
+  } finally {
+    release();
+  }
 }
