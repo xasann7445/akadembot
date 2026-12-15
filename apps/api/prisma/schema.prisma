@@ -58,6 +58,8 @@ enum TopUpStatus {
   PENDING
   APPROVED
   REJECTED
+  /// SMS orqali toʻlov muddati (20 daqiqa) tugadi
+  EXPIRED
 }
 
 enum PaymentProviderId {
@@ -268,6 +270,13 @@ model TopUpRequest {
   reviewedAt  DateTime?
   /// Koʻrib chiqqan admin ismi (Telegram yoki sayt)
   reviewedBy  String?
+  /// SMS orqali avtomatik tasdiqlash: foydalanuvchi aynan shu summani tashlaydi (amount + 1..99), faqat PENDING orasida noyob
+  uniqueAmount Int?
+  /// SMS toʻlovi muddati; chek biriktirilsa null (admin qoʻlda koʻradi)
+  expiresAt   DateTime?
+  /// Avto-tasdiqlagan SMS (id yoki xesh); bor boʻlsa toʻlov SMS orqali "paid"
+  smsId       String?           @unique
+  paidAt      DateTime?
   messages    TopUpMessage[]
   intent      TopUpIntent?
 
@@ -337,6 +346,20 @@ model AiInstruction {
   slot      String   @id
   text      String
   updatedAt DateTime @updatedAt
+}
+
+/// Kelgan SMS lar (takroriy webhook chaqiruvini aniqlash va nima boʻlgani izi). id = SMS id yoki xesh.
+model SmsEvent {
+  id        String   @id
+  sender    String?
+  text      String
+  amount    Int?
+  /// paid | unmatched | ambiguous | expense | unknown
+  outcome   String
+  topUpId   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 /// Tayyor ishlar haqidagi xabarlar boradigan Telegram kanal (bitta qator: id = "main")

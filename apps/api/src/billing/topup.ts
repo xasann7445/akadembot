@@ -9,7 +9,7 @@ import { lockUser } from "./ledger.js";
 type Within = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<unknown>;
 
 /** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
-async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string; reviewedBy?: string }) {
+async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string; reviewedBy?: string; paidAt?: Date; smsId?: string }) {
   const { count } = await tx.topUpRequest.updateMany({
     where: { id, status: "PENDING" },
     data: { ...data, reviewedAt: new Date() },
@@ -36,9 +36,10 @@ async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpReque
   await notify(tx, topUp.userId, "promoApplied", { amount: bonus }, "/balance");
 }
 
-export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: string) {
+/** extra: SMS orqali avto-tasdiq (paidAt, smsId). Qoʻlda tasdiqlash oʻzgarmaydi. */
+export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: string, extra?: { paidAt: Date; smsId: string }) {
   return db.$transaction(async (tx) => {
-    const topUp = await review(tx, id, { status: "APPROVED", reviewedBy: reviewer });
+    const topUp = await review(tx, id, { status: "APPROVED", reviewedBy: reviewer, ...extra });
     await lockUser(tx, topUp.userId);
     await tx.user.update({ where: { id: topUp.userId }, data: { realBalance: { increment: topUp.amount } } });
     await tx.ledgerEntry.create({

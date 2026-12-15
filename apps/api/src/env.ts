@@ -38,6 +38,8 @@ const schema = z.object({
 
   CARD_NUMBER: optional,
   CARD_HOLDER: optional,
+  /** SMS forwarder (telefon) webhook uchun uzun tasodifiy kalit; boʻsh boʻlsa avto-tasdiqlash oʻchiq */
+  SMS_WEBHOOK_SECRET: optional.refine((v) => v === undefined || v.length >= 24, "SMS_WEBHOOK_SECRET kamida 24 belgi boʻlsin"),
   SUPPORT_TELEGRAM_URL: optional,
 
   FILES_DIR: withDefault("storage").transform((v) => path.resolve(v)),

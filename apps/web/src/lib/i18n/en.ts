@@ -67,6 +67,8 @@ export const en: Dictionary = {
     stale_step: "The chat changed, please answer again.",
     topup_unavailable: "Card top-up is not available yet.",
     too_many_pending: "You already have several requests under review.",
+    amount_busy: "This amount is busy right now. Try again shortly.",
+    sms_not_configured: "Automatic payment is not enabled yet.",
     promo_invalid: "No such promo code.",
     promo_expired: "This promo code has expired.",
     promo_exhausted: "This promo code is used up.",

@@ -66,6 +66,8 @@ export const uz = {
     stale_step: "Suhbat yangilandi, qaytadan javob bering.",
     topup_unavailable: "Karta orqali toʻldirish hozircha yopiq.",
     too_many_pending: "Tekshirilayotgan soʻrovlaringiz koʻp. Javobni kuting.",
+    amount_busy: "Bu summa hozir band. Bir ozdan keyin qayta urining.",
+    sms_not_configured: "Avtomatik toʻlov hozircha yoqilmagan.",
     promo_invalid: "Bunday promokod yoʻq.",
     promo_expired: "Promokod muddati tugagan.",
     promo_exhausted: "Promokod limiti tugagan.",

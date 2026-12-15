@@ -7,6 +7,7 @@ import type { Storage } from "../files/storage.js";
 import { sniffType } from "../files/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { lockUser } from "./ledger.js";
+import { attachReceiptToSms } from "./sms-payments.js";
 
 export const RECEIPT_MAX = 5 * 1024 * 1024;
 export const RECEIPT_TYPES = ["png", "jpg", "webp", "pdf"];
@@ -33,9 +34,13 @@ export async function createReceiptTopUp(
   try {
     return await db.$transaction(async (tx) => {
       await lockUser(tx, userId);
-      const pending = await tx.topUpRequest.count({ where: { userId, status: "PENDING" } });
-      if (pending >= TOPUP_LIMITS.maxPending) throw new HttpError(409, "too_many_pending");
-      const topUp = await tx.topUpRequest.create({ data: { userId, amount, receiptPath, receiptHash } });
+      // Ochiq SMS toʻlovi boʻlsa chek shunga biriktiriladi (bitta toʻlov — bitta yozuv, yangi pending qoʻshilmaydi).
+      const attached = await attachReceiptToSms(tx, userId, amount, { receiptPath, receiptHash });
+      if (!attached) {
+        const pending = await tx.topUpRequest.count({ where: { userId, status: "PENDING" } });
+        if (pending >= TOPUP_LIMITS.maxPending) throw new HttpError(409, "too_many_pending");
+      }
+      const topUp = attached ?? (await tx.topUpRequest.create({ data: { userId, amount, receiptPath, receiptHash } }));
       await within?.(tx, topUp);
       return topUp;
     });

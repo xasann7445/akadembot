@@ -67,6 +67,8 @@ export const ru: Dictionary = {
     stale_step: "Чат обновился, ответьте ещё раз.",
     topup_unavailable: "Пополнение картой пока недоступно.",
     too_many_pending: "У вас уже несколько заявок на проверке.",
+    amount_busy: "Эта сумма сейчас занята. Попробуйте чуть позже.",
+    sms_not_configured: "Автоматическая оплата пока не включена.",
     promo_invalid: "Такого промокода нет.",
     promo_expired: "Срок промокода истёк.",
     promo_exhausted: "Лимит промокода исчерпан.",

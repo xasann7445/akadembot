@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Check, Copy, FileText, MessageCircle, X } from "lucide-react";
-import { formatSom, TOPUP_LIMITS, type PublicConfigDto, type TopUpInfoDto } from "@akadembot/shared";
+import { formatSom, TOPUP_LIMITS, type PublicConfigDto, type TopUpDto, type TopUpInfoDto } from "@akadembot/shared";
 import { api, errorCode } from "@/lib/api";
 import { fill } from "@/lib/i18n";
 import { useLoad } from "@/lib/use-load";
@@ -44,6 +44,29 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
     }, 3000);
     return () => clearInterval(timer);
   }, [botId, botDone]);
+  // Avtomatik (SMS) toʻlov: aniq summa, 20 daqiqa; sayt holatni kuzatadi.
+  const [auto, setAuto] = useState<TopUpDto | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const autoId = auto?.id;
+  const autoOpen = auto?.status === "PENDING";
+  useEffect(() => {
+    if (!autoId || !autoOpen) return;
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(() => {
+      api<TopUpDto[]>("/topups").then((rows) => {
+        const row = rows.find((r) => r.id === autoId);
+        if (row && row.status !== "PENDING") {
+          setAuto(row);
+          sent$.current();
+        }
+      }, () => {});
+    }, 3000);
+    return () => {
+      clearInterval(tick);
+      clearInterval(poll);
+    };
+  }, [autoId, autoOpen]);
   const [preset, setPreset] = useState<number | "other">(TOPUP_LIMITS.presets[1]);
   const [custom, setCustom] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -90,6 +113,24 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
       setBotBusy(false);
     }
   };
+
+  const startAuto = async () => {
+    if (!valid) return;
+    setAutoBusy(true);
+    setError(null);
+    try {
+      setAuto(await api<TopUpDto>("/topups/sms", { method: "POST", body: { amount } }));
+      setNow(Date.now());
+      haptic("success");
+    } catch (e) {
+      setError(errorCode(e));
+      haptic("error");
+    } finally {
+      setAutoBusy(false);
+    }
+  };
+  const leftMs = auto?.expiresAt ? Math.max(0, Date.parse(auto.expiresAt) - now) : 0;
+  const left = `${String(Math.floor(leftMs / 60_000)).padStart(2, "0")}:${String(Math.floor((leftMs % 60_000) / 1000)).padStart(2, "0")}`;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -147,8 +188,44 @@ export function CardTopUp({ onSent }: { onSent: () => void }) {
         )}
       </fieldset>
 
+      {info.auto && (
+        <div className="space-y-2 rounded-xl border border-brand bg-brand-soft p-4" data-testid="auto-pay">
+          <p className="font-semibold">{t.topup.auto}</p>
+          {!auto && (
+            <>
+              <p className="text-sm text-muted">{t.topup.autoHint}</p>
+              <button type="button" onClick={() => void startAuto()} disabled={!valid || autoBusy} data-testid="auto-start" className="btn bg-brand text-on-brand hover:bg-brand-strong">
+                {autoBusy && <Spinner />}
+                {t.topup.autoStart}
+              </button>
+            </>
+          )}
+          {auto?.status === "PENDING" && auto.uniqueAmount !== null && (
+            <div role="status" aria-live="polite">
+              <p className="text-2xl font-bold tabular-nums" data-testid="auto-amount">
+                {formatSom(auto.uniqueAmount)} {t.common.som}
+              </p>
+              <p className="text-sm font-medium">{fill(t.topup.autoExact, { amount: formatSom(auto.uniqueAmount) })}</p>
+              <p className="text-sm text-muted">
+                {fill(t.topup.autoLeft, { time: left })} {t.topup.autoWaiting}
+              </p>
+              <p className="mt-2 text-xs text-muted">{t.topup.autoBackup}</p>
+            </div>
+          )}
+          {auto?.status === "APPROVED" && <p className="font-semibold text-brand-strong" data-testid="auto-paid">{t.topup.autoPaid}</p>}
+          {(auto?.status === "EXPIRED" || (auto?.status === "PENDING" && leftMs === 0 && auto.expiresAt)) && (
+            <>
+              <p className="text-sm font-medium text-accent">{t.topup.autoExpired}</p>
+              <button type="button" onClick={() => setAuto(null)} className="btn border border-line bg-surface">
+                {t.topup.autoStart}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="rounded-xl bg-surface-2 p-4">
-        <p className="text-sm text-muted">{fill(t.topup.transfer, { amount: valid ? formatSom(amount) : "…" })}</p>
+        <p className="text-sm text-muted">{fill(t.topup.transfer, { amount: valid ? formatSom(auto?.status === "PENDING" && auto.uniqueAmount ? auto.uniqueAmount : amount) : "…" })}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <span className="text-xl font-bold tabular-nums tracking-wide" data-testid="card-number">
             {info.cardNumber}

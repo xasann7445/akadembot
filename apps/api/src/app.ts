@@ -25,6 +25,7 @@ import { requireSubscription } from "./subscription/middleware.js";
 import { adminRoutes } from "./routes/admin.js";
 import { requireAdmin } from "./auth/admin.js";
 import { createBot, type Bot } from "./telegram/bot.js";
+import { smsRoutes } from "./routes/sms.js";
 import { createProvider, type AiProvider } from "./ai/index.js";
 import { generationAvailable } from "./ai/availability.js";
 import { HttpError } from "./lib/errors.js";
@@ -77,6 +78,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
       message: { error: "rate_limited" },
     });
 
+  // SMS webhook: sessiya va Origin tekshiruvi yoʻq (telefon chaqiradi), oʻz kaliti va limiti bor.
+  app.use("/api", smsRoutes(db, env, bot));
   // Productionda 240/daqiqa (IP boʻyicha). development da koʻproq: e2e da hamma soʻrov bitta IP dan (Next proksi) keladi.
   app.use("/api", limiter(env.NODE_ENV === "development" ? 2400 : 240), sameOrigin(env), loadSession(db));
   // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
@@ -87,7 +90,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   }
   // Majburiy obuna: generatsiya, toʻlov va AI yoʻllari. Toʻlov va generatsiya oldidan keshsiz tekshiriladi.
   const subs = bot?.subscriptions ?? null;
-  app.post(["/api/jobs", "/api/topups", "/api/topups/intent", "/api/chat/threads/:id/confirm"], requireSubscription(subs, env, true));
+  app.post(["/api/jobs", "/api/topups", "/api/topups/intent", "/api/topups/sms", "/api/chat/threads/:id/confirm"], requireSubscription(subs, env, true));
   app.post(
     ["/api/uploads/source", "/api/ai/suggest-topic", "/api/chat/threads", "/api/chat/threads/:id/messages", "/api/chat/threads/:id/service", "/api/chat/threads/:id/answer", "/api/chat/threads/:id/edit"],
     requireSubscription(subs, env, false),

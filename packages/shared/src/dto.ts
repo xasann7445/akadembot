@@ -110,14 +110,20 @@ export interface TopUpInfoDto {
   cardHolder: string | null;
   /** Dev rejimidagi namuna karta */
   demo: boolean;
+  /** SMS orqali avtomatik tasdiqlash yoqilgan */
+  auto: boolean;
 }
 
 export interface TopUpDto {
   id: string;
   amount: number;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
   note: string | null;
   createdAt: string;
+  /** SMS toʻlovi: aynan shu summani oʻtkazish kerak */
+  uniqueAmount: number | null;
+  /** SMS toʻlovi muddati (ISO); chek biriktirilgan yoki SMS emas boʻlsa null */
+  expiresAt: string | null;
 }
 
 export interface LedgerDto {

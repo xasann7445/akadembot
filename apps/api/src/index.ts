@@ -5,6 +5,7 @@ import { createProvider } from "./ai/index.js";
 import { generationAvailable } from "./ai/availability.js";
 import { startWorker } from "./jobs/worker.js";
 import { createTemplates } from "./templates/service.js";
+import { expireStale } from "./billing/sms-payments.js";
 import { createBot } from "./telegram/bot.js";
 
 const env = loadEnv();
@@ -18,6 +19,8 @@ if (!generationAvailable(env, ai)) {
 // Server qayta ishga tushganda yarim qolgan shablon importlari davom ettiriladi.
 void createTemplates(prisma, env).resume().catch((error) => console.error("templates resume:", (error as Error).message));
 const bot = createBot(prisma, env);
+// SMS toʻlovlari: muddati oʻtganlar "expired" boʻladi (qolganini soʻrovlar ham lazy tozalaydi).
+setInterval(() => void expireStale(prisma).catch((e: Error) => console.error("expire:", e.name)), 60_000).unref();
 if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 const worker = env.WORKER_ENABLED
   ? startWorker({

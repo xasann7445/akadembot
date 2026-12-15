@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
-import { TOPUP_LIMITS, type LedgerDto, type TopUpDto, type TopUpInfoDto } from "@akadembot/shared";
+import { formatSom, TOPUP_LIMITS, type LedgerDto, type TopUpDto, type TopUpInfoDto } from "@akadembot/shared";
 import type { TopUpRequest } from "@prisma/client";
 import { requireAuth } from "../auth/session.js";
 import { createIntent, createReceiptTopUp, intentStatus, RECEIPT_MAX } from "../billing/receipt.js";
 import { redeemPromo } from "../billing/promo.js";
+import { createSmsTopUp, expireStale, SMS_TTL_MS } from "../billing/sms-payments.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage } from "../files/storage.js";
@@ -26,14 +27,21 @@ export const toTopUpDto = (t: TopUpRequest): TopUpDto => ({
   status: t.status,
   note: t.adminNote,
   createdAt: t.createdAt.toISOString(),
+  uniqueAmount: t.uniqueAmount,
+  expiresAt: t.expiresAt?.toISOString() ?? null,
 });
 
 /** Karta sozlanmagan boʻlsa: devda demo raqam, productionda toʻldirish yopiq. */
 export function cardInfo(env: Env): TopUpInfoDto {
-  if (env.CARD_NUMBER) return { cardNumber: env.CARD_NUMBER, cardHolder: env.CARD_HOLDER ?? null, demo: false };
+  const auto = Boolean(env.SMS_WEBHOOK_SECRET);
+  if (env.CARD_NUMBER) return { cardNumber: env.CARD_NUMBER, cardHolder: env.CARD_HOLDER ?? null, demo: false, auto };
   const demo = env.NODE_ENV === "development";
-  return { cardNumber: demo ? DEMO_CARD : null, cardHolder: null, demo };
+  return { cardNumber: demo ? DEMO_CARD : null, cardHolder: null, demo, auto };
 }
+
+/** Foydalanuvchiga botda yoziladigan aniq koʻrsatma. */
+export const smsInstruction = (amount: number, card: string | null) =>
+  `Aynan ${formatSom(amount)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. ${SMS_TTL_MS / 60_000} daqiqa ichida.${card ? `\n\n💳 ${card}` : ""}`;
 
 export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
   const router = Router();
@@ -51,7 +59,19 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
     res.json(cardInfo(env));
   });
 
+  // Noyob summali toʻlov: SMS kelganda avtomatik tasdiqlanadi (chek yuborish yoʻli zaxira sifatida qoladi).
+  router.post("/topups/sms", requireAuth, limiter, async (req, res) => {
+    const info = cardInfo(env);
+    if (!info.cardNumber) throw new HttpError(503, "topup_unavailable");
+    if (!info.auto) throw new HttpError(503, "sms_not_configured");
+    const { amount } = parse(amountBody, req.body);
+    const topUp = await createSmsTopUp(db, req.user!.id, amount);
+    void bot?.sendText(req.user!.id, smsInstruction(topUp.uniqueAmount!, info.cardNumber)).catch(() => {});
+    res.status(201).json(toTopUpDto(topUp));
+  });
+
   router.get("/topups", requireAuth, async (req, res) => {
+    await expireStale(db);
     const rows = await db.topUpRequest.findMany({ where: { userId: req.user!.id }, orderBy: { createdAt: "desc" }, take: 20 });
     res.json(rows.map(toTopUpDto));
   });

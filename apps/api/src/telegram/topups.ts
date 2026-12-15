@@ -3,6 +3,7 @@ import type { TopUpRequest } from "@prisma/client";
 import { formatSom } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
 import { adminIds } from "../auth/admin.js";
+import type { SmsOutcome } from "../billing/sms-payments.js";
 import { approveTopUp, rejectTopUp } from "../billing/topup.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
@@ -109,7 +110,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
 
   const statusLine = (t: TopUpRequest) =>
     t.status === "APPROVED"
-      ? `✅ Tasdiqlandi — ${t.reviewedBy ?? "admin"}, ${tashkentTime(t.reviewedAt ?? new Date())}`
+      ? `✅ Tasdiqlandi — ${t.smsId ? "SMS orqali avto" : (t.reviewedBy ?? "admin")}, ${tashkentTime(t.reviewedAt ?? new Date())}`
       : `❌ Bekor qilindi — ${t.reviewedBy ?? "admin"}, sabab: ${t.adminNote ?? "—"}`;
 
   /** Ko'rib chiqilgandan keyin: hamma adminlardagi xabarlar tahrirlanadi, foydalanuvchiga xabar ketadi. */
@@ -126,7 +127,9 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
     const account = await db.authAccount.findFirst({ where: { userId: topUp.userId, provider: "TELEGRAM" } });
     if (!account) return;
     const text =
-      topUp.status === "APPROVED"
+      topUp.status === "APPROVED" && topUp.smsId
+        ? `To'lov qabul qilindi ✅\nBalansingizga ${som(topUp.amount)} qoʻshildi.`
+        : topUp.status === "APPROVED"
         ? `✅ Toʻlovingiz tasdiqlandi. Balansingizga ${som(topUp.amount)} qoʻshildi.`
         : `❌ Toʻlovingiz rad etildi. Sabab: ${topUp.adminNote ?? "—"}`;
     await call("sendMessage", { chat_id: account.providerUserId, text }).catch(() => {});
@@ -227,5 +230,36 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
     for (const topUp of rows) await sendToAdmin(String(chatId), topUp);
   }
 
-  return { notifyTopUp, afterReview, handleButton, handleReasonText, handlePending };
+  const toAdmins = async (text: string) => {
+    for (const chat_id of adminIds(env)) await call("sendMessage", { chat_id, text: text.slice(0, 3900) }).catch(() => {});
+  };
+
+  /** SMS webhook natijasi: avto-tasdiq, moslanmagan kirim, bir nechta moslik yoki tushunilmagan SMS. */
+  async function notifySms(result: SmsOutcome) {
+    if (result.outcome === "duplicate" || result.outcome === "expense") return;
+    if (result.outcome === "paid") {
+      await afterReview(result.topUpId);
+      const topUp = await db.topUpRequest.findUnique({ where: { id: result.topUpId }, include: { messages: true, user: true } });
+      // Chek yuborilmagan (adminlarda tugmali xabar yoʻq): qisqa bildirishnoma.
+      if (topUp && topUp.messages.length === 0) {
+        await toAdmins(`✅ SMS orqali toʻlov avto-tasdiqlandi\n👤 ${topUp.user.name}\n💵 ${som(topUp.amount)} (kelgan: ${som(result.amount)})\n🕐 ${tashkentTime(new Date())}`);
+      }
+      return;
+    }
+    const from = result.sms.sender ? `\nJoʻnatuvchi: ${result.sms.sender}` : "";
+    if (result.outcome === "unknown") {
+      await toAdmins(`⚠️ Tushunilmagan SMS${from}\n\n${result.sms.text.slice(0, 600)}`);
+      return;
+    }
+    const head =
+      result.outcome === "ambiguous"
+        ? `⚠️ Moslanmagan kirim: ${som(result.amount)} — bir nechta mos toʻlov bor, avtomatik berilmadi. Kimniki ekanini tanlab tasdiqlang:`
+        : `⚠️ Moslanmagan kirim: ${som(result.amount)} — mos kutilayotgan toʻlov topilmadi, avtomatik berilmadi.${result.candidates.length ? " Shu summadagi ochiq toʻlovlar pastda, kerak boʻlsa qoʻlda tasdiqlang." : " Kutilayotganlar: /pending"}`;
+    await toAdmins(`${head}${from}\n\n${result.sms.text.slice(0, 600)}`);
+    for (const chatId of adminIds(env)) {
+      for (const candidate of result.candidates) await sendToAdmin(chatId, candidate).catch(() => {});
+    }
+  }
+
+  return { notifyTopUp, notifySms, afterReview, handleButton, handleReasonText, handlePending };
 }

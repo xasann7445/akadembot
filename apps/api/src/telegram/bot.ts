@@ -443,7 +443,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;
