@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createBot } from "../src/telegram/bot.js";
 import { pdfFile } from "./fixtures.js";
-import { db, resetDb, testEnv, WEB } from "./helpers.js";
+import { db, resetDb, spendableUser, testEnv, WEB } from "./helpers.js";
 
 const ADMINS = ["1001", "1002"];
 const env = testEnv({
@@ -45,6 +45,7 @@ async function setup() {
   const tg = fakeTelegram();
   const agent = request.agent(createApp(db, env, { bot: tg.bot }));
   await agent.post("/api/auth/dev").set("origin", WEB).send({ as: "tolovchi" }).expect(200);
+  await spendableUser((await agent.get("/api/me").expect(200)).body.id);
   const me = (await agent.get("/api/me").expect(200)).body;
   const pay = (amount: number, data: Buffer = PNG, name = "chek.png") => agent.post("/api/topups").set("origin", WEB).field("amount", String(amount)).attach("file", data, name);
   return { ...tg, agent, me, pay, userId: me.id as string };

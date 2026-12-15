@@ -30,7 +30,7 @@ test("taqdimot: wizard, shablonlar, preview va .pptx", async ({ page }) => {
   await expect(page.locator('[data-step="template"]')).toHaveCount(0);
   await next(page);
   await stepIs(page, "summary");
-  await expect(page.getByTestId("price")).toHaveText("3 000 soʻm");
+  await expect(page.getByTestId("price")).toHaveText("Birinchi ish bepul");
   await expect(page.getByText(/Premium|asosiy balansdan/)).toHaveCount(0);
   await finishJob(page);
   await done(page);

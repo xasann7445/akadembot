@@ -90,7 +90,8 @@ export function Confirm({ state, busy, onConfirm, onEdit, onCancel }: { state: C
   const { me } = useAuth();
   const { t, locale } = usePreferences();
   const { data: settings } = useLoad<Settings>("/pricing");
-  const price = settings ? calcPrice(state.service!, state.answers, settings) : null;
+  const free = me.freeJobAvailable;
+  const price = settings ? (free ? 0 : calcPrice(state.service!, state.answers, settings)) : null;
   const balance = me.realBalance + me.bonusBalance;
   const steps = visibleSteps(findWizard(state.service!)!, state.answers).filter((s) => s.type !== "summary" && s.id !== "refine");
 
@@ -111,7 +112,7 @@ export function Confirm({ state, busy, onConfirm, onEdit, onCancel }: { state: C
         <p className="flex items-baseline justify-between rounded-xl bg-surface-2 p-3">
           <span className="text-muted">{t.wizard.price}</span>
           <span className="text-xl font-bold tabular-nums" data-testid="price">
-            {formatSom(price)} {t.common.som}
+            {free ? t.wizard.free : `${formatSom(price)} ${t.common.som}`}
           </span>
         </p>
       )}

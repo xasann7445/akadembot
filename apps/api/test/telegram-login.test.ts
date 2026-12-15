@@ -56,7 +56,7 @@ describe("bot orqali Telegram kirishi", () => {
     expect(row.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(5 * 60_000);
   });
 
-  it("tasdiqlansa kirish beriladi, foydalanuvchi bonus bilan yaratiladi, token bir martalik", async () => {
+  it("tasdiqlansa kirish beriladi, foydalanuvchi bonussiz yaratiladi, token bir martalik", async () => {
     const { agent, token, row } = await begin();
     const { calls, bot } = fakeTelegram();
     expect((await poll(agent, token)).body).toEqual({ status: "pending", started: false });
@@ -78,7 +78,7 @@ describe("bot orqali Telegram kirishi", () => {
     expect((await poll(agent, token)).body).toEqual({ status: "done" });
     const me = (await agent.get("/api/me").expect(200)).body;
     expect(me.name).toBe("Ali Valiyev");
-    expect(me.bonusBalance).toBe(3000);
+    expect([me.bonusBalance, me.freeJobAvailable]).toEqual([0, true]);
     expect((await db.authAccount.findFirstOrThrow({ where: { provider: "TELEGRAM" } })).providerUserId).toBe("777");
     // Chiqib ketgach, shu tokenni qayta ishlatib boʻlmaydi
     await agent.post("/api/auth/logout").set("origin", WEB).expect(200);
@@ -236,7 +236,7 @@ describe("bot orqali Telegram kirishi", () => {
       expect(cookie).toMatch(/SameSite=Lax/i);
       const me = (await telegramBrowser.get("/api/me").expect(200)).body;
       expect(me.name).toBe("Ali Valiyev");
-      expect(me.bonusBalance).toBe(3000);
+      expect([me.bonusBalance, me.freeJobAvailable]).toEqual([0, true]);
       // Kalit bazada hash koʻrinishida
       const row = await db.loginToken.findUniqueOrThrow({ where: { id: t.row.id } });
       expect(row.completeHash).toBe(sha256(t.key));

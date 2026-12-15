@@ -14,7 +14,7 @@ const person = { id: 424242, first_name: "Ali", last_name: "Valiyev", username: 
 const login = (agent: ReturnType<typeof request.agent>, initData: unknown) => agent.post("/api/auth/telegram/webapp").set("origin", WEB).send({ initData });
 
 describe("Telegram Mini App: initData bilan kirish", () => {
-  it("toʻgʻri imzo: foydalanuvchi bonus bilan yaratiladi va Bearer token ishlaydi", async () => {
+  it("toʻgʻri imzo: foydalanuvchi bonussiz yaratiladi, birinchi ishi bepul, Bearer token ishlaydi", async () => {
     const app = createApp(db, env, { bot: null });
     const res = await login(request.agent(app), signInitData(TOKEN, person)).expect(200);
     expect(res.body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -22,21 +22,22 @@ describe("Telegram Mini App: initData bilan kirish", () => {
     const bare = request(app);
     const me = (await bare.get("/api/me").set("origin", WEB).set("authorization", `Bearer ${res.body.token}`).expect(200)).body;
     expect(me.name).toBe("Ali Valiyev");
-    expect(me.bonusBalance).toBe(3000);
+    expect([me.bonusBalance, me.realBalance, me.freeJobAvailable]).toEqual([0, 0, true]);
+    expect(await db.ledgerEntry.count()).toBe(0);
     expect(me.linked.telegram).toBe(true);
     const account = await db.authAccount.findFirstOrThrow({ where: { provider: "TELEGRAM" } });
     expect(account.providerUserId).toBe("424242");
     expect(account.username).toBe("ali_v");
   });
 
-  it("ikkinchi kirishda xuddi shu foydalanuvchi, bonus ikki marta berilmaydi", async () => {
+  it("ikkinchi kirishda xuddi shu foydalanuvchi, balans oʻzgarmaydi", async () => {
     const app = createApp(db, env, { bot: null });
     const first = await login(request.agent(app), signInitData(TOKEN, person)).expect(200);
     const second = await login(request.agent(app), signInitData(TOKEN, person)).expect(200);
     expect(second.body.token).not.toBe(first.body.token);
     expect(await db.user.count()).toBe(1);
     const me = (await request(app).get("/api/me").set("origin", WEB).set("authorization", `Bearer ${second.body.token}`).expect(200)).body;
-    expect(me.bonusBalance).toBe(3000);
+    expect([me.bonusBalance, me.realBalance]).toEqual([0, 0]);
   });
 
   it("taklif botdagi /start dan olinadi (BotUser)", async () => {

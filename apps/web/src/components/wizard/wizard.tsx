@@ -123,7 +123,9 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const steps = visibleSteps(config, answers);
   const position = Math.min(index, steps.length - 1);
   const step = steps[position]!;
-  const price = pricing.data ? calcPrice(service, answers, pricing.data) : null;
+  // Birinchi ish bepul: server ham narxni 0 deb oladi (expectedPrice shunga mos boʻlishi shart).
+  const free = me.freeJobAvailable;
+  const price = pricing.data ? (free ? 0 : calcPrice(service, answers, pricing.data)) : null;
   const spendable = me.realBalance + me.bonusBalance;
 
   const loadDraft = useCallback(async () => {
@@ -302,7 +304,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
         </div>
         {step.type === "slider" && price !== null && (service === "essay" || service === "referat" || service === "independent") && (
           <p className="mt-3 text-center text-sm text-muted" aria-live="polite">
-            {t.wizard.price}: <strong className="text-text" data-testid="live-price">{formatSom(price)} {t.common.som}</strong>
+            {t.wizard.price}: <strong className="text-text" data-testid="live-price">{free ? t.wizard.free : `${formatSom(price)} ${t.common.som}`}</strong>
           </p>
         )}
         {stepError && (

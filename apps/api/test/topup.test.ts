@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { redeemPromo } from "../src/billing/promo.js";
 import { approveTopUp, rejectTopUp } from "../src/billing/topup.js";
 import { pdfFile } from "./fixtures.js";
-import { db, resetDb, testEnv, WEB } from "./helpers.js";
+import { db, resetDb, spendableUser, testEnv, WEB } from "./helpers.js";
 
 const env = testEnv({ CARD_NUMBER: "8600 1111 2222 3333" });
 beforeEach(resetDb);
@@ -15,6 +15,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 async function session(as?: string, appEnv = env) {
   const agent = request.agent(createApp(db, appEnv));
   await agent.post("/api/auth/dev").set("origin", WEB).send(as ? { as } : {}).expect(200);
+  await spendableUser((await agent.get("/api/me").expect(200)).body.id);
   const me = (await agent.get("/api/me").expect(200)).body;
   return {
     id: me.id as string,

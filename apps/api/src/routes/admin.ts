@@ -90,6 +90,7 @@ const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): Admi
   accounts: u.accounts.map((a) => `${a.provider === "TELEGRAM" ? "Telegram" : "Google"}: ${a.username ? `@${a.username}` : (a.email ?? a.providerUserId)}`),
   realBalance: u.realBalance,
   bonusBalance: u.bonusBalance,
+  freeUsed: u.freeUsed,
   jobs: u._count.jobs,
   invited: u._count.invitees,
   blocked: u.blockedAt !== null,

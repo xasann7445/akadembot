@@ -1,7 +1,6 @@
 import { Prisma, type AuthProvider } from "@prisma/client";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
-import { getSetting } from "../lib/settings.js";
 
 export interface ExternalIdentity {
   provider: AuthProvider;
@@ -51,7 +50,6 @@ export async function signInWith(
     }
 
     const created = await db.$transaction(async (tx) => {
-      const bonus = await getSetting(tx, "signup.bonus");
       // Telegram orqali kelganda taklif botdagi /start dan ham olinadi.
       const invitedBy =
         referrerId ?? (provider === "TELEGRAM" ? (await tx.botUser.findUnique({ where: { telegramId: providerUserId } }))?.referrerId : undefined);
@@ -61,16 +59,7 @@ export async function signInWith(
           referrerId: referrer?.id,
           name,
           avatarUrl,
-          bonusBalance: bonus,
           accounts: { create: { provider, providerUserId, username, email } },
-        },
-      });
-      await tx.ledgerEntry.create({
-        data: {
-          userId: user.id,
-          type: "SIGNUP_BONUS",
-          bonusDelta: bonus,
-          idempotencyKey: `signup:${user.id}`,
         },
       });
       return user.id;

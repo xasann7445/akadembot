@@ -4,7 +4,7 @@ import { generationAvailable } from "../src/ai/availability.js";
 import { createProvider } from "../src/ai/index.js";
 import { createApp } from "../src/app.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { client, db, essayAnswers, resetDb, testEnv, user, WEB } from "./helpers.js";
+import { client, db, essayAnswers, resetDb, spendableUser, testEnv, user, WEB } from "./helpers.js";
 
 beforeEach(resetDb);
 afterAll(() => db.$disconnect());
@@ -17,6 +17,7 @@ async function session(as: string) {
   const login = await request(createApp(db, dev, { bot: null })).post("/api/auth/dev").set("origin", WEB).send({ as }).expect(200);
   const cookie = String(login.headers["set-cookie"]).split(";")[0]!;
   const app = createApp(db, production(), { bot: null });
+  await spendableUser((await request(app).get("/api/me").set("cookie", cookie).expect(200)).body.id);
   const me = (await request(app).get("/api/me").set("cookie", cookie).expect(200)).body;
   return {
     id: me.id as string,

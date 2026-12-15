@@ -105,8 +105,8 @@ export const uz = {
     server_error: "Nimadir xato ketdi. Qayta urinib koʻring.",
   },
   home: {
-    bonusTitle: "Sizga {amount} soʻm bonus berildi",
-    bonusText: "Birinchi ishingizni hoziroq yaratib koʻring.",
+    freeTitle: "Birinchi ishingiz bepul",
+    freeText: "Istalgan xizmatdan birini tanlang — birinchi ish uchun toʻlov olinmaydi.",
     drafts: "Tugallanmagan qoralamalar",
     untitled: "Mavzu kiritilmagan",
     continue: "Davom etish",

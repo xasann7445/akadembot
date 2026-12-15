@@ -1,6 +1,6 @@
 import { Prisma, type Job } from "@prisma/client";
 import { calcPrice, findService, findWizard, validateAnswers, type ServiceId } from "@akadembot/shared";
-import { holdFunds } from "../billing/ledger.js";
+import { freeJobAvailable, holdFunds } from "../billing/ledger.js";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { getSettings } from "../lib/settings.js";
@@ -29,7 +29,11 @@ export async function createJob(db: Db, userId: string, input: CreateJobInput, a
   if (!checked.ok) throw new HttpError(400, "invalid_input");
   const answers = await resolveAnswers(db, userId, wizard, checked.answers);
 
-  const price = calcPrice(service.id as ServiceId, answers, await getSettings(db));
+  const fullPrice = calcPrice(service.id as ServiceId, answers, await getSettings(db));
+  // Birinchi ish bepul: toʻlov bosqichi oʻtkazib yuboriladi (narx 0). Huquq tranzaksiyada qulf ostida qayta tekshiriladi.
+  const owner = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { freeUsed: true } });
+  const free = await freeJobAvailable(db, userId, owner.freeUsed);
+  const price = free ? 0 : fullPrice;
   if (input.expectedPrice !== undefined && input.expectedPrice !== price) throw new HttpError(409, "price_changed");
 
   try {
@@ -44,7 +48,7 @@ export async function createJob(db: Db, userId: string, input: CreateJobInput, a
           requestKey: input.requestKey,
         },
       });
-      await holdFunds(tx, { userId, jobId: job.id, price });
+      await holdFunds(tx, { userId, jobId: job.id, price, free });
       await tx.draft.deleteMany({ where: { userId, service: service.id } });
       return tx.job.findUniqueOrThrow({ where: { id: job.id } });
     });

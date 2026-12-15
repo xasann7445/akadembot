@@ -49,19 +49,22 @@ describe("referal", () => {
     const inviter = await session("taklifchi");
     const friend = await session("dost", { ref: inviter.id });
     expect((await db.user.findUniqueOrThrow({ where: { id: friend.id } })).referrerId).toBe(inviter.id);
-    // Doʻstga odatdagi bonus, taklifchiga hali hech narsa
-    expect((await friend.me()).bonusBalance).toBe(3000);
-    expect((await inviter.me()).bonusBalance).toBe(3000);
+    // Roʻyxatdan oʻtish bonusi yoʻq: ikkalasida ham 0
+    expect((await friend.me()).bonusBalance).toBe(0);
+    expect((await inviter.me()).bonusBalance).toBe(0);
 
     await db.user.update({ where: { id: friend.id }, data: { realBalance: 10_000 } });
+    // Doʻstning birinchi ishi bepul, lekin taklifchi mukofoti baribir bir marta beriladi
     await essay(friend, "ref-essay-key-1");
-    expect((await inviter.me()).bonusBalance).toBe(4500);
+    expect((await friend.me()).realBalance).toBe(10_000);
+    expect((await inviter.me()).bonusBalance).toBe(1500);
     await essay(friend, "ref-essay-key-2");
-    expect((await inviter.me()).bonusBalance).toBe(4500);
+    expect((await friend.me()).realBalance).toBe(8000);
+    expect((await inviter.me()).bonusBalance).toBe(1500);
 
     const topUp = await db.topUpRequest.create({ data: { userId: friend.id, amount: 25_000 } });
     await approveTopUp(db, topUp.id);
-    expect((await inviter.me()).bonusBalance).toBe(9500);
+    expect((await inviter.me()).bonusBalance).toBe(6500);
 
     const stats = (await inviter.get("/api/referral").expect(200)).body;
     expect(stats).toMatchObject({ invited: 1, earned: 6500, percent: 20, months: 12 });
@@ -78,7 +81,7 @@ describe("referal", () => {
     await db.user.update({ where: { id: friend.id }, data: { createdAt: new Date(Date.now() - 400 * 86_400_000) } });
     const topUp = await db.topUpRequest.create({ data: { userId: friend.id, amount: 25_000 } });
     await approveTopUp(db, topUp.id);
-    expect((await inviter.me()).bonusBalance).toBe(3000);
+    expect((await inviter.me()).bonusBalance).toBe(0);
   });
 });
 

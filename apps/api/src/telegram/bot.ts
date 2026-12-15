@@ -1,4 +1,5 @@
 import { adminIds } from "../auth/admin.js";
+import { freeJobAvailable } from "../billing/ledger.js";
 import { setUserCreatedHook } from "../auth/accounts.js";
 import { busy } from "../jobs/lock.js";
 import type { Job } from "@prisma/client";
@@ -313,9 +314,15 @@ ${env.WEB_URL}`}`,
     // Sayt oʻrniga Mini App: tugma bot ichida ochadi. Taklif BotUser da saqlangan, kirishda hisobga olinadi.
     const markup = openApp();
     const url = referrer ? `${env.WEB_URL}/login?ref=${referrer.id}` : env.WEB_URL;
+    // Hisobi yoʻq (yangi) yoki bepul huquqi hali ochiq foydalanuvchiga eslatma; ishlatilgach yoʻqoladi.
+    const account = await db.authAccount.findUnique({
+      where: { provider_providerUserId: { provider: "TELEGRAM", providerUserId: telegramId } },
+      select: { user: { select: { id: true, freeUsed: true } } },
+    });
+    const free = !account || (await freeJobAvailable(db, account.user.id, account.user.freeUsed));
     const sent = await call("sendMessage", {
       chat_id: message.chat.id,
-      text: `Assalomu alaykum! Men AkademBot yordamchisiman. Tayyor fayllaringizni shu yerga yuboraman.${markup ? "" : `
+      text: `Assalomu alaykum! Men AkademBot yordamchisiman. Tayyor fayllaringizni shu yerga yuboraman.${free ? "\n\n🎁 Birinchi ishingiz bepul!" : ""}${markup ? "" : `
 
 Sayt: ${url}`}`,
       ...(markup ? { reply_markup: markup } : {}),

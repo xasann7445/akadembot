@@ -22,7 +22,7 @@ const LONG = Array.from({ length: 60 }, (_, i) => `${i + 1}-boʻlim. ${PARAGRAPH
 async function session() {
   const agent = request.agent(createApp(db, env));
   await agent.post("/api/auth/dev").set("origin", WEB).send({ as: "konspekt" }).expect(200);
-  await db.user.updateMany({ data: { realBalance: 50_000 } });
+  await db.user.updateMany({ data: { realBalance: 50_000, bonusBalance: 3000, freeUsed: true } });
   return {
     get: (url: string) => agent.get(url),
     post: (url: string, body: object) => agent.post(url).set("origin", WEB).send(body),

@@ -19,19 +19,44 @@ export function splitCharge(price: number, balance: { realBalance: number; bonus
 
 /** Foydalanuvchi qatorini tranzaksiya oxirigacha qulflaydi. */
 export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
-  const rows = await tx.$queryRaw<{ realBalance: number; bonusBalance: number }[]>`
-    SELECT "realBalance", "bonusBalance" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  const rows = await tx.$queryRaw<{ realBalance: number; bonusBalance: number; freeUsed: boolean }[]>`
+    SELECT "realBalance", "bonusBalance", "freeUsed" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
   const user = rows[0];
   if (!user) throw new HttpError(404, "not_found");
   return user;
 }
 
-/** Tranzaksiya ichida chaqiriladi, ish yozuvi allaqachon yaratilgan boʻlishi kerak. */
+/**
+ * "Birinchi ish bepul": huquq ishlatilmagan va hozir shu huquq bilan ketayotgan (HELD) ish yoʻq.
+ * Ish muvaffaqiyatli tugaguncha huquq "band", xato boʻlsa qaytadi.
+ */
+export async function freeJobAvailable(db: Db | Prisma.TransactionClient, userId: string, freeUsed: boolean, exceptJobId?: string) {
+  if (freeUsed) return false;
+  const reserved = await db.job.count({
+    where: { userId, free: true, chargeState: "HELD", ...(exceptJobId ? { id: { not: exceptJobId } } : {}) },
+  });
+  return reserved === 0;
+}
+
+/**
+ * Tranzaksiya ichida chaqiriladi, ish yozuvi allaqachon yaratilgan boʻlishi kerak.
+ * free: ish bepul (narx 0) sifatida yaratilgan; huquq qulf ostida qayta tekshiriladi.
+ */
 export async function holdFunds(
   tx: Prisma.TransactionClient,
-  input: { userId: string; jobId: string; price: number },
+  input: { userId: string; jobId: string; price: number; free?: boolean },
 ) {
   const balance = await lockUser(tx, input.userId);
+  if (input.free) {
+    // Ikki ish bir vaqtda kelsa ham bepul faqat bittasiga tegadi; qolgani narx oʻzgardi deb rad etiladi.
+    if (!(await freeJobAvailable(tx, input.userId, balance.freeUsed, input.jobId))) throw new HttpError(409, "price_changed");
+    const split = { paidReal: 0, paidBonus: 0 };
+    await tx.job.update({ where: { id: input.jobId }, data: { ...split, price: 0, free: true, chargeState: "HELD" } });
+    await tx.ledgerEntry.create({
+      data: { userId: input.userId, jobId: input.jobId, type: "CHARGE", idempotencyKey: `hold:${input.jobId}`, note: "free_first_job" },
+    });
+    return split;
+  }
   const split = splitCharge(input.price, balance);
   if (!split) throw new HttpError(402, "insufficient_funds");
   await tx.user.update({
@@ -50,6 +75,11 @@ export async function holdFunds(
     },
   });
   return split;
+}
+
+/** Bepul ish muvaffaqiyatli tugadi: huquq ishlatilgan. */
+export async function markFreeUsed(tx: Prisma.TransactionClient, job: { id: string; userId: string; free: boolean }) {
+  if (job.free) await tx.user.update({ where: { id: job.userId }, data: { freeUsed: true } });
 }
 
 export async function captureCharge(db: Db | Prisma.TransactionClient, jobId: string): Promise<boolean> {
@@ -75,7 +105,8 @@ export async function refundCharge(
   const job = await tx.job.findUniqueOrThrow({ where: { id: jobId } });
   await tx.user.update({
     where: { id: job.userId },
-    data: { realBalance: { increment: job.paidReal }, bonusBalance: { increment: job.paidBonus } },
+    // Bepul ish bekor boʻlsa (xato yoki admin qaytarishi) bepul huquq ham qaytadi.
+    data: { realBalance: { increment: job.paidReal }, bonusBalance: { increment: job.paidBonus }, ...(job.free ? { freeUsed: false } : {}) },
   });
   await tx.ledgerEntry.create({
     data: {

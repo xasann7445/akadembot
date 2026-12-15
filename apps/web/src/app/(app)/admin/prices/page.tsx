@@ -15,7 +15,6 @@ const FIELDS: [SettingKey, string][] = [
   ["price.summary.short", "Konspekt: qisqa (soʻm)"],
   ["price.summary.medium", "Konspekt: oʻrtacha (soʻm)"],
   ["price.summary.detailed", "Konspekt: batafsil (soʻm)"],
-  ["signup.bonus", "Yangi foydalanuvchi bonusi"],
   ["fx.usdUzs", "1 USD kursi (AI xarajati uchun)"],
 ];
 

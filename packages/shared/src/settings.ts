@@ -3,7 +3,6 @@
  * boshlangʻich holat: bazadagi qiymat ustun turadi. Summalar butun soʻmda.
  */
 export const DEFAULT_SETTINGS = {
-  "signup.bonus": 3000,
   /** Taqdimot narxi (bitta tur; eski "Standart" narxi migratsiyada shu kalitga koʻchirildi) */
   "price.presentation": 3000,
   "price.essay.base": 2000,

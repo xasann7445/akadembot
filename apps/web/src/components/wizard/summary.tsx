@@ -52,14 +52,14 @@ export function Summary({
           <p className="flex items-baseline justify-between">
             <span className="text-muted">{t.wizard.price}</span>
             <span className="text-2xl font-bold tabular-nums" data-testid="price">
-              {som(price)}
+              {me.freeJobAvailable ? t.wizard.free : som(price)}
             </span>
           </p>
           <p className="mt-2 flex justify-between text-sm">
             <span className="text-muted">{t.wizard.balance}</span>
             <span className="tabular-nums">{som(balance)}</span>
           </p>
-          {price <= balance ? (
+          {me.freeJobAvailable ? null : price <= balance ? (
             <p className="flex justify-between text-sm">
               <span className="text-muted">{t.wizard.after}</span>
               <span className="tabular-nums">{som(balance - price)}</span>

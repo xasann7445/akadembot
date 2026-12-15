@@ -74,13 +74,13 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   await inviter.goto("/profile");
   const link = await inviter.getByRole("textbox", { name: "Sayt havolasi" }).inputValue();
 
-  // Roʻyxatdan oʻtish (referal havolasi orqali) va bonus
+  // Roʻyxatdan oʻtish (referal havolasi orqali): bonus yoʻq, birinchi ish bepul
   const context = await browser.newContext({ baseURL: WEB });
   const user = await context.newPage();
   watch(user);
   await user.goto(link);
   await login(user, "yakuniy");
-  await expect(user.getByText("Sizga 3 000 soʻm bonus berildi")).toBeVisible();
+  await expect(user.getByTestId("free-job-banner")).toBeVisible();
 
   // Insho
   await user.goto("/create/essay");
@@ -98,7 +98,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   await finishJob(user);
   await done(user);
   const afterEssay = await balance(user);
-  expect(afterEssay).toBeLessThan(3000);
+  expect(afterEssay).toBe(0); // birinchi ish bepul edi
 
   // Taqdimotga mablagʻ yetmaydi
   await presentationSteps(user);
@@ -142,7 +142,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   // Referal: birinchi ish uchun 1 500 va toʻlovning 20% i
   await inviter.goto("/profile");
   await expect(inviter.getByTestId("invited")).toHaveText("1");
-  expect(await balance(inviter)).toBe(3000 + 1500 + 5000);
+  expect(await balance(inviter)).toBe(1500 + 5000);
 
   // Admin dashboard
   await admin.goto("/admin");

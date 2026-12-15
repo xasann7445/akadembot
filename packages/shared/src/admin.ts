@@ -5,7 +5,7 @@ export interface AdminTotals {
   jobs: number;
   /** Tasdiqlangan toʻlovlar, soʻm */
   revenue: number;
-  /** Yakunlangan ishlar narxi (bonus bilan), soʻm */
+  /** Yakunlangan ishlar narxi (bonus bilan; bepul ishlar 0), soʻm */
   serviceSales: number;
   /** AI xarajati, soʻm */
   aiCost: number;
@@ -43,6 +43,8 @@ export interface AdminUserDto {
   accounts: string[];
   realBalance: number;
   bonusBalance: number;
+  /** "Birinchi ish bepul" huquqi ishlatilgan */
+  freeUsed: boolean;
   jobs: number;
   invited: number;
   blocked: boolean;

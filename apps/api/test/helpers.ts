@@ -28,8 +28,15 @@ export async function resetDb() {
   await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(", ")} CASCADE`);
 }
 
-/** Cookie saqlaydigan mijoz: dev kirish orqali foydalanuvchi ochadi. */
-export async function client(env: Env, as?: string, options: AppOptions = {}) {
+/**
+ * Yangi foydalanuvchi endi bonussiz, birinchi ishi bepul. Koʻp testlar esa narxni 3000 soʻmlik bonus bilan
+ * toʻlashga tayanadi: shu holatni tiklaydi (bepul huquq ishlatilgan, bonus 3000). Yangi qoidani tekshiruvchi
+ * testlar buni chaqirmaydi.
+ */
+export const spendableUser = (id: string) => db.user.update({ where: { id }, data: { freeUsed: true, bonusBalance: 3000 } });
+
+/** Cookie saqlaydigan mijoz: dev kirish orqali foydalanuvchi ochadi. `fresh`: haqiqiy yangi foydalanuvchi (bonussiz, bepul huquq bilan). */
+export async function client(env: Env, as?: string, { fresh = false, ...options }: AppOptions & { fresh?: boolean } = {}) {
   const app = createApp(db, env, options);
   const agent = request.agent(app);
   // superagent standart "Connection: close" yuboradi: Windows da katta javob (100 KB+) oʻqilayotganda server soketni
@@ -37,6 +44,10 @@ export async function client(env: Env, as?: string, options: AppOptions = {}) {
   const send = (method: "get" | "post" | "put" | "patch" | "delete", url: string) => agent[method](url).set("origin", WEB).set("connection", "keep-alive");
   await send("post", "/api/auth/dev").send(as ? { as } : {}).expect(200);
   const me = (await send("get", "/api/me").expect(200)).body;
+  // Faqat hozir yaratilgan foydalanuvchiga (qayta kirishda balans buzilmasin).
+  if (!fresh && me.bonusBalance === 0 && me.realBalance === 0 && me.freeJobAvailable && !(await db.job.count({ where: { userId: me.id } }))) {
+    await spendableUser(me.id);
+  }
   return {
     id: me.id as string,
     app,

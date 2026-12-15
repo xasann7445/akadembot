@@ -3,7 +3,7 @@ import type { Job } from "@prisma/client";
 import type { Answers } from "@akadembot/shared";
 import { generationAvailable } from "../ai/availability.js";
 import { trackedAi, type AiProvider } from "../ai/index.js";
-import { captureCharge, refundCharge } from "../billing/ledger.js";
+import { captureCharge, markFreeUsed, refundCharge } from "../billing/ledger.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
 import { createStorage, type Storage } from "../files/storage.js";
@@ -59,7 +59,7 @@ export async function failJob(db: Db, job: Job, reason: string) {
     });
     if (count !== 1) return;
     const refunded = await refundCharge(tx, job.id, { note: "generation_failed" });
-    await notify(tx, job.userId, "jobFailed", { title: job.title, amount: refunded ? job.price : 0 }, `/tasks/${job.id}`);
+    await notify(tx, job.userId, job.free ? "jobFailedFree" : "jobFailed", { title: job.title, amount: refunded ? job.price : 0 }, `/tasks/${job.id}`);
   });
   hub.finish(job.id);
 }
@@ -88,6 +88,7 @@ async function completeJob(db: Db, storage: Storage, job: Job, folder: string, o
       })),
     });
     await captureCharge(tx, job.id);
+    await markFreeUsed(tx, job);
     await rewardFirstJob(tx, job.userId);
     await notify(tx, job.userId, "jobDone", { title: job.title }, `/tasks/${job.id}`);
     return true;

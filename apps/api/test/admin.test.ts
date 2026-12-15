@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createProvider, type AiProvider } from "../src/ai/index.js";
 import { createApp } from "../src/app.js";
 import { processNextJob } from "../src/jobs/worker.js";
-import { db, essayAnswers, resetDb, testEnv, WEB } from "./helpers.js";
+import { db, essayAnswers, resetDb, spendableUser, testEnv, WEB } from "./helpers.js";
 
 const env = testEnv({ CARD_NUMBER: "8600 1111 2222 3333" });
 const ai = createProvider(env);
@@ -15,6 +15,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
 async function session(as?: string, appEnv = env) {
   const agent = request.agent(createApp(db, appEnv, { bot: null }));
   await agent.post("/api/auth/dev").set("origin", WEB).send(as ? { as } : {}).expect(200);
+  await spendableUser((await agent.get("/api/me").expect(200)).body.id);
   const me = (await agent.get("/api/me").expect(200)).body;
   return {
     id: me.id as string,

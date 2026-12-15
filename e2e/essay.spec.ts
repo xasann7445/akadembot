@@ -6,7 +6,7 @@ test("insho: wizard, taklif, qoralama, stream va yuklab olish", async ({ page })
   page.on("pageerror", (e) => errors.push(e.message));
 
   await login(page, "insho");
-  await expect(page.getByText("Sizga 3 000 soʻm bonus berildi")).toBeVisible();
+  await expect(page.getByTestId("free-job-banner")).toContainText("Birinchi ishingiz bepul");
   await shot(page, "01-bosh-sahifa", true);
 
   await page.goto("/create/essay");
@@ -20,7 +20,7 @@ test("insho: wizard, taklif, qoralama, stream va yuklab olish", async ({ page })
   // Qoralama: sahifadan chiqib qaytamiz
   await stepIs(page, "words");
   await page.locator('input[type="range"]').fill("700");
-  await expect(page.getByTestId("live-price")).toHaveText("2 300 soʻm");
+  await expect(page.getByTestId("live-price")).toHaveText("Birinchi ish bepul");
   await page.waitForTimeout(900);
   await page.goto("/");
   await expect(page.getByText("Tugallanmagan qoralamalar")).toBeVisible();
@@ -29,14 +29,14 @@ test("insho: wizard, taklif, qoralama, stream va yuklab olish", async ({ page })
   await page.getByRole("dialog").getByRole("button", { name: "Davom etish" }).click();
 
   await stepIs(page, "words");
-  await expect(page.getByTestId("live-price")).toHaveText("2 300 soʻm");
+  await expect(page.getByTestId("live-price")).toHaveText("Birinchi ish bepul");
   await next(page);
   await stepIs(page, "experience");
   await skip(page);
   await type(page, "author", "Ali Valiyev");
   await choose(page, "level", "Oʻrtacha");
   await stepIs(page, "summary");
-  await expect(page.getByTestId("price")).toHaveText("2 300 soʻm");
+  await expect(page.getByTestId("price")).toHaveText("Birinchi ish bepul");
   await shot(page, "03-xulosa", true);
 
   await finishJob(page);

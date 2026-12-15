@@ -16,6 +16,11 @@ const TEMPLATES = {
     ru: ["Не удалось подготовить", "При подготовке «{title}» произошла ошибка. {amount} сум возвращены на баланс."],
     en: ["Generation failed", "Something went wrong with “{title}”. {amount} soʻm were returned to your balance."],
   },
+  jobFailedFree: {
+    uz: ["Ish tayyorlanmadi", "«{title}» tayyorlashda xato boʻldi. Birinchi ish bepul huquqingiz saqlab qolindi, qayta urinib koʻring."],
+    ru: ["Не удалось подготовить", "При подготовке «{title}» произошла ошибка. Право на бесплатную первую работу сохранено, попробуйте ещё раз."],
+    en: ["Generation failed", "Something went wrong with “{title}”. Your free first work is still available, please try again."],
+  },
   jobRefunded: {
     uz: ["Pul qaytarildi", "«{title}» uchun {amount} soʻm balansingizga qaytarildi."],
     ru: ["Средства возвращены", "За «{title}» возвращено {amount} сум."],

@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { choose, done, finishJob, login, next, shot, stepIs, topUp, type } from "./helpers";
+import { choose, done, finishJob, login, next, shot, stepIs, type } from "./helpers";
 
-test("referat: manba yuklash, shablon, mundarija va .docx", async ({ page, browser }) => {
+test("referat: manba yuklash, shablon, mundarija va .docx", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
   await login(page, "referat");
-  await topUp(page, browser, 5000); // narx (4 000) yangi foydalanuvchi bonusidan (3 000) koʻp
   await page.goto("/create/referat");
   await choose(page, "language", "Oʻzbekcha (lotin)");
   await type(page, "institution", "Toshkent davlat universiteti");
@@ -37,7 +36,7 @@ test("referat: manba yuklash, shablon, mundarija va .docx", async ({ page, brows
   await shot(page, "09-hujjat-shablonlari", true);
   await choose(page, "template", /Akademik koʻk/);
   await stepIs(page, "summary");
-  await expect(page.getByTestId("price")).toHaveText("4 000 soʻm");
+  await expect(page.getByTestId("price")).toHaveText("Birinchi ish bepul");
   await finishJob(page);
   await done(page);
 

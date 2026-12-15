@@ -40,7 +40,7 @@ test("konspekt: matndan wizard, natija va .docx yuklab olish", async ({ page }) 
   await stepIs(page, "topic");
   await skip(page);
   await stepIs(page, "summary");
-  await expect(page.getByTestId("price")).toHaveText("1 500 soʻm");
+  await expect(page.getByTestId("price")).toHaveText("Birinchi ish bepul");
   await finishJob(page);
   await done(page);
 

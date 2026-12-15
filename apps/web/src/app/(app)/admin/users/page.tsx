@@ -109,6 +109,9 @@ export default function Users() {
                 <p className="text-sm text-muted">
                   {when(user.createdAt)} · {user.jobs} ta ish · {user.invited} ta taklif
                 </p>
+                <p className="text-sm text-muted" data-testid="free-status">
+                  Birinchi ish bepul: {user.freeUsed ? "ishlatilgan" : "ishlatilmagan"}
+                </p>
               </div>
               <p className="text-sm tabular-nums">
                 Asosiy: <strong>{som(user.realBalance)}</strong>

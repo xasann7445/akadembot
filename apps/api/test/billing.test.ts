@@ -63,7 +63,7 @@ describe("balans yadrosi", () => {
     expect([first, second]).toEqual([true, false]);
     expect((await user(me.id)).bonusBalance).toBe(3000);
     expect(await captureCharge(db, job.id)).toBe(false);
-    expect((await ledger(me.id)).map((e) => e.type)).toEqual(["SIGNUP_BONUS", "CHARGE", "REFUND"]);
+    expect((await ledger(me.id)).map((e) => e.type)).toEqual(["CHARGE", "REFUND"]);
   });
 
   it("capture qilingan pul oddiy refund bilan qaytmaydi, admin qaytara oladi", async () => {

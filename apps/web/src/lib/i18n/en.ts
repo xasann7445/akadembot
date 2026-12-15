@@ -106,8 +106,8 @@ export const en: Dictionary = {
     server_error: "Something went wrong. Please try again.",
   },
   home: {
-    bonusTitle: "You received a {amount} UZS bonus",
-    bonusText: "Try creating your first piece of work now.",
+    freeTitle: "Your first work is free",
+    freeText: "Pick any service — your first work costs nothing.",
     drafts: "Unfinished drafts",
     untitled: "No topic yet",
     continue: "Continue",

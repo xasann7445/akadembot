@@ -5,7 +5,6 @@ import type { PublicConfigDto } from "@akadembot/shared";
 import type { Env } from "../env.js";
 import type { Db } from "../db.js";
 import { HttpError } from "../lib/errors.js";
-import { getSetting } from "../lib/settings.js";
 import { signInWith } from "./accounts.js";
 import { cookieOptions, endSession, requireAuth, startSession } from "./session.js";
 
@@ -32,7 +31,6 @@ export function authRoutes(db: Db, env: Env) {
       telegramBotUsername: env.TELEGRAM_BOT_TOKEN ? (env.TELEGRAM_BOT_USERNAME ?? null) : null,
       googleEnabled,
       devLogin: env.NODE_ENV === "development",
-      signupBonus: await getSetting(db, "signup.bonus"),
       supportUrl: env.SUPPORT_TELEGRAM_URL ?? null,
     };
     res.json(config);

@@ -7,7 +7,7 @@ import { createProvider, type AiProvider } from "../src/ai/index.js";
 import { createApp } from "../src/app.js";
 import { processNextJob } from "../src/jobs/worker.js";
 import { docxFile, pdfFile } from "./fixtures.js";
-import { client, db, download, resetDb, testEnv, WEB } from "./helpers.js";
+import { client, db, download, resetDb, spendableUser, testEnv, WEB } from "./helpers.js";
 
 const env = testEnv();
 beforeEach(resetDb);
@@ -32,6 +32,7 @@ const answers = (extra: object = {}) => ({
 async function session(as?: string) {
   const agent = request.agent(createApp(db, env));
   await agent.post("/api/auth/dev").set("origin", WEB).send(as ? { as } : {}).expect(200);
+  await spendableUser((await agent.get("/api/me").expect(200)).body.id);
   return {
     get: (url: string) => agent.get(url),
     post: (url: string, body: object) => agent.post(url).set("origin", WEB).send(body),

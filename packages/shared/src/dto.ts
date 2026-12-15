@@ -10,6 +10,8 @@ export interface MeDto {
   theme: Theme;
   realBalance: number;
   bonusBalance: number;
+  /** "Birinchi ish bepul" huquqi bor: ish yaratishda narx 0 */
+  freeJobAvailable: boolean;
   isAdmin: boolean;
   linked: { telegram: boolean; google: boolean };
   unreadNotifications: number;
@@ -21,7 +23,6 @@ export interface PublicConfigDto {
   telegramBotUsername: string | null;
   googleEnabled: boolean;
   devLogin: boolean;
-  signupBonus: number;
   /** "Telegramda yozish" havolasi */
   supportUrl: string | null;
 }
@@ -37,9 +38,6 @@ export interface DraftDto {
 
 export interface DashboardDto {
   stats: { done: number; active: number; thisMonth: number };
-  signupBonus: number;
-  /** Bonus banneri: faqat bir marta keladi, server oʻsha zahoti belgilaydi */
-  bonusBanner: { amount: number } | null;
   drafts: { id: string; service: ServiceId; title: string | null; step: number; updatedAt: string }[];
   files: { id: string; jobId: string; name: string; kind: string; createdAt: string }[];
 }
