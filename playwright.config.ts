@@ -35,6 +35,7 @@ export default defineConfig({
         FILES_DIR: path.resolve("test-results/files"),
         CARD_NUMBER: "8600 1234 5678 9012",
         CARD_HOLDER: "AKADEMBOT TEST",
+        SMS_WEBHOOK_SECRET: "e2e-sms-secret-0123456789abcdef",
       },
     },
     {

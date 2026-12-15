@@ -12,14 +12,13 @@ import { createStorage } from "../files/storage.js";
 import { randomBytes } from "node:crypto";
 import { isLoginToken, LOGIN_TOKEN_TTL_MS, sha256 } from "../auth/login-token.js";
 import { createSubscriptions } from "../subscription/index.js";
-import { hasReceiptFile, receiptTelegram, type ReceiptMessage } from "./receipts.js";
 import { topUpTelegram, type TgUser } from "./topups.js";
 
 export type SendResult = "sent" | "not_started" | "failed";
 
 interface Update {
   update_id: number;
-  message?: ReceiptMessage & { text?: string };
+  message?: { chat: { id: number; type: string }; from?: TgUser; photo?: unknown[]; document?: unknown; text?: string };
   callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number } } };
 }
 
@@ -213,7 +212,6 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
   const topUps = topUpTelegram(db, env, call, storage);
   const subs = createSubscriptions(db, env, call);
   const logChannel = createLogChannel(db, call, storage, sendDocument);
-  const receipts = receiptTelegram(db, env, call, storage, fetcher, topUps.notifyTopUp);
 
   const reply = (chatId: number, text: string, markup?: object) =>
     call("sendMessage", { chat_id: chatId, text, ...(markup ? { reply_markup: markup } : {}) });
@@ -345,17 +343,14 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
       if (/^\/pending(?:@\w+)?$/.test(message.text.trim())) return void (await topUps.handlePending(message.from, message.chat.id));
       if (await topUps.handleReasonText(message.from, message.chat.id, message.text)) return;
     }
-    if (message && hasReceiptFile(message) && message.chat.type === "private") return receipts.handleReceipt(message);
-    const pay = message?.text?.match(/^\/start(?:@\w+)?\s+pay_([A-Za-z0-9_-]+)$/)?.[1];
-    if (pay && message?.chat.type === "private" && message.from) return receipts.handleStart(pay, message.chat.id, message.from);
     const login = message?.text?.match(/^\/start(?:@\w+)?\s+login_([A-Za-z0-9_-]+)$/)?.[1];
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
     }
     // Zaxira: boshqa hech qaysi handler ushlamagan xabar (shaxsiy chatda) — saytni Mini App sifatida ochadigan tugma.
     if (message && message.chat.type === "private" && message.from && !message.text?.startsWith("/start")) {
-      // Rasm (chek boʻlmagan) — jim: hech narsa yozilmaydi
-      if (message.photo) return;
+      // Rasm yoki fayl — jim: hech narsa yozilmaydi (chek qabul qilinmaydi)
+      if (message.photo || message.document) return;
       const markup = openApp("", "Saytga kirish");
       await call("sendMessage", {
         chat_id: message.chat.id,
@@ -375,7 +370,9 @@ ${env.WEB_URL}`}`,
     if (!known) await db.botUser.create({ data: { telegramId, referrerId: referrer?.id } });
 
     // Sayt oʻrniga Mini App: tugma bot ichida ochadi. Taklif BotUser da saqlangan, kirishda hisobga olinadi.
-    const markup = openApp();
+    const markup = miniAppReady
+      ? { inline_keyboard: [[{ text: "🚀 Ochish", web_app: { url: env.WEB_URL } }], [{ text: "💳 Balansni toʻldirish", web_app: { url: `${env.WEB_URL}/balance` } }]] }
+      : undefined;
     const url = referrer ? `${env.WEB_URL}/login?ref=${referrer.id}` : env.WEB_URL;
     // Hisobi yoʻq (yangi) yoki bepul huquqi hali ochiq foydalanuvchiga eslatma; ishlatilgach yoʻqoladi.
     const account = await db.authAccount.findUnique({
@@ -443,7 +440,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, sendReceiptPrompt: receipts.sendPrompt, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
+  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

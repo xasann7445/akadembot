@@ -325,3 +325,39 @@ describe("CardXabar xabarlari", () => {
     expect(texts(tg.calls, "900").some((x) => x.includes("Moslanmagan kirim: 1"))).toBe(true);
   });
 });
+
+describe("bekor qilish va sozlama", () => {
+  it("egasi bekor qiladi: summa boʻshaydi; tasdiqlangan boʻlsa 409; begona 404", async () => {
+    const { me, hook, order } = await setup();
+    const a = await order(15_000);
+    const stranger = await client(env, "begona", { bot: null });
+    await stranger.post(`/api/topups/${a.id}/cancel`).expect(404);
+    const res = await me.post(`/api/topups/${a.id}/cancel`).expect(200);
+    expect(res.body.status).toBe("CANCELLED");
+    // Summa boʻshadi: boshqa foydalanuvchi aynan 15 000 ni oladi
+    const other = await db.user.create({ data: { name: "Keyingi" } });
+    expect((await createSmsTopUp(db, other.id, 15_000)).uniqueAmount).toBe(15_000);
+    // Bekor qilingan toʻlovga pul tushsa avto berilmaydi
+    const b = await order(20_000);
+    await hook({ text: income(String(b.uniqueAmount)), id: "c-1" }).expect(200);
+    await me.post(`/api/topups/${b.id}/cancel`).expect(409);
+    expect((await user(me.id)).realBalance).toBe(20_000);
+  });
+
+  it("bekor qilingan toʻlov summasiga kelgan pul berilmaydi (moslanmagan kirim)", async () => {
+    const { me, hook, order } = await setup();
+    const a = await order(15_000);
+    await me.post(`/api/topups/${a.id}/cancel`).expect(200);
+    expect((await hook({ text: income("15 000.00"), id: "c-2" }).expect(200)).body.outcome).toBe("unmatched");
+    expect((await user(me.id)).realBalance).toBe(0);
+  });
+
+  it("/topups/config: karta, qoʻllab-quvvatlash, avto holati; kalit yoʻq boʻlsa auto=false va yaratib boʻlmaydi", async () => {
+    const { me } = await setup();
+    const cfg = (await me.get("/api/topups/config").expect(200)).body;
+    expect(cfg).toMatchObject({ auto: true, cardNumber: "8600 1111 2222 3333", min: 1000 });
+    const off = await client(testEnv({ TELEGRAM_BOT_TOKEN: "123:TEST", CARD_NUMBER: "8600 1111 2222 3333" }), "yopiq", { bot: null });
+    expect((await off.get("/api/topups/config").expect(200)).body.auto).toBe(false);
+    await off.post("/api/topups/sms").send({ amount: 10_000 }).expect(503);
+  });
+});

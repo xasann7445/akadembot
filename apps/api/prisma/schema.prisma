@@ -60,6 +60,8 @@ enum TopUpStatus {
   REJECTED
   /// SMS orqali toʻlov muddati (20 daqiqa) tugadi
   EXPIRED
+  /// Foydalanuvchi oʻzi bekor qildi
+  CANCELLED
 }
 
 enum PaymentProviderId {

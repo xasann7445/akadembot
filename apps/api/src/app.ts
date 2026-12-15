@@ -112,7 +112,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   }
   // Majburiy obuna: generatsiya, toʻlov va AI yoʻllari. Toʻlov va generatsiya oldidan keshsiz tekshiriladi.
   const subs = bot?.subscriptions ?? null;
-  app.post(["/api/jobs", "/api/topups", "/api/topups/intent", "/api/topups/sms", "/api/chat/threads/:id/confirm"], requireSubscription(subs, env, true));
+  app.post(["/api/jobs", "/api/topups", "/api/topups/sms", "/api/chat/threads/:id/confirm"], requireSubscription(subs, env, true));
   app.post(
     ["/api/uploads/source", "/api/ai/suggest-topic", "/api/chat/threads", "/api/chat/threads/:id/messages", "/api/chat/threads/:id/service", "/api/chat/threads/:id/answer", "/api/chat/threads/:id/edit"],
     requireSubscription(subs, env, false),
@@ -123,7 +123,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", jobRoutes(db, env, onJobCreated, bot, available));
   app.use("/api", aiRoutes(db, ai));
   app.use("/api", uploadRoutes(db, env));
-  app.use("/api", billingRoutes(db, env, bot));
+  app.use("/api", billingRoutes(db, env, bot, reader));
   app.use("/api", chatRoutes(db, ai, onJobCreated, available));
   app.use("/api", socialRoutes(db, env));
   // Shablonlar: oʻz tekshiruvi (admin boʻlmaganga 403), shuning uchun umumiy requireAdmin dan oldin.

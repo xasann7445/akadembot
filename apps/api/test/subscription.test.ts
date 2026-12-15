@@ -157,7 +157,7 @@ describe("obuna tekshiruvi (API)", () => {
     expect(tg.asked()).toHaveLength(2);
     // Toʻlov: keshsiz. Chiqib ketgan foydalanuvchi kesh tufayli oʻtib ketmaydi.
     tg.status.set(`${CH1.id}:${alice.id}`, "left");
-    await s.post("/api/topups/intent", { amount: 10000 }).expect(403);
+    await s.post("/api/topups/sms", { amount: 10000 }).expect(403);
     expect(tg.asked()).toHaveLength(3);
   });
 

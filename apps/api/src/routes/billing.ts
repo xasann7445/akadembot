@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatSom, TOPUP_LIMITS, type LedgerDto, type TopUpDto, type TopUpInfoDto } from "@akadembot/shared";
 import type { TopUpRequest } from "@prisma/client";
 import { requireAuth } from "../auth/session.js";
-import { createIntent, createReceiptTopUp, intentStatus, RECEIPT_MAX } from "../billing/receipt.js";
+import { createReceiptTopUp, RECEIPT_MAX } from "../billing/receipt.js";
 import { redeemPromo } from "../billing/promo.js";
 import { createSmsTopUp, expireStale, SMS_TTL_MS } from "../billing/sms-payments.js";
 import type { Db } from "../db.js";
@@ -14,10 +14,10 @@ import { singleFile } from "../files/upload.js";
 import { HttpError } from "../lib/errors.js";
 import { parse } from "../lib/validate.js";
 import type { Bot } from "../telegram/bot.js";
+import type { CardReader } from "../telegram/card-reader.js";
 
 const DEMO_CARD = "8600 0000 0000 0000";
 
-const intentBody = z.object({ amount: z.coerce.number().int().min(TOPUP_LIMITS.min).max(TOPUP_LIMITS.max), chat: z.boolean().optional() });
 const amountBody = z.object({ amount: z.coerce.number().int().min(TOPUP_LIMITS.min).max(TOPUP_LIMITS.max) });
 const promoBody = z.object({ code: z.string().trim().min(2).max(40) });
 
@@ -43,7 +43,7 @@ export function cardInfo(env: Env): TopUpInfoDto {
 export const smsInstruction = (base: number, amount: number, card: string | null) =>
   `${amount !== base ? `⚠️ ${formatSom(base)} soʻm hozir boshqa toʻlovda band. Iltimos, ${formatSom(amount)} soʻm tashlang (${SMS_TTL_MS / 60_000} daqiqa ichida).\n\n` : ""}Aynan ${formatSom(amount)} soʻm tashlang, bir soʻm ham kam yoki koʻp emas. ${SMS_TTL_MS / 60_000} daqiqa ichida.${card ? `\n\n💳 ${card}` : ""}`;
 
-export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
+export function billingRoutes(db: Db, env: Env, bot: Bot | null = null, reader: Pick<CardReader, "status"> | null = null) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
   const limiter = rateLimit({
@@ -59,15 +59,48 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
     res.json(cardInfo(env));
   });
 
+  /**
+   * Avtomatik toʻlov ishlaydimi: karta va webhook kaliti sozlangan hamda Telegram akkaunt ulangan boʻlsa.
+   * (Faqat lokal ishlab chiqishda akkaunt shart emas: webhookni qoʻlda chaqirib sinash mumkin.)
+   */
+  const autoAvailable = async () => {
+    const info = cardInfo(env);
+    if (!info.cardNumber || !info.auto) return false;
+    if (env.NODE_ENV === "development") return true;
+    return (await reader?.status())?.state === "connected";
+  };
+
+  router.get("/topups/config", requireAuth, async (_req, res) => {
+    const info = cardInfo(env);
+    res.json({
+      auto: await autoAvailable(),
+      cardNumber: info.cardNumber,
+      cardHolder: info.cardHolder,
+      supportUrl: env.SUPPORT_TELEGRAM_URL ?? null,
+      min: TOPUP_LIMITS.min,
+      max: TOPUP_LIMITS.max,
+    });
+  });
+
   // Noyob summali toʻlov: SMS kelganda avtomatik tasdiqlanadi (chek yuborish yoʻli zaxira sifatida qoladi).
   router.post("/topups/sms", requireAuth, limiter, async (req, res) => {
     const info = cardInfo(env);
     if (!info.cardNumber) throw new HttpError(503, "topup_unavailable");
-    if (!info.auto) throw new HttpError(503, "sms_not_configured");
+    if (!(await autoAvailable())) throw new HttpError(503, "sms_not_configured");
     const { amount } = parse(amountBody, req.body);
     const topUp = await createSmsTopUp(db, req.user!.id, amount);
     void bot?.sendText(req.user!.id, smsInstruction(topUp.amount, topUp.uniqueAmount!, info.cardNumber)).catch(() => {});
     res.status(201).json(toTopUpDto(topUp));
+  });
+
+  // Foydalanuvchi oʻz kutilayotgan toʻlovini bekor qiladi: noyob summa boʻshaydi. Tasdiqlangan boʻlsa 409.
+  router.post("/topups/:id/cancel", requireAuth, async (req, res) => {
+    const where = { id: String(req.params.id), userId: req.user!.id };
+    const { count } = await db.topUpRequest.updateMany({ where: { ...where, status: "PENDING" }, data: { status: "CANCELLED" } });
+    const row = await db.topUpRequest.findFirst({ where });
+    if (!row) throw new HttpError(404, "not_found");
+    if (!count && row.status === "APPROVED") throw new HttpError(409, "already_paid");
+    res.json(toTopUpDto(row));
   });
 
   router.get("/topups", requireAuth, async (req, res) => {
@@ -86,35 +119,6 @@ export function billingRoutes(db: Db, env: Env, bot: Bot | null = null) {
     // Adminlarga Telegramda xabar: javobni kutdirmaymiz, xato foydalanuvchiga tegmaydi.
     void bot?.notifyTopUp(topUp.id).catch((e: Error) => console.error("telegram topup:", e.name));
     res.status(201).json(toTopUpDto(topUp));
-  });
-
-  // "Chekni botga yuborish": toʻlov chek kelganda yaratiladi. Kod 30 daqiqa, bir marta, faqat shu Telegram akkaunti uchun.
-  router.post("/topups/intent", requireAuth, limiter, async (req, res) => {
-    if (!cardInfo(env).cardNumber) throw new HttpError(503, "topup_unavailable");
-    if (!bot || !env.TELEGRAM_BOT_USERNAME) throw new HttpError(503, "telegram_not_configured");
-    const { amount, chat } = parse(intentBody, req.body);
-    const { intent, code } = await createIntent(db, req.user!.id, amount);
-    // Mini App: foydalanuvchi allaqachon botda, soʻrov toʻgʻridan-toʻgʻri chatga boradi.
-    let sent = false;
-    if (chat) {
-      const result = await bot.sendReceiptPrompt(intent.telegramId, amount);
-      if (result !== "sent") {
-        await db.topUpIntent.delete({ where: { id: intent.id } });
-        throw new HttpError(409, result === "not_started" ? "telegram_not_started" : "telegram_failed");
-      }
-      sent = true;
-    }
-    res.status(201).json({
-      id: intent.id,
-      amount,
-      expiresAt: intent.expiresAt.toISOString(),
-      url: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=pay_${code}`,
-      sent,
-    });
-  });
-
-  router.get("/topups/intent/:id", requireAuth, async (req, res) => {
-    res.json(await intentStatus(db, req.user!.id, String(req.params.id)));
   });
 
   router.post("/promo/redeem", requireAuth, limiter, async (req, res) => {

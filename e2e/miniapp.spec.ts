@@ -113,19 +113,15 @@ test("Mini App: login sahifasi, Chiqish, Google va 'Tez orada' koʻrinmaydi", as
   await expect(page.getByRole("button", { name: /Chiqish/ })).toHaveCount(0);
 });
 
-test("Mini App: chek sahifasida asosiy tugma 'Chekni chatga yuborish', galereya ikkinchi", async ({ page }) => {
+test("Mini App: balans sahifasida faqat avtomatik toʻlov, chek yuklash yoʻq", async ({ page }) => {
   await mockTelegram(page, initData(880004, "Chek"));
   await page.goto("/balance");
-  const send = page.getByTestId("bot-send");
-  await expect(send).toHaveText(/Chekni chatga yuborish/);
-  // Dropzone ham qoladi (ikkinchi variant), capture bilan faqat "Rasmga olish"
-  await expect(page.getByTestId("file-input")).toBeAttached();
-  expect(await page.getByTestId("file-input").getAttribute("capture")).toBeNull();
-  // Tugma yuborilganda soʻrov chat=true bilan ketadi (soxta bot tokeni: Telegram rad etadi, xato koʻrsatiladi)
-  const request = page.waitForRequest((r) => r.url().endsWith("/api/topups/intent"));
-  await send.click();
-  const body = (await request).postDataJSON();
-  expect(body).toMatchObject({ amount: 25000, chat: true });
+  await expect(page.getByTestId("auto-start")).toHaveText(/Toʻlash/);
+  await expect(page.getByTestId("file-input")).toHaveCount(0);
+  await expect(page.getByText("Chek", { exact: false })).toHaveCount(0);
+  const request = page.waitForRequest((r) => r.url().endsWith("/api/topups/sms"));
+  await page.getByTestId("auto-start").click();
+  expect((await request).postDataJSON()).toMatchObject({ amount: 25000 });
   expect((await request).headers().authorization).toMatch(/^Bearer /);
 });
 
@@ -217,9 +213,9 @@ test("Majburiy obuna: Mini App ga kirgan zahoti oyna chiqadi, Tekshirish bilan y
 test("Majburiy obuna: API 403 qaytarsa oyna chiqadi (oddiy brauzer ham)", async ({ page }) => {
   await page.goto("/login");
   await page.evaluate(() => fetch("/api/auth/dev", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ as: "obunasiz" }) }));
-  await page.route("**/api/topups/intent", (route) => route.fulfill({ status: 403, json: { error: "subscription_required", code: "SUBSCRIPTION_REQUIRED", channels } }));
+  await page.route("**/api/topups/sms", (route) => route.fulfill({ status: 403, json: { error: "subscription_required", code: "SUBSCRIPTION_REQUIRED", channels } }));
   await page.goto("/balance");
-  await page.getByTestId("bot-send").click();
+  await page.getByTestId("auto-start").click();
   await expect(page.getByTestId("subscription-modal").getByText("Yopiq kanal")).toBeVisible();
 });
 

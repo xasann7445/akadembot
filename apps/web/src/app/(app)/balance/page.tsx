@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
-import { CreditCard } from "lucide-react";
 import { formatSom, type LedgerDto, type Settings, type TopUpDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
-import { CardTopUp } from "@/components/balance/card-topup";
+import { AutoTopUp } from "@/components/balance/auto-topup";
 import { usePreferences } from "@/components/preferences";
 import { ErrorNote, PageTitle, SkeletonList, Spinner } from "@/components/ui";
 import { api, errorCode } from "@/lib/api";
@@ -128,28 +127,20 @@ export default function BalancePage() {
   return (
     <div className="space-y-6">
       <PageTitle>{t.nav.balance}</PageTitle>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {cards.map((card) => (
-          <div key={card.id} className="card p-5">
-            <p className="text-sm text-muted">{card.label}</p>
-            <p className="mt-2 text-2xl font-bold tabular-nums" data-testid={`balance-${card.id}`}>
-              {formatSom(card.value)} <span className="text-base font-medium">{t.common.som}</span>
+          <div key={card.id} className="card p-3 sm:p-5">
+            <p className="truncate text-xs text-muted sm:text-sm">{card.label}</p>
+            <p className="mt-1 text-lg font-bold tabular-nums sm:mt-2 sm:text-2xl" data-testid={`balance-${card.id}`}>
+              {formatSom(card.value)} <span className="text-xs font-medium sm:text-base">{t.common.som}</span>
             </p>
           </div>
         ))}
       </div>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">{t.topup.title}</h2>
-        {/* Faqat ishlaydigan usul: "Tez orada" belgili Click/Payme/Uzum kartalari olib tashlandi. */}
-        <div className="mb-3 flex items-center gap-3 rounded-2xl border border-brand bg-brand-soft p-4">
-          <CreditCard className="size-5 shrink-0 text-brand" aria-hidden="true" />
-          <span>
-            <span className="block font-semibold">{t.topup.card}</span>
-            <span className="text-xs text-muted">{t.topup.cardHint}</span>
-          </span>
-        </div>
-        <CardTopUp onSent={changed} />
+        <h2 className="mb-4 text-center text-xl font-bold lg:text-2xl">{t.topup.title}</h2>
+        <AutoTopUp onChanged={changed} />
       </section>
 
       {requests.data && requests.data.length > 0 && (

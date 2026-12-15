@@ -67,6 +67,7 @@ export const en: Dictionary = {
     stale_step: "The chat changed, please answer again.",
     topup_unavailable: "Card top-up is not available yet.",
     too_many_pending: "You already have several requests under review.",
+    already_paid: "This payment is already confirmed and cannot be cancelled.",
     amount_busy: "This amount is busy right now. Try again shortly.",
     sms_not_configured: "Automatic payment is not enabled yet.",
     invalid_code: "Wrong code.",

@@ -66,6 +66,7 @@ export const uz = {
     stale_step: "Suhbat yangilandi, qaytadan javob bering.",
     topup_unavailable: "Karta orqali toʻldirish hozircha yopiq.",
     too_many_pending: "Tekshirilayotgan soʻrovlaringiz koʻp. Javobni kuting.",
+    already_paid: "Bu toʻlov allaqachon tasdiqlangan, bekor qilib boʻlmaydi.",
     amount_busy: "Bu summa hozir band. Keyinroq urinib koʻring.",
     sms_not_configured: "Avtomatik toʻlov hozircha yoqilmagan.",
     invalid_code: "Kod notoʻgʻri.",

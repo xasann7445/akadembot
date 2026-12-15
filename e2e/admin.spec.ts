@@ -13,10 +13,14 @@ test("admin panel: chekni tasdiqlash, dashboard va barcha boʻlimlar", async ({ 
   await login(user, "admin-mijoz");
   await user.goto("/admin");
   await expect(user.getByText("Topilmadi")).toBeVisible();
-  await user.goto("/balance");
-  await user.getByTestId("file-input").setInputFiles({ name: "chek.png", mimeType: "image/png", buffer: PNG });
-  await user.getByRole("button", { name: "Tekshirishga yuborish" }).click();
-  await expect(user.getByText(/Chek yuborildi/)).toBeVisible();
+  // Chek yuklash UI si olib tashlangan; eski chek yozuvi API orqali (admin qoʻlda tasdiqlashi qoladi).
+  const sent = await user.evaluate(async (b64) => {
+    const form = new FormData();
+    form.append("amount", "25000");
+    form.append("file", new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/png" }), "chek.png");
+    return (await fetch("/api/topups", { method: "POST", body: form })).status;
+  }, PNG.toString("base64"));
+  expect(sent).toBe(201);
 
   await login(page);
   await page.goto("/admin/topups");
@@ -26,7 +30,7 @@ test("admin panel: chekni tasdiqlash, dashboard va barcha boʻlimlar", async ({ 
   await row.getByRole("button", { name: "Tasdiqlash" }).click();
   await expect(row).toHaveCount(0);
 
-  await user.reload();
+  await user.goto("/balance");
   await expect(user.getByTestId("balance-real")).toContainText("25 000");
   await context.close();
 

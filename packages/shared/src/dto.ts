@@ -114,10 +114,20 @@ export interface TopUpInfoDto {
   auto: boolean;
 }
 
+/** Toʻldirish sahifasi sozlamalari: avtomatik toʻlov ishlayaptimi (karta, kalit va Telegram akkaunt) */
+export interface TopUpConfigDto {
+  auto: boolean;
+  cardNumber: string | null;
+  cardHolder: string | null;
+  supportUrl: string | null;
+  min: number;
+  max: number;
+}
+
 export interface TopUpDto {
   id: string;
   amount: number;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
   note: string | null;
   createdAt: string;
   /** SMS toʻlovi: aynan shu summani oʻtkazish kerak */

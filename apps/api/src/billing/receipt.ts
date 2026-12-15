@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { TOPUP_LIMITS } from "@akadembot/shared";
 import type { TopUpRequest } from "@prisma/client";
@@ -11,11 +11,8 @@ import { attachReceiptToSms } from "./sms-payments.js";
 
 export const RECEIPT_MAX = 5 * 1024 * 1024;
 export const RECEIPT_TYPES = ["png", "jpg", "webp", "pdf"];
-/** "Chekni botga yuborish" kodi shuncha vaqt amal qiladi. */
-export const INTENT_TTL_MS = 30 * 60 * 1000;
 
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-export const isIntentCode = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 
 /** Chekni saqlaydi va kutilayotgan toʻlov yaratadi (sayt va bot uchun umumiy). */
 export async function createReceiptTopUp(
@@ -48,35 +45,4 @@ export async function createReceiptTopUp(
     await storage.remove(receiptPath).catch(() => {});
     throw error;
   }
-}
-
-/** Telegram ulangan foydalanuvchi uchun 30 daqiqalik bir martalik kod. Kodning oʻzi bazada saqlanmaydi. */
-export async function createIntent(db: Db, userId: string, amount: number) {
-  const account = await db.authAccount.findFirst({ where: { userId, provider: "TELEGRAM" } });
-  if (!account) throw new HttpError(409, "telegram_not_linked");
-  const code = randomBytes(32).toString("base64url");
-  const intent = await db.$transaction(async (tx) => {
-    await lockUser(tx, userId);
-    const pending = await tx.topUpRequest.count({ where: { userId, status: "PENDING" } });
-    const open = await tx.topUpIntent.count({ where: { userId, usedAt: null, expiresAt: { gt: new Date() } } });
-    // Kutilayotgan toʻlovlar va hali chek yuborilmagan kodlar birgalikda 3 tadan oshmaydi.
-    if (pending + open >= TOPUP_LIMITS.maxPending) throw new HttpError(409, "too_many_pending");
-    return tx.topUpIntent.create({
-      data: { userId, telegramId: account.providerUserId, amount, codeHash: sha256(code), expiresAt: new Date(Date.now() + INTENT_TTL_MS) },
-    });
-  });
-  return { intent, code };
-}
-
-export type IntentStatus = "awaiting" | "reviewing" | "approved" | "rejected" | "expired";
-
-/** Sayt shu holatni polling bilan kuzatadi: chek keldi → tekshirilmoqda → tasdiqlandi. */
-export async function intentStatus(db: Db, userId: string, id: string): Promise<{ status: IntentStatus; amount: number; expiresAt: string }> {
-  const intent = await db.topUpIntent.findFirst({ where: { id, userId }, include: { topUp: true } });
-  if (!intent) throw new HttpError(404, "not_found");
-  const { topUp } = intent;
-  let status: IntentStatus;
-  if (topUp) status = topUp.status === "APPROVED" ? "approved" : topUp.status === "REJECTED" ? "rejected" : "reviewing";
-  else status = intent.expiresAt <= new Date() ? "expired" : "awaiting";
-  return { status, amount: intent.amount, expiresAt: intent.expiresAt.toISOString() };
 }
