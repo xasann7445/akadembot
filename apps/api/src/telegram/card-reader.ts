@@ -89,7 +89,9 @@ export function createCardReader({ db, env, factory, handle, notifyAdmins, botUs
     try {
       const result = await handle({ text: m.text, sender: "CardXabar", id, receivedAt: new Date(m.date).toISOString() });
       await db.tgAccount.updateMany({ where: { id: "main" }, data: { lastMessageAt: new Date(m.date) } });
-      log(`${id} -> ${(result as { outcome?: string } | undefined)?.outcome ?? "ok"}`);
+      // Har tekshiruvda oxirgi xabarlar qayta oʻqiladi: takrorlari yozilsa, haqiqiy xatolar logda koʻrinmay qoladi.
+      const outcome = (result as { outcome?: string } | undefined)?.outcome ?? "ok";
+      if (outcome !== "duplicate") log(`${id} -> ${outcome}`);
     } catch (error) {
       log(`${id} xato: ${error instanceof Error ? error.name : "noma'lum"}`);
     }
