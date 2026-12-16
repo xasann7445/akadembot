@@ -551,8 +551,10 @@ model RequiredChannel {
   inviteLink String
   position   Int           @default(0)
   active     Boolean       @default(true)
-  /// "Bot kanalda admin emas" ogohlantirishi adminga yuborilgan payt (qayta yuborilmaydi)
+  /// Tekshiruv ishlamay qolgan payt; muvaffaqiyatli tekshiruvda null boʻladi (admin panelda ogohlantirish)
   alertedAt  DateTime?
+  /// Adminga oxirgi "tekshiruv ishlamayapti" xabari (soatiga koʻpi bilan bitta)
+  lastAlertAt DateTime?
   createdAt  DateTime      @default(now())
   seen       ChannelSeen[]
 

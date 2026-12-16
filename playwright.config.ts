@@ -28,6 +28,8 @@ export default defineConfig({
         TELEGRAM_BOT_TOKEN: "123456:e2e-token",
         TELEGRAM_BOT_USERNAME: "akadem_e2e_bot",
         TELEGRAM_BOT_POLLING: "false",
+        // Majburiy obuna testi shu portda soxta Bot API ochadi; boshqa testlarda u yopiq.
+        TELEGRAM_API_URL: "http://127.0.0.1:4299",
         // Lokal .env dagi haqiqiy admin ID si test adminini yopib qoʻymasin.
         ADMIN_TELEGRAM_IDS: "",
         ADMIN_TELEGRAM_ID: "",

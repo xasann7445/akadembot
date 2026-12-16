@@ -51,6 +51,12 @@ export default function SubscriptionAdmin() {
     <div className="max-w-3xl space-y-5">
       <PageTitle>Majburiy obuna</PageTitle>
 
+      {!data.enabled && data.channels.some((c) => c.active) && (
+        <p role="alert" className="rounded-xl bg-accent-soft p-3 text-sm font-medium">
+          ⚠️ Kanal qoʻshilgan, lekin majburiy obuna oʻchiq: hozir hech kim tekshirilmayapti. Pastdagi «Majburiy obunani yoqish» ni yoqing.
+        </p>
+      )}
+
       <section className="card space-y-3 p-5">
         <label className="flex items-center justify-between gap-3 font-medium">
           Majburiy obunani yoqish
@@ -96,7 +102,7 @@ export default function SubscriptionAdmin() {
               <p className="text-sm text-muted">
                 Obuna boʻlganlar: <b>{c.joined}</b> · ID: {c.chatId}
               </p>
-              {c.problem && <p className="text-sm font-medium text-accent">⚠️ Bot kanalda admin emas: tekshiruv vaqtincha oʻtkazib yuborilmoqda.</p>}
+              {c.problem && <p className="text-sm font-medium text-accent">⚠️ Tekshiruv ishlamayapti: foydalanuvchilar hozir bloklanmayapti. Botni kanalga admin qiling.</p>}
             </div>
             <label className="flex items-center gap-2 text-sm">
               Tartib

@@ -56,7 +56,7 @@ export const uz = {
     invite_link_required: "Yopiq kanal: taklif havolasini kiriting yoki botga «Taklif havolalari» huquqini bering.",
     invite_link_invalid: "Taklif havolasi notoʻgʻri.",
     channel_exists: "Bu kanal allaqachon qoʻshilgan.",
-    subscription_required: "Davom etish uchun kanallarga obuna boʻling.",
+    not_subscribed: "Davom etish uchun kanallarga obuna boʻling.",
     telegram_required: "Davom etish uchun Telegram akkauntingizni ulang.",
     already_refunded: "Pul allaqachon qaytarilgan.",
     promo_exists: "Bunday kod allaqachon bor.",

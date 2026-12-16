@@ -9,6 +9,7 @@ import { TopBar } from "@/components/shell/top-bar";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
+    <SubscriptionGate>
     <AuthProvider>
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-4 overflow-y-auto border-r border-line bg-surface p-4 lg:flex">
         <Link href="/" className="px-1">
@@ -24,7 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <TabBar />
-      <SubscriptionGate />
     </AuthProvider>
+    </SubscriptionGate>
   );
 }

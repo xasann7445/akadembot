@@ -57,7 +57,7 @@ export const ru: Dictionary = {
     invite_link_required: "Закрытый канал: укажите пригласительную ссылку или дайте боту право приглашать.",
     invite_link_invalid: "Неверная пригласительная ссылка.",
     channel_exists: "Этот канал уже добавлен.",
-    subscription_required: "Подпишитесь на каналы, чтобы продолжить.",
+    not_subscribed: "Подпишитесь на каналы, чтобы продолжить.",
     telegram_required: "Привяжите аккаунт Telegram, чтобы продолжить.",
     already_refunded: "Деньги уже возвращены.",
     promo_exists: "Такой код уже есть.",

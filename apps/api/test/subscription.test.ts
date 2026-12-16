@@ -1,5 +1,5 @@
 import request from "supertest";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createBot } from "../src/telegram/bot.js";
 import { signInitData } from "./helpers-webapp.js";
@@ -8,6 +8,7 @@ import { db, resetDb, testEnv, WEB } from "./helpers.js";
 const TOKEN = "123:TEST";
 const env = testEnv({ TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_BOT_USERNAME: "akadem_test_bot", ADMIN_TELEGRAM_IDS: "1001", WEB_URL: "http://localhost:3000" });
 beforeEach(resetDb);
+afterEach(() => vi.useRealTimers());
 afterAll(() => db.$disconnect());
 
 const BOT_ID = 999;
@@ -22,7 +23,7 @@ interface Call {
 }
 
 /** Telegram oʻrniga: kanallar, azolik holatlari va xatolarni sozlash mumkin. */
-function fakeTelegram() {
+function fakeTelegram(botEnv = env) {
   const calls: Call[] = [];
   const chats = new Map<string, typeof CH1 | typeof CH2>([[String(CH1.id), CH1], ["@birinchi", CH1], [String(CH2.id), CH2]]);
   /** "chatId:userId" → holat */
@@ -47,7 +48,7 @@ function fakeTelegram() {
     if (method === "createChatInviteLink") return Response.json({ ok: true, result: { invite_link: "https://t.me/+PRIVATE123" } });
     return Response.json({ ok: true, result: { message_id: next++ } });
   }) as typeof fetch;
-  const bot = createBot(db, env, fetcher)!;
+  const bot = createBot(db, botEnv, fetcher)!;
   const asked = () => calls.filter((c) => c.method === "getChatMember" && c.body.user_id !== BOT_ID);
   return { calls, bot, status, asked, chats };
 }
@@ -79,6 +80,7 @@ async function configure(channels: { chat: typeof CH1 | typeof CH2; link?: strin
 }
 
 const update = (from: typeof alice, text: string) => ({ update_id: 1, message: { text, chat: { id: from.id, type: "private" }, from } });
+const changed = (chatId: number, userId: number, status: string) => ({ update_id: 3, chat_member: { chat: { id: chatId }, new_chat_member: { status, user: { id: userId } } } });
 const press = (from: typeof alice, data: string) => ({ update_id: 2, callback_query: { id: "cb1", data, from, message: { message_id: 55, chat: { id: from.id } } } });
 
 describe("obuna tekshiruvi (API)", () => {
@@ -108,12 +110,12 @@ describe("obuna tekshiruvi (API)", () => {
     await s.jobs().expect(400);
   });
 
-  it("obuna yoʻq: 403 SUBSCRIPTION_REQUIRED va kanallar", async () => {
+  it("obuna yoʻq: 403 NOT_SUBSCRIBED va kanallar", async () => {
     const tg = fakeTelegram();
     await configure([{ chat: CH1 }]);
     const s = await session(tg);
     const res = await s.jobs().expect(403);
-    expect(res.body.code).toBe("SUBSCRIPTION_REQUIRED");
+    expect(res.body.code).toBe("NOT_SUBSCRIBED");
     expect(res.body.channels).toEqual([{ id: expect.any(String), title: "Birinchi kanal", url: "https://t.me/birinchi" }]);
   });
 
@@ -143,22 +145,109 @@ describe("obuna tekshiruvi (API)", () => {
     }
   });
 
-  it("natija 5 daqiqa keshlanadi, generatsiya va toʻlov oldidan esa qayta tekshiriladi", async () => {
+  it("natija 45 soniya keshlanadi, generatsiya va toʻlov oldidan esa qayta tekshiriladi", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const key = `${CH1.id}:${alice.id}`;
+    tg.status.set(key, "member");
+    const s = await session(tg);
+    await s.get("/api/me").expect(200);
+    await s.get("/api/dashboard").expect(200);
+    await s.get("/api/ledger").expect(200);
+    expect(tg.asked()).toHaveLength(1);
+    // Generatsiya: keshsiz
+    await s.jobs().expect(400);
+    expect(tg.asked()).toHaveLength(2);
+    // Toʻlov: keshsiz. Chiqib ketgan foydalanuvchi kesh tufayli oʻtib ketmaydi.
+    tg.status.set(key, "left");
+    await s.post("/api/topups/sms", { amount: 10000 }).expect(403);
+    expect(tg.asked()).toHaveLength(3);
+    // Muddati oʻtgach oddiy soʻrov ham qayta tekshiradi
+    tg.status.set(key, "member");
+    await s.get("/api/me").expect(403);
+    vi.setSystemTime(Date.now() + 46_000);
+    await s.get("/api/me").expect(200);
+    expect(tg.asked()).toHaveLength(4);
+  });
+
+  it("parallel soʻrovlar bitta getChatMember bilan oʻtadi", async () => {
     const tg = fakeTelegram();
     await configure([{ chat: CH1 }]);
     tg.status.set(`${CH1.id}:${alice.id}`, "member");
     const s = await session(tg);
-    await s.suggest();
-    await s.suggest();
-    await s.suggest();
+    await Promise.all(Array.from({ length: 6 }, () => tg.bot.subscriptions.missing(String(alice.id))));
     expect(tg.asked()).toHaveLength(1);
-    // Generatsiya: keshsiz
-    await s.jobs();
-    expect(tg.asked()).toHaveLength(2);
-    // Toʻlov: keshsiz. Chiqib ketgan foydalanuvchi kesh tufayli oʻtib ketmaydi.
-    tg.status.set(`${CH1.id}:${alice.id}`, "left");
-    await s.post("/api/topups/sms", { amount: 10000 }).expect(403);
-    expect(tg.asked()).toHaveLength(3);
+    await s.get("/api/me").expect(200);
+    expect(tg.asked()).toHaveLength(1);
+  });
+
+  it("markaziy tekshiruv: har bir autentifikatsiyalangan yoʻl yopiq", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const s = await session(tg);
+    const get = ["/api/me", "/api/dashboard", "/api/jobs", "/api/jobs/x", "/api/jobs/x/events", "/api/files/x", "/api/ledger", "/api/topups", "/api/topup/info", "/api/pricing", "/api/templates", "/api/notifications", "/api/referral", "/api/support", "/api/chat/threads", "/api/drafts/essay", "/api/admin/stats", "/api/authx"];
+    for (const url of get) expect((await s.get(url)).body.code, url).toBe("NOT_SUBSCRIBED");
+    for (const url of ["/api/uploads/source", "/api/ai/suggest-topic", "/api/chat/threads", "/api/promo/redeem", "/api/support", "/api/jobs/x/telegram", "/api/topups/sms"]) expect((await s.post(url)).body.code, url).toBe("NOT_SUBSCRIBED");
+    expect((await s.patch("/api/me", { theme: "DARK" })).body.code).toBe("NOT_SUBSCRIBED");
+    expect((await s.del("/api/jobs/x")).body.code).toBe("NOT_SUBSCRIBED");
+  });
+
+  it("health, auth va obuna holati ochiq; SMS webhook tekshiruvga tushmaydi", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const s = await session(tg);
+    await s.get("/api/health").expect(200);
+    await s.get("/api/auth/config").expect(200);
+    await s.get("/api/subscription").expect(200);
+    await s.post("/api/subscription/check").expect(200);
+    expect((await s.post("/api/payments/sms-webhook")).body.code).toBeUndefined();
+    await s.post("/api/auth/logout").expect(200);
+  });
+
+  it("kirmagan soʻrov avvalgidek 401", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    await request(createApp(db, env, { bot: tg.bot })).get("/api/me").expect(401);
+    expect(tg.asked()).toHaveLength(0);
+  });
+
+  it("obuna boʻlgach ochiladi, chiqib ketsa chat_member bilan darhol yana toʻsiladi", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const key = `${CH1.id}:${alice.id}`;
+    const s = await session(tg);
+    await s.get("/api/me").expect(403);
+    tg.status.set(key, "member");
+    await s.post("/api/subscription/check").expect(200);
+    await s.get("/api/me").expect(200);
+
+    tg.status.set(key, "left");
+    // Kesh hali "bor" deydi
+    await s.get("/api/me").expect(200);
+    // Boshqa odam yoki boshqa chat haqidagi yangilanish bu keshga tegmaydi
+    await tg.bot.handleUpdate(changed(CH1.id, 7777, "left"));
+    await tg.bot.handleUpdate(changed(CH2.id, alice.id, "left"));
+    await s.get("/api/me").expect(200);
+    await tg.bot.handleUpdate(changed(CH1.id, alice.id, "left"));
+    await s.get("/api/me").expect(403);
+    // Qayta qoʻshilsa, "Tekshirish" siz ham ochiladi
+    tg.status.set(key, "member");
+    await tg.bot.handleUpdate(changed(CH1.id, alice.id, "member"));
+    await s.get("/api/me").expect(200);
+  });
+
+  it("toʻsilish roʻyxatdan oʻtish, bepul ish va balansga taʼsir qilmaydi", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const s = await session(tg);
+    await s.jobs().expect(403);
+    const account = await db.authAccount.findFirstOrThrow({ where: { providerUserId: String(alice.id) }, include: { user: true } });
+    expect(account.user).toMatchObject({ realBalance: 0, bonusBalance: 0, freeUsed: false });
+    expect(await db.ledgerEntry.count()).toBe(0);
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await s.post("/api/subscription/check").expect(200);
+    expect((await s.get("/api/me").expect(200)).body).toMatchObject({ freeJobAvailable: true, realBalance: 0, bonusBalance: 0 });
   });
 
   it("admin (ADMIN_TELEGRAM_IDS) tekshiruvdan ozod", async () => {
@@ -169,22 +258,41 @@ describe("obuna tekshiruvi (API)", () => {
     expect(tg.asked()).toHaveLength(0);
   });
 
-  it("bot kanalda admin emas / Telegram xatosi: foydalanuvchi bloklanmaydi, adminga bir marta ogohlantirish", async () => {
+  it("bot kanalda admin emas / Telegram xatosi: fail-open, adminga soatiga koʻpi bilan bitta xabar", async () => {
+    const tg = fakeTelegram();
+    await configure([{ chat: CH1 }]);
+    const key = `${CH1.id}:${alice.id}`;
+    tg.status.set(key, "error");
+    const s = await session(tg);
+    const alerts = () => tg.calls.filter((c) => c.method === "sendMessage" && String(c.body.chat_id) === "1001" && String(c.body.text).includes("Majburiy kanal tekshiruvi ishlamayapti"));
+    await s.jobs().expect(400);
+    await s.jobs().expect(400);
+    await s.get("/api/me").expect(200);
+    expect(alerts()).toHaveLength(1);
+    expect(String(alerts()[0]!.body.text)).toContain("Majburiy kanal tekshiruvi ishlamayapti: Forbidden: bot is not a member of the channel chat");
+    expect(String(alerts()[0]!.body.text)).toContain("@birinchi");
+    expect((await db.requiredChannel.findFirstOrThrow()).alertedAt).not.toBeNull();
+    // Tuzalgach admin paneldagi belgi oʻchadi, lekin bir soat ichida qayta buzilsa yana yozilmaydi
+    tg.status.set(key, "member");
+    await s.jobs().expect(400);
+    expect((await db.requiredChannel.findFirstOrThrow()).alertedAt).toBeNull();
+    tg.status.set(key, "error");
+    await s.jobs().expect(400);
+    expect(alerts()).toHaveLength(1);
+    // Bir soatdan keyin: yana bitta
+    await db.requiredChannel.updateMany({ data: { lastAlertAt: new Date(Date.now() - 61 * 60_000) } });
+    await s.jobs().expect(400);
+    expect(alerts()).toHaveLength(2);
+  });
+
+  it("xato natijasi ham keshlanadi: har soʻrov Telegramga urilmaydi", async () => {
     const tg = fakeTelegram();
     await configure([{ chat: CH1 }]);
     tg.status.set(`${CH1.id}:${alice.id}`, "error");
     const s = await session(tg);
-    await s.jobs().expect(400);
-    await s.jobs().expect(400);
-    const alerts = tg.calls.filter((c) => c.method === "sendMessage" && String(c.body.chat_id) === "1001");
-    expect(alerts).toHaveLength(1);
-    expect(String(alerts[0]!.body.text)).toContain("@birinchi");
-    expect(String(alerts[0]!.body.text)).toContain("admin emas");
-    expect((await db.requiredChannel.findFirstOrThrow()).alertedAt).not.toBeNull();
-    // Tuzalgach holat tiklanadi va keyingi xatoda yana ogohlantiriladi
-    tg.status.set(`${CH1.id}:${alice.id}`, "member");
-    await s.jobs().expect(400);
-    expect((await db.requiredChannel.findFirstOrThrow()).alertedAt).toBeNull();
+    await s.get("/api/me").expect(200);
+    await s.get("/api/me").expect(200);
+    expect(tg.asked()).toHaveLength(1);
   });
 
   it("nofaol kanal tekshirilmaydi", async () => {
@@ -224,13 +332,6 @@ describe("obuna tekshiruvi (API)", () => {
     await s.jobs().expect(400);
   });
 
-  it("profil, balans va login ochiq qoladi", async () => {
-    const tg = fakeTelegram();
-    await configure([{ chat: CH1 }]);
-    const s = await session(tg);
-    for (const url of ["/api/me", "/api/ledger", "/api/topups", "/api/topup/info"]) await s.get(url).expect(200);
-  });
-
   it("statistika: obuna boʻlmagan holda koʻrilib, keyin obuna boʻlganlar hisoblanadi", async () => {
     const tg = fakeTelegram();
     await configure([{ chat: CH1 }]);
@@ -244,73 +345,161 @@ describe("obuna tekshiruvi (API)", () => {
   });
 });
 
-describe("bot: obuna ogohlantirishi", () => {
-  it("/start ozod, boshqa xabar ogohlantirish oladi (URL tugma + Tekshirish)", async () => {
-    const tg = fakeTelegram();
-    await configure([{ chat: CH1 }, { chat: CH2 }]);
-    await tg.bot.handleUpdate(update(alice, "/start"));
-    expect(tg.calls.some((c) => c.method === "sendMessage" && String(c.body.text).includes("Assalomu alaykum"))).toBe(true);
-    expect(tg.asked()).toHaveLength(0);
-    await tg.bot.handleUpdate(update(alice, "salom"));
-    const msg = tg.calls.filter((c) => c.method === "sendMessage").at(-1)!.body;
-    expect(msg.text).toBe("📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling:");
-    const markup = JSON.stringify(msg.reply_markup);
-    expect(markup).toContain('"url":"https://t.me/birinchi"');
-    expect(markup).toContain('"url":"https://t.me/+PRIVATE"');
-    expect(markup).toContain('"callback_data":"sub:check"');
-    expect(markup).toContain("✅ Tekshirish");
-  });
+describe("bot: majburiy obuna", () => {
+  const httpsEnv = { ...env, WEB_URL: "https://akadem.test" };
+  const telegram = () => fakeTelegram(httpsEnv);
+  type Fake = ReturnType<typeof fakeTelegram>;
+  const sent = (tg: Fake) => tg.calls.filter((c) => c.method === "sendMessage");
+  const blocks = (tg: Fake) => sent(tg).filter((c) => c.body.text === "📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling");
 
-  it("buyruq, tugma va chek yuborish ham bloklanadi; kirish tugmalari ochiq", async () => {
-    const tg = fakeTelegram();
+  it("/start: ilova tugmasi yoʻq, faqat kanal va 'Obunani tekshirish' tugmalari", async () => {
+    const tg = telegram();
     await configure([{ chat: CH1 }]);
-    await tg.bot.handleUpdate(update(alice, "/pending"));
-    await tg.bot.handleUpdate({ update_id: 3, message: { chat: { id: alice.id, type: "private" }, from: alice, photo: [{ file_id: "x" }] } });
-    expect(tg.calls.filter((c) => c.method === "sendMessage" && String(c.body.text).startsWith("📢"))).toHaveLength(2);
-    await tg.bot.handleUpdate(press(alice, "foo:bar"));
-    expect(tg.calls.filter((c) => c.method === "sendMessage" && String(c.body.text).startsWith("📢"))).toHaveLength(3);
-    const before = tg.asked().length;
-    await tg.bot.handleUpdate(press(alice, "lt:ok:abcdefghijklmnopqrstu"));
-    expect(tg.asked().length).toBe(before);
+    await tg.bot.handleUpdate(update(alice, "/start"));
+    expect(sent(tg)).toHaveLength(1);
+    expect(sent(tg)[0]!.body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "📢 Kanalga oʻtish", url: "https://t.me/birinchi" }], [{ text: "✅ Obunani tekshirish", callback_data: "sub:check" }]],
+    });
+    expect(JSON.stringify(tg.calls)).not.toContain("web_app");
+    // Chat pastidagi Mini App tugmasi ham yashiriladi
+    expect(tg.calls.find((c) => c.method === "setChatMenuButton")?.body).toEqual({ chat_id: alice.id, menu_button: { type: "commands" } });
   });
 
-  it("'Tekshirish': obuna bor → xabar oʻchadi va '✅ Rahmat!' + menyu", async () => {
-    const tg = fakeTelegram();
+  it("obunasiz /start ref_… da ham taklif qilgan odam saqlanadi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    const referrer = await db.user.create({ data: { name: "Taklifchi" } });
+    await tg.bot.handleUpdate(update(alice, `/start ref_${referrer.id}`));
+    expect(blocks(tg)).toHaveLength(1);
+    expect((await db.botUser.findUniqueOrThrow({ where: { telegramId: String(alice.id) } })).referrerId).toBe(referrer.id);
+  });
+
+  it("obuna bor: /start odatdagidek ilova tugmasi bilan", async () => {
+    const tg = telegram();
     await configure([{ chat: CH1 }]);
     tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await tg.bot.handleUpdate(update(alice, "/start"));
+    expect(blocks(tg)).toHaveLength(0);
+    expect(JSON.stringify(sent(tg).at(-1)!.body.reply_markup)).toContain("web_app");
+  });
+
+  it("bir nechta kanal: faqat obuna boʻlinmaganlari koʻrsatiladi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }, { chat: CH2 }]);
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    expect(JSON.stringify(blocks(tg)[0]!.body.reply_markup)).toContain("📢 Kanalga oʻtish: Birinchi kanal");
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await tg.bot.handleUpdate(changed(CH1.id, alice.id, "member"));
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    expect(blocks(tg)[1]!.body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "📢 Kanalga oʻtish", url: "https://t.me/+PRIVATE" }], [{ text: "✅ Obunani tekshirish", callback_data: "sub:check" }]],
+    });
+  });
+
+  it("xabar, buyruq, rasm va begona tugma ham toʻxtatiladi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    await tg.bot.handleUpdate(update(alice, "/pending"));
+    await tg.bot.handleUpdate(update(alice, "/help"));
+    await tg.bot.handleUpdate({ update_id: 3, message: { chat: { id: alice.id, type: "private" }, from: alice, photo: [{ file_id: "x" }] } });
+    await tg.bot.handleUpdate(press(alice, "foo:bar"));
+    expect(blocks(tg)).toHaveLength(5);
+    expect(sent(tg)).toHaveLength(5);
+  });
+
+  it("kirishni tasdiqlash (auth) va toʻlov tugmalari mustasno", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(alice, "/start login_notogri"));
+    await tg.bot.handleUpdate(press(alice, "lt:ok:abcdefghijklmnopqrstu"));
+    await tg.bot.handleUpdate(press(alice, "tp:ok:abcdefghijklmnopqrstu"));
+    expect(blocks(tg)).toHaveLength(0);
+    expect(tg.asked()).toHaveLength(0);
+  });
+
+  it("'Tekshirish': obuna bor → 'Rahmat!' va 'Saytga kirish' (web_app) tugmasi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    // Keshda hali "obunasiz" turibdi: tugma keshni chetlab oʻtadi
     await tg.bot.handleUpdate(press(alice, "sub:check"));
     expect(tg.calls.some((c) => c.method === "deleteMessage" && c.body.message_id === 55)).toBe(true);
-    expect(String(tg.calls.filter((c) => c.method === "sendMessage").at(-1)!.body.text)).toContain("✅ Rahmat!");
+    const last = sent(tg).at(-1)!.body;
+    expect(String(last.text)).toContain("✅ Rahmat!");
+    expect((last.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard[0]).toEqual([{ text: "Saytga kirish", web_app: { url: "https://akadem.test" } }]);
+    expect(tg.calls.filter((c) => c.method === "setChatMenuButton").at(-1)?.body).toEqual({ chat_id: alice.id, menu_button: { type: "default" } });
   });
 
-  it("'Tekshirish': obuna yoʻq → qolgan kanallar alert bilan", async () => {
-    const tg = fakeTelegram();
+  it("'Tekshirish': obuna yoʻq → 'Hali obuna boʻlmadingiz', tugmalar qoladi (faqat qolgan kanallar)", async () => {
+    const tg = telegram();
     await configure([{ chat: CH1 }, { chat: CH2 }]);
     tg.status.set(`${CH1.id}:${alice.id}`, "member");
     await tg.bot.handleUpdate(press(alice, "sub:check"));
-    const alert = tg.calls.filter((c) => c.method === "answerCallbackQuery").at(-1)!.body;
-    expect(alert.show_alert).toBe(true);
-    expect(String(alert.text)).toContain("Yopiq kanal");
-    expect(String(alert.text)).not.toContain("Birinchi kanal");
+    expect(tg.calls.filter((c) => c.method === "answerCallbackQuery").at(-1)!.body).toMatchObject({ text: "Hali obuna boʻlmadingiz" });
     expect(tg.calls.some((c) => c.method === "deleteMessage")).toBe(false);
+    expect(sent(tg)).toHaveLength(0);
+    expect(tg.calls.find((c) => c.method === "editMessageReplyMarkup")!.body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "📢 Kanalga oʻtish", url: "https://t.me/+PRIVATE" }], [{ text: "✅ Obunani tekshirish", callback_data: "sub:check" }]],
+    });
   });
 
-  it("admin ozod: buyruq va tugmalar ogohlantirishsiz ishlaydi", async () => {
-    const tg = fakeTelegram();
+  it("chiqib ketdi: kesh bekor boʻladi, keyingi xabarda yana toʻsiladi va menyu tugmasi yashiriladi", async () => {
+    const tg = telegram();
     await configure([{ chat: CH1 }]);
+    const key = `${CH1.id}:${alice.id}`;
+    tg.status.set(key, "member");
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    expect(blocks(tg)).toHaveLength(0);
+    tg.status.set(key, "kicked");
+    await tg.bot.handleUpdate(changed(CH1.id, alice.id, "kicked"));
+    expect(tg.calls.filter((c) => c.method === "setChatMenuButton").at(-1)?.body).toEqual({ chat_id: alice.id, menu_button: { type: "commands" } });
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    expect(blocks(tg)).toHaveLength(1);
+  });
+
+  it("admin mustasno: /start, buyruq va tugmalar tekshiruvsiz", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(admin, "/start"));
     await tg.bot.handleUpdate(update(admin, "/pending"));
     await tg.bot.handleUpdate(press(admin, "tp:ok:abcdefghijklmnopqrstu"));
-    expect(tg.calls.some((c) => c.method === "sendMessage" && String(c.body.text).startsWith("📢"))).toBe(false);
+    expect(blocks(tg)).toHaveLength(0);
     expect(tg.asked()).toHaveLength(0);
+  });
+
+  it("Telegram xatosi: bot foydalanuvchini toʻsmaydi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    tg.status.set(`${CH1.id}:${alice.id}`, "error");
+    await tg.bot.handleUpdate(update(alice, "salom"));
+    expect(blocks(tg)).toHaveLength(0);
   });
 
   it("funksiya oʻchiq yoki kanal yoʻq: bot ham tekshirmaydi", async () => {
-    const tg = fakeTelegram();
+    const tg = telegram();
     await tg.bot.handleUpdate(update(alice, "salom"));
     await configure([], true);
     await tg.bot.handleUpdate(update(alice, "salom"));
     expect(tg.calls.some((c) => c.method === "getChatMember")).toBe(false);
-    expect(tg.calls.some((c) => String(c.body.text ?? "").startsWith("📢"))).toBe(false);
+    expect(blocks(tg)).toHaveLength(0);
+  });
+
+  it("polling chat_member yangilanishlarini soʻraydi", async () => {
+    const bodies: { allowed_updates?: string[] }[] = [];
+    let stop: (() => void) | null = null;
+    const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/getUpdates")) {
+        bodies.push(JSON.parse(String(init?.body)));
+        stop?.();
+      }
+      return Response.json({ ok: true, result: [] });
+    }) as typeof fetch;
+    const handle = createBot(db, env, fetcher)!.startPolling();
+    stop = handle;
+    await handle.done;
+    expect(bodies[0]!.allowed_updates).toEqual(["message", "callback_query", "chat_member"]);
   });
 });
 
@@ -351,6 +540,18 @@ describe("admin: kanal qoʻshish", () => {
     const res = await s.post("/api/admin/subscription/channels", { ref: "@birinchi" }).expect(422);
     expect(res.body.error).toBe("bot_not_admin");
     expect(await db.requiredChannel.count()).toBe(0);
+  });
+
+  it("birinchi kanal qoʻshilganda funksiya oʻzi yoqiladi; admin oʻchirgan boʻlsa oʻchiq qoladi", async () => {
+    const { tg, s } = await adminApi();
+    tg.status.set(`${CH1.id}:${BOT_ID}`, "administrator");
+    tg.status.set(`${CH2.id}:${BOT_ID}`, "administrator");
+    expect((await s.get("/api/admin/subscription").expect(200)).body.enabled).toBe(false);
+    await s.post("/api/admin/subscription/channels", { ref: "@birinchi" }).expect(201);
+    expect((await s.get("/api/admin/subscription").expect(200)).body.enabled).toBe(true);
+    await s.patch("/api/admin/subscription", { enabled: false }).expect(200);
+    await s.post("/api/admin/subscription/channels", { ref: String(CH2.id) }).expect(201);
+    expect((await s.get("/api/admin/subscription").expect(200)).body.enabled).toBe(false);
   });
 
   it("kanal topilmadi, notoʻgʻri ma'lumot va takror", async () => {

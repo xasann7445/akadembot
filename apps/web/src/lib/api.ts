@@ -17,8 +17,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    // Majburiy obuna: modal oynani ochish uchun butun ilovaga xabar beriladi.
-    if (res.status === 403 && (data?.code === "SUBSCRIPTION_REQUIRED" || data?.code === "TELEGRAM_REQUIRED") && typeof window !== "undefined") {
+    // Majburiy obuna: butun ekranli "Obuna boʻling" oynasini ochish uchun ilovaga xabar beriladi.
+    if (res.status === 403 && (data?.code === "NOT_SUBSCRIBED" || data?.code === "TELEGRAM_REQUIRED") && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("ab:subscription", { detail: { needsTelegram: data.code === "TELEGRAM_REQUIRED", channels: data.channels ?? [] } }));
     }
     throw new ApiError(res.status, data?.error ?? "server_error");

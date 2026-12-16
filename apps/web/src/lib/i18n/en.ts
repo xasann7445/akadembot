@@ -57,7 +57,7 @@ export const en: Dictionary = {
     invite_link_required: "Private channel: enter an invite link or give the bot the invite-users right.",
     invite_link_invalid: "Invalid invite link.",
     channel_exists: "This channel is already added.",
-    subscription_required: "Subscribe to the channels to continue.",
+    not_subscribed: "Subscribe to the channels to continue.",
     telegram_required: "Link your Telegram account to continue.",
     already_refunded: "The money was already refunded.",
     promo_exists: "This code already exists.",

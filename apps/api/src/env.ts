@@ -22,6 +22,8 @@ const schema = z.object({
 
   TELEGRAM_BOT_TOKEN: optional,
   TELEGRAM_BOT_USERNAME: optional,
+  /** Faqat development: e2e dagi soxta Telegram serveri. Boshqa muhitda eʼtiborga olinmaydi. */
+  TELEGRAM_API_URL: optional,
   /** Faqat bitta instansda true boʻlsin (long polling) */
   TELEGRAM_BOT_POLLING: withDefault("true").transform((v) => v === "true"),
   ADMIN_TELEGRAM_IDS: optional,

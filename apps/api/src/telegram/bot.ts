@@ -20,6 +20,7 @@ interface Update {
   update_id: number;
   message?: { chat: { id: number; type: string }; from?: TgUser; photo?: unknown[]; document?: unknown; text?: string };
   callback_query?: { id: string; data?: string; from: TgUser; message?: { message_id: number; chat: { id: number } } };
+  chat_member?: { chat: { id: number }; new_chat_member: { user: { id: number } } };
 }
 
 const CONFIRM_TEXT =
@@ -51,6 +52,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
   const storage = createStorage(env.FILES_DIR);
+  const apiBase = (env.NODE_ENV === "development" && env.TELEGRAM_API_URL) || "https://api.telegram.org";
   // Telegram web_app tugmasi faqat https manzilni qabul qiladi (lokalda oddiy matn).
   const miniAppReady = env.WEB_URL.startsWith("https://");
   /** Botdagi "saytga oʻting" oʻrniga Mini App ochadigan tugma. */
@@ -59,7 +61,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
 
   async function call(method: string, body: FormData | object, timeoutMs = 60_000) {
     const form = body instanceof FormData;
-    const res = await fetcher(`https://api.telegram.org/bot${token}/${method}`, {
+    const res = await fetcher(`${apiBase}/bot${token}/${method}`, {
       method: "POST",
       headers: form ? undefined : { "content-type": "application/json" },
       body: form ? body : JSON.stringify(body),
@@ -292,14 +294,34 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     await call("editMessageText", { chat_id: row.chatId, message_id: row.messageId, text: "✅ Kirish tasdiqlandi", reply_markup: { inline_keyboard: [] } });
   }
 
-  const SUB_TEXT = "📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling:";
+  const SUB_TEXT = "📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling";
   const subKeyboard = (channels: { title: string; url: string }[]) => ({
-    inline_keyboard: [...channels.map((c) => [{ text: c.title, url: c.url }]), [{ text: "✅ Tekshirish", callback_data: "sub:check" }]],
+    inline_keyboard: [
+      // Bir nechta kanalda qaysi tugma qaysi kanal ekani koʻrinishi uchun nomi qoʻshiladi
+      ...channels.map((c) => [{ text: channels.length > 1 ? `📢 Kanalga oʻtish: ${c.title}` : "📢 Kanalga oʻtish", url: c.url }]),
+      [{ text: "✅ Obunani tekshirish", callback_data: "sub:check" }],
+    ],
   });
 
+  /** Chat pastidagi "📚 AkademBot" menyu tugmasi ham ilovani ochadi: obunasizga shu chatda yashiriladi. */
+  async function setMenu(chatId: number, open: boolean) {
+    if (!miniAppReady) return;
+    await call("setChatMenuButton", { chat_id: chatId, menu_button: { type: open ? "default" : "commands" } }, 15_000).catch(() => null);
+  }
+
+  /** /start [ref_ID]: birinchi kelgan taklif saqlanadi. Obunasizda ham yoziladi (referal yoʻqolmasin). */
+  async function rememberStart(telegramId: string, text: string) {
+    const ref = text.match(/^\/start(?:@\w+)?\s+ref_([a-z0-9]{10,40})$/i)?.[1];
+    const referrer = ref ? await db.user.findUnique({ where: { id: ref }, select: { id: true } }) : null;
+    const known = await db.botUser.findUnique({ where: { telegramId } });
+    if (!known) await db.botUser.create({ data: { telegramId, referrerId: referrer?.id } });
+    return referrer;
+  }
+
   /**
-   * Obuna boʻlmagan foydalanuvchi /start dan boshqa har qanday xabar, buyruq yoki tugmada ogohlantiriladi.
-   * Kirish (lt:) tugmalari va adminlar (✅/❌, chek) ozod. true: yangilanish toʻxtatildi.
+   * Obuna boʻlmagan foydalanuvchining har qanday xabari, buyrugʻi (/start ham) yoki tugmasi shu yerda toʻxtaydi.
+   * Ozod: adminlar, toʻlov tugmalari (tp:) va saytga kirishni tasdiqlash (/start login_…, lt:) — bu auth.
+   * true: yangilanish toʻxtatildi.
    */
   async function gate(update: Update): Promise<boolean> {
     const query = update.callback_query;
@@ -307,11 +329,13 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     const from = query?.from ?? message?.from;
     const chat = query?.message?.chat.id ?? message?.chat.id;
     if (!from || !chat || (message && message.chat.type !== "private")) return false;
-    if (query && /^(sub|lt|tp):/.test(query.data ?? "")) return false;
-    if (message?.text && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text)) return false;
+    if (query && /^(sub:check$|lt:|tp:)/.test(query.data ?? "")) return false;
+    if (message?.text && /^\/start(?:@\w+)?\s+login_/.test(message.text)) return false;
     const channels = await subs.missing(String(from.id)).catch(() => []);
     if (!channels.length) return false;
+    if (message?.text && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text)) await rememberStart(String(from.id), message.text);
     if (query) await call("answerCallbackQuery", { callback_query_id: query.id });
+    await setMenu(chat, false);
     await reply(chat, SUB_TEXT, subKeyboard(channels));
     return true;
   }
@@ -319,20 +343,37 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
   async function handleSubCheck(query: NonNullable<Update["callback_query"]>) {
     const chat = query.message?.chat.id;
     if (!chat) return;
+    const messageId = query.message!.message_id;
     const channels = await subs.missing(String(query.from.id), { fresh: true });
     if (channels.length) {
-      const names = channels.map((c) => `• ${c.title}`).join("\n").slice(0, 150);
-      await call("answerCallbackQuery", { callback_query_id: query.id, show_alert: true, text: `Hali obuna boʻlmagansiz:\n${names}` });
+      await call("answerCallbackQuery", { callback_query_id: query.id, show_alert: true, text: "Hali obuna boʻlmadingiz" });
+      // Obuna boʻlingan kanallar tugmalardan tushib qoladi (oʻzgarmagan boʻlsa Telegram rad etadi, bu xato emas).
+      await call("editMessageReplyMarkup", { chat_id: chat, message_id: messageId, reply_markup: subKeyboard(channels) }).catch(() => null);
       return;
     }
     await call("answerCallbackQuery", { callback_query_id: query.id });
-    await call("deleteMessage", { chat_id: chat, message_id: query.message!.message_id });
-    const menu = openApp();
+    await call("deleteMessage", { chat_id: chat, message_id: messageId });
+    await setMenu(chat, true);
+    const menu = miniAppReady
+      ? { inline_keyboard: [[{ text: "Saytga kirish", web_app: { url: env.WEB_URL } }], [{ text: "💳 Balansni toʻldirish", web_app: { url: `${env.WEB_URL}/balance` } }]] }
+      : undefined;
     await reply(chat, `✅ Rahmat! Endi botdan foydalanishingiz mumkin.${menu ? "" : `\n\nSayt: ${env.WEB_URL}`}`, menu);
+  }
+
+  /** Kimdir kanalga kirdi yoki chiqdi (bot admin boʻlgan chatlardan keladi): kesh darhol bekor boʻladi. */
+  async function handleChatMember(change: NonNullable<Update["chat_member"]>) {
+    const userId = change.new_chat_member.user.id;
+    const chatId = String(change.chat.id);
+    subs.invalidate(chatId, String(userId));
+    if (!miniAppReady || !(await subs.isActive())) return;
+    if (!(await db.requiredChannel.findFirst({ where: { chatId, active: true }, select: { id: true } }))) return;
+    // Menyu tugmasi ham holatga moslanadi (botni ochmagan foydalanuvchida Telegram rad etadi, bu xato emas).
+    await setMenu(userId, (await subs.missing(String(userId))).length === 0);
   }
 
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
+    if (update.chat_member) return handleChatMember(update.chat_member);
     if (await gate(update)) return;
     if (update.callback_query?.data === "sub:check") return handleSubCheck(update.callback_query);
     if (update.callback_query) {
@@ -363,11 +404,8 @@ ${env.WEB_URL}`}`,
     }
     if (!message?.text?.startsWith("/start") || message.chat.type !== "private" || !message.from) return;
     const telegramId = String(message.from.id);
-    const ref = message.text.match(/^\/start\s+ref_([a-z0-9]{10,40})$/i)?.[1];
-    const referrer = ref ? await db.user.findUnique({ where: { id: ref }, select: { id: true } }) : null;
-    // Birinchi kelgan taklif saqlanadi, keyingisi uni almashtirmaydi.
-    const known = await db.botUser.findUnique({ where: { telegramId } });
-    if (!known) await db.botUser.create({ data: { telegramId, referrerId: referrer?.id } });
+    const referrer = await rememberStart(telegramId, message.text);
+    if (await subs.isActive()) await setMenu(message.chat.id, true);
 
     // Sayt oʻrniga Mini App: tugma bot ichida ochadi. Taklif BotUser da saqlangan, kirishda hisobga olinadi.
     const markup = miniAppReady
@@ -410,7 +448,7 @@ Sayt: ${url}`}`,
     const loop = async () => {
       while (!stopped) {
         try {
-          const res = await call("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query"] }, 40_000);
+          const res = await call("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query", "chat_member"] }, 40_000);
           if (failures >= 2) console.log(`telegram polling: tiklandi (${failures} ta xatodan keyin)`);
           failures = 0;
           if (!res.ok) {
