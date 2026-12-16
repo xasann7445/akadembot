@@ -1,4 +1,4 @@
-import { adminIds } from "../auth/admin.js";
+import { createRoles } from "../auth/roles.js";
 import { createLogChannel } from "./log-channel.js";
 import { freeJobAvailable } from "../billing/ledger.js";
 import { setUserCreatedHook } from "../auth/accounts.js";
@@ -52,6 +52,7 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const token = env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
   const storage = createStorage(env.FILES_DIR);
+  const roles = createRoles(db, env);
   const apiBase = (env.NODE_ENV === "development" && env.TELEGRAM_API_URL) || "https://api.telegram.org";
   // Telegram web_app tugmasi faqat https manzilni qabul qiladi (lokalda oddiy matn).
   const miniAppReady = env.WEB_URL.startsWith("https://");
@@ -194,7 +195,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
 
   /** Yangi foydalanuvchi haqida adminlarga xabar (adminning oʻziga yuborilmaydi). */
   setUserCreatedHook(async ({ identity }) => {
-    const admins = adminIds(env);
+    // Foydalanuvchi maʼlumoti: faqat asosiy adminga.
+    const admins = await roles.ownerIds();
     if (!admins.length || (identity.provider === "TELEGRAM" && admins.includes(identity.providerUserId))) return;
     const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const total = await db.user.count();
@@ -211,8 +213,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     for (const chat_id of admins) await call("sendMessage", { chat_id, text, parse_mode: "HTML" }).catch((e: Error) => console.error("yangi foydalanuvchi xabari:", e.name));
   });
 
-  const topUps = topUpTelegram(db, env, call, storage);
-  const subs = createSubscriptions(db, env, call);
+  const topUps = topUpTelegram(db, roles, call, storage);
+  const subs = createSubscriptions(db, roles, call);
   const logChannel = createLogChannel(db, call, storage, sendDocument);
 
   const reply = (chatId: number, text: string, markup?: object) =>
@@ -371,6 +373,24 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     await setMenu(userId, (await subs.missing(String(userId))).length === 0);
   }
 
+  /** /start tugmalari: hammaga ilova, adminlarga uning tagida admin panel. */
+  const startKeyboard = (admin: boolean) => ({
+    inline_keyboard: [
+      [{ text: "📱 Ilovani ochish", web_app: { url: env.WEB_URL } }],
+      ...(admin ? [[{ text: "🛠 Admin panelni ochish", web_app: { url: `${env.WEB_URL}/admin` } }]] : []),
+    ],
+  });
+
+  /** Yangi adminga xabar. Botni ochmagan boʻlsa Telegram rad etadi: false. */
+  async function notifyNewAdmin(telegramId: string): Promise<boolean> {
+    const res = await call("sendMessage", {
+      chat_id: telegramId,
+      text: "Siz admin qilindingiz. Admin panel quyidagi tugma orqali ochiladi, /start bosganda ham chiqadi.",
+      ...(miniAppReady ? { reply_markup: { inline_keyboard: [[{ text: "🛠 Admin panelni ochish", web_app: { url: `${env.WEB_URL}/admin` } }]] } } : {}),
+    }, 15_000).catch(() => null);
+    return Boolean(res?.ok);
+  }
+
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
     if (update.chat_member) return handleChatMember(update.chat_member);
@@ -408,9 +428,7 @@ ${env.WEB_URL}`}`,
     if (await subs.isActive()) await setMenu(message.chat.id, true);
 
     // Sayt oʻrniga Mini App: tugma bot ichida ochadi. Taklif BotUser da saqlangan, kirishda hisobga olinadi.
-    const markup = miniAppReady
-      ? { inline_keyboard: [[{ text: "🚀 Ochish", web_app: { url: env.WEB_URL } }], [{ text: "💳 Balansni toʻldirish", web_app: { url: `${env.WEB_URL}/balance` } }]] }
-      : undefined;
+    const markup = miniAppReady ? startKeyboard(Boolean(await roles.of(telegramId))) : undefined;
     const url = referrer ? `${env.WEB_URL}/login?ref=${referrer.id}` : env.WEB_URL;
     // Hisobi yoʻq (yangi) yoki bepul huquqi hali ochiq foydalanuvchiga eslatma; ishlatilgach yoʻqoladi.
     const account = await db.authAccount.findUnique({
@@ -478,7 +496,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
+  return { notifyNewAdmin, sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

@@ -1,30 +1,57 @@
 import type { NextFunction, Request, Response } from "express";
 import type { Env } from "../env.js";
 import { HttpError } from "../lib/errors.js";
-import type { SessionUser } from "./session.js";
+import { can, type Access, type Permission, type Roles } from "./roles.js";
+
+declare module "express-serve-static-core" {
+  interface Request {
+    /** Admin boʻlsa roli va ruxsatlari, aks holda null */
+    admin?: Access | null;
+  }
+}
 
 /** Test kirish foydalanuvchisining Telegram oʻrnidagi ID si. */
 export const DEV_USER_ID = "dev-user";
 
+/** env dagi eski admin roʻyxati. Faqat AdminMember jadvalini birinchi marta toʻldirish uchun (roles.ts). */
 export function adminIds(env: Env): string[] {
   const raw = env.ADMIN_TELEGRAM_IDS ?? env.ADMIN_TELEGRAM_ID ?? "";
   return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-export function isAdmin(user: SessionUser, env: Env): boolean {
-  const telegramId = user.accounts.find((a) => a.provider === "TELEGRAM")?.providerUserId;
-  if (!telegramId) return false;
-  const ids = adminIds(env);
-  if (ids.length > 0) return ids.includes(telegramId);
-  // Admin ID berilmagan: faqat lokal ishlab chiqishda test foydalanuvchi admin.
-  return env.NODE_ENV === "development" && telegramId === DEV_USER_ID;
+/** Sessiyadagi foydalanuvchining admin rolini req.admin ga yozadi. loadSession dan keyin ulanadi. */
+export function loadAdmin(roles: Roles) {
+  return async (req: Request, _res: Response, next: NextFunction) => {
+    req.admin = req.user ? await roles.ofUser(req.user) : null;
+    next();
+  };
 }
 
-/** Barcha admin yoʻllari shu tekshiruvdan oʻtadi. Admin boʻlmaganga 403. */
-export function requireAdmin(env: Env) {
+/**
+ * /api/admin/<boʻlim> uchun kerakli ruxsat. Bu roʻyxatda YOʻQ har qanday yoʻl faqat asosiy adminga ochiq,
+ * shuning uchun yangi endpoint unutilib qolsa ham kichik adminga ochilib ketmaydi.
+ */
+const SECTIONS: Record<string, Permission | "any"> = {
+  stats: "stats",
+  topups: "payments",
+  payments: "payments",
+  templates: "templates",
+  announcements: "announcements",
+  events: "any",
+};
+
+/** "/api/admin" ga ulanadi: har bir admin endpointi shu yerdan oʻtadi. */
+export function adminGuard() {
   return (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.user) throw new HttpError(401, "unauthorized");
-    if (!isAdmin(req.user, env)) throw new HttpError(403, "forbidden");
+    const access = req.admin;
+    const section = req.path.split("/")[1]?.toLowerCase() ?? "";
+    const needed = Object.hasOwn(SECTIONS, section) ? SECTIONS[section] : undefined;
+    const allowed = Boolean(access) && (access!.role === "owner" || needed === "any" || (needed !== undefined && can(access, needed)));
+    if (!allowed) {
+      // Yuklanayotgan fayl oʻqib tashlanadi, aks holda ulanish uzilib qoladi.
+      req.resume();
+      throw new HttpError(req.user ? 403 : 401, req.user ? "forbidden" : "unauthorized");
+    }
     next();
   };
 }

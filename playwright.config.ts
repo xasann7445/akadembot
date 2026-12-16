@@ -33,6 +33,7 @@ export default defineConfig({
         // Lokal .env dagi haqiqiy admin ID si test adminini yopib qoʻymasin.
         ADMIN_TELEGRAM_IDS: "",
         ADMIN_TELEGRAM_ID: "",
+        OWNER_TELEGRAM_ID: "",
         AI_MOCK_DELAY_MS: "30",
         FILES_DIR: path.resolve("test-results/files"),
         CARD_NUMBER: "8600 1234 5678 9012",

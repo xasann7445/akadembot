@@ -12,7 +12,7 @@ test("admin panel: chekni tasdiqlash, dashboard va barcha boʻlimlar", async ({ 
   const user = await context.newPage();
   await login(user, "admin-mijoz");
   await user.goto("/admin");
-  await expect(user.getByText("Topilmadi")).toBeVisible();
+  await expect(user.getByTestId("admin-forbidden")).toContainText("403");
   // Chek yuklash UI si olib tashlangan; eski chek yozuvi API orqali (admin qoʻlda tasdiqlashi qoladi).
   const sent = await user.evaluate(async (b64) => {
     const form = new FormData();
@@ -47,7 +47,7 @@ test("admin panel: chekni tasdiqlash, dashboard va barcha boʻlimlar", async ({ 
     ["support", "Yordam xabarlari"],
     ["referral", "Referal sozlamalari"],
     ["usage", "API sarfi"],
-    ["audit", "Audit jurnali"],
+    ["audit", "Faoliyat jurnali"],
   ]) {
     await page.goto(`/admin/${path}`);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();

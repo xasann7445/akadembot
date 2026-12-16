@@ -11,6 +11,8 @@ interface Preferences {
   t: Dictionary;
   setLocale: (locale: Locale) => void;
   setTheme: (theme: Theme) => void;
+  /** Sahifa oʻz mavzusini majburlashi uchun (admin panel); null — foydalanuvchi tanlovi */
+  overrideTheme: (theme: "light" | "dark" | null) => void;
 }
 
 const Context = createContext<Preferences | null>(null);
@@ -37,6 +39,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const [theme, setThemeState] = useState<Theme>("system");
   const [isDark, setDark] = useState(false);
   const [ready, setReady] = useState(false);
+  const [override, overrideTheme] = useState<"light" | "dark" | null>(null);
 
   useEffect(() => {
     setLocaleState(read("ab.locale", LOCALES, "uz"));
@@ -48,14 +51,15 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     if (!ready) return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      const dark = theme === "dark" || (theme === "system" && media.matches);
+      const chosen = override ?? theme;
+      const dark = chosen === "dark" || (chosen === "system" && media.matches);
       document.documentElement.classList.toggle("dark", dark);
       setDark(dark);
     };
     apply();
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
-  }, [theme, ready]);
+  }, [theme, override, ready]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -71,7 +75,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const value = useMemo(
-    () => ({ locale, theme, isDark, t: dictionaries[locale], setLocale, setTheme }),
+    () => ({ locale, theme, isDark, t: dictionaries[locale], setLocale, setTheme, overrideTheme }),
     [locale, theme, isDark, setLocale, setTheme],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;

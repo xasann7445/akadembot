@@ -13,6 +13,8 @@ export interface MeDto {
   /** "Birinchi ish bepul" huquqi bor: ish yaratishda narx 0 */
   freeJobAvailable: boolean;
   isAdmin: boolean;
+  /** Admin boʻlsa roli va ruxsatlari */
+  admin: { role: "owner" | "admin"; permissions: string[] } | null;
   linked: { telegram: boolean; google: boolean };
   unreadNotifications: number;
   /** false: AI sozlanmagan, yangi ish qabul qilinmaydi */

@@ -40,6 +40,9 @@ export interface AdminStatsDto {
 export interface AdminUserDto {
   id: string;
   name: string;
+  /** Telegram username (@ siz) */
+  username: string | null;
+  telegramId: string | null;
   accounts: string[];
   realBalance: number;
   bonusBalance: number;
@@ -62,6 +65,8 @@ export interface AdminLedgerDto extends LedgerDto {
 
 export interface AdminUserDetailDto extends AdminUserDto {
   ledger: AdminLedgerDto[];
+  recentJobs: { id: string; service: string; title: string; status: JobStatusDto; price: number; createdAt: string }[];
+  topUps: TopUpDto[];
 }
 
 export interface AdminTopUpDto extends TopUpDto {
@@ -138,4 +143,65 @@ export interface AdminAnnouncementDto {
 export interface Paged<T> {
   items: T[];
   more: boolean;
+}
+
+export const ADMIN_RANGES = ["today", "7d", "30d", "90d"] as const;
+export type AdminRange = (typeof ADMIN_RANGES)[number];
+
+/** previous: oldingi teng davrdagi qiymat; null — solishtirilmaydi (hozirgi holat) */
+export interface AdminKpi {
+  value: number;
+  previous: number | null;
+}
+
+export interface AdminOverviewDto {
+  range: AdminRange;
+  kpis: Record<"totalUsers" | "newUsers" | "revenue" | "autoPayments" | "jobs" | "pending", AdminKpi>;
+  /** Bajarilgan ishlar xizmat boʻyicha */
+  jobsByService: Record<string, number>;
+  /** Davr ichidagi qatorlar (bugun: soatlik, qolganlari: kunlik) */
+  points: AdminPoint[];
+  /** Oldingi teng davr, xuddi shu qadam bilan (trend foizi uchun) */
+  previousPoints: AdminPoint[];
+}
+
+export interface AdminPoint {
+  at: string;
+  users: number;
+  revenue: number;
+  jobs: number;
+}
+
+export interface AdminMemberDto {
+  telegramId: string;
+  role: "owner" | "admin";
+  permissions: string[];
+  /** null: bu Telegram egasi hali ilovaga kirmagan */
+  userId: string | null;
+  name: string | null;
+  username: string | null;
+  addedAt: string | null;
+}
+
+export interface AdminUnmatchedDto {
+  id: string;
+  amount: number | null;
+  outcome: string;
+  createdAt: string;
+  /** Faqat asosiy adminga: bank xabarida karta qoldigʻi boʻladi */
+  text: string | null;
+  /** Shu summaga mos, qoʻlda tasdiqlasa boʻladigan toʻlov soʻrovlari */
+  candidates: { id: string; userName: string; amount: number; uniqueAmount: number | null; status: string; createdAt: string }[];
+}
+
+export interface AdminEventsDto {
+  pending: number;
+  unmatched: number;
+}
+
+export interface AdminCardDto {
+  number: string | null;
+  holder: string | null;
+  /** panel: shu sahifada saqlangan; env: serverdagi oʻzgaruvchidan */
+  source: "panel" | "env" | "none";
 }

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 // Sahifa chizilishidan oldin mavzuni qoʻyadi, oq chaqnash boʻlmaydi.
-const themeScript = `try{var t=localStorage.getItem("ab.theme");if(t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+const themeScript = `try{var a=location.pathname.indexOf("/admin")===0,t=a?localStorage.getItem("ab.admin.theme")||"light":localStorage.getItem("ab.theme");if(t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
 
 // Telegram skripti faqat Mini App ochilganda yuklanadi (URL da #tgWebApp... bor): oddiy foydalanuvchi uchun qoʻshimcha soʻrov yoʻq.
 const telegramScript = `try{if(/tgWebApp/.test(location.hash)||sessionStorage.getItem("__telegram__initParams")){var s=document.createElement("script");s.src="https://telegram.org/js/telegram-web-app.js";s.async=false;document.write(s.outerHTML)}}catch(e){}`;

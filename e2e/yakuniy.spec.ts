@@ -105,12 +105,15 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   await expect(user.getByText("Balans yetarli emas.")).toBeVisible();
   await user.waitForTimeout(1200); // qoralama kechikib saqlanadi
 
-  // Chek yuborish
+  // Chek yuklash UI si olib tashlangan; chekli soʻrov API orqali (admin qoʻlda tasdiqlashi qoladi).
   await user.goto("/balance");
-  await user.getByRole("button", { name: "25 000" }).click();
-  await user.getByTestId("file-input").setInputFiles({ name: "chek.png", mimeType: "image/png", buffer: PNG });
-  await user.getByRole("button", { name: "Tekshirishga yuborish" }).click();
-  await expect(user.getByText(/Chek yuborildi/)).toBeVisible();
+  const sent = await user.evaluate(async (b64) => {
+    const form = new FormData();
+    form.append("amount", "25000");
+    form.append("file", new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/png" }), "chek.png");
+    return (await fetch("/api/topups", { method: "POST", body: form })).status;
+  }, PNG.toString("base64"));
+  expect(sent).toBe(201);
 
   // Admin tasdiqlaydi
   watch(admin);

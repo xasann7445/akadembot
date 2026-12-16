@@ -135,6 +135,14 @@ describe("toʻlovni Telegram orqali tasdiqlash", () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: t.userId } })).realBalance).toBe(20_000);
   });
 
+  it("eskirgan tugma keyinroq bosilsa foydalanuvchiga xabar qayta ketmaydi", async () => {
+    const t = await created(30_000);
+    await t.bot.handleUpdate(press("ok", t.id, ali));
+    await t.bot.handleUpdate(press("ok", t.id, vali));
+    await t.bot.handleUpdate(press("ok", t.id, ali));
+    expect(t.to("dev-user:tolovchi", "sendMessage")).toHaveLength(1);
+  });
+
   it("bekor qilish: sabab tugmalari, tayyor sabab bazaga yoziladi", async () => {
     const t = await created();
     await t.bot.handleUpdate(press("no", t.id, ali));

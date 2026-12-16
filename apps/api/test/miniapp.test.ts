@@ -130,7 +130,7 @@ describe("bot Mini App tugmalari", () => {
     await bot.handleUpdate(start("/start"));
     const body = calls.find((c) => c.method === "sendMessage")!.body;
     expect(JSON.stringify(body.reply_markup)).toContain('"web_app":{"url":"https://akadem.example"}');
-    expect(JSON.stringify(body.reply_markup)).toContain("🚀 Ochish");
+    expect(JSON.stringify(body.reply_markup)).toContain("📱 Ilovani ochish");
     expect(String(body.text)).not.toContain("Sayt:");
   });
 

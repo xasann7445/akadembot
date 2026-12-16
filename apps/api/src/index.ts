@@ -7,9 +7,11 @@ import { startWorker } from "./jobs/worker.js";
 import { createTemplates } from "./templates/service.js";
 import { expireStale } from "./billing/sms-payments.js";
 import { createBot } from "./telegram/bot.js";
+import { applyCard } from "./billing/card.js";
 
 const env = loadEnv();
 const ai = createProvider(env);
+await applyCard(prisma, env);
 // Development rejimida test kirish ochiq, shuning uchun tarmoqqa chiqmaymiz.
 const host = env.NODE_ENV === "development" ? "127.0.0.1" : "::"; // IPv4 va IPv6 (Railway ichki tarmogʻi)
 

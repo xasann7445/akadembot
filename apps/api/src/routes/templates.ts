@@ -6,7 +6,7 @@ import { z } from "zod";
 import { applyAutoAccents, isManualAccents, weakManualAccents } from "../templates/accents.js";
 import { AI_BODY_KINDS, cleanDisabledKinds, enoughKinds, cleanDecor, cleanTemplateElements, COLOR_KEY, DEFAULT_SAFE, FONT_NAMES, SLIDE_KINDS, fontsFor, TEMPLATE_CATEGORIES, clampSafe, paletteFor, safeFor, safeProblem, sampleSlides, type AdminTemplateDetailDto, type DeckTheme, type SlideKind, type StoredTemplateDesign, type TemplateDto, type TypedDeck } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
-import { isAdmin } from "../auth/admin.js";
+import { can } from "../auth/roles.js";
 import { requireAuth } from "../auth/session.js";
 import type { Db } from "../db.js";
 import type { Env } from "../env.js";
@@ -87,8 +87,8 @@ function* chunks(buf: Buffer, size = 64 * 1024) {
 const CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 
 /** Admin boʻlmaganga 403 (yoki kirmaganga 401). */
-const adminOnly = (env: Env): RequestHandler => (req, _res, next) => {
-  if (!req.user || !isAdmin(req.user, env)) {
+const adminOnly = (): RequestHandler => (req, _res, next) => {
+  if (!req.user || !can(req.admin, "templates")) {
     // Yuklanayotgan fayl oʻqib tashlanadi, aks holda ulanish uzilib qoladi.
     req.resume();
     throw new HttpError(req.user ? 403 : 401, req.user ? "forbidden" : "unauthorized");
@@ -144,7 +144,7 @@ export function templateRoutes(db: Db, env: Env, templates: Templates) {
 
   // ----- Admin -----
   const admin = Router();
-  admin.use(requireAuth, adminOnly(env));
+  admin.use(requireAuth, adminOnly());
 
   const detailOf = async (row: Template): Promise<AdminTemplateDetailDto> => {
     const theme = themeOf(row);

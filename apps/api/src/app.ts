@@ -23,7 +23,9 @@ import { socialRoutes } from "./routes/social.js";
 import { subscriptionRoutes } from "./routes/subscription.js";
 import { subscriptionGuard } from "./subscription/middleware.js";
 import { adminRoutes } from "./routes/admin.js";
-import { requireAdmin } from "./auth/admin.js";
+import { adminGuard, loadAdmin } from "./auth/admin.js";
+import { createRoles } from "./auth/roles.js";
+import { adminPanelRoutes } from "./routes/admin-panel.js";
 import { createBot, type Bot } from "./telegram/bot.js";
 import { smsRoutes, cardLast4 } from "./routes/sms.js";
 import { tgAccountRoutes } from "./routes/tg-account.js";
@@ -76,6 +78,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   setUploadedTemplatesRoot(templates.root);
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const reader = options.reader ?? makeReader(db, env, bot);
+  const roles = createRoles(db, env);
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
@@ -103,7 +106,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   // SMS webhook: sessiya va Origin tekshiruvi yoʻq (telefon chaqiradi), oʻz kaliti va limiti bor.
   app.use("/api", smsRoutes(db, env, bot));
   // Productionda 240/daqiqa (IP boʻyicha). development da koʻproq: e2e da hamma soʻrov bitta IP dan (Next proksi) keladi.
-  app.use("/api", limiter(env.NODE_ENV === "development" ? 2400 : 240), sameOrigin(env), loadSession(db));
+  app.use("/api", limiter(env.NODE_ENV === "development" ? 2400 : 240), sameOrigin(env), loadSession(db), loadAdmin(roles));
   // Telegram orqali kirish oʻz limitiga ega: sayt har 2 soniyada tekshiradi.
   app.use("/api/auth/telegram", telegramLoginRoutes(db, env, bot));
   app.use("/api/auth", limiter(env.NODE_ENV === "development" ? 400 : 40), authRoutes(db, env)); // development: e2e bir daqiqada koʻp test kirish qiladi
@@ -112,8 +115,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   }
   // Majburiy obuna: pastdagi hamma yoʻllar uchun. Yangi router shu qatordan KEYIN ulansin.
   const subs = bot?.subscriptions ?? null;
-  app.use("/api", subscriptionGuard(subs, env));
-  app.use("/api", subscriptionRoutes(env, subs));
+  app.use("/api", subscriptionGuard(subs));
+  app.use("/api", subscriptionRoutes(subs));
   app.use("/api", meRoutes(db, env, available));
   app.use("/api", draftRoutes(db));
   app.use("/api", jobRoutes(db, env, onJobCreated, bot, available));
@@ -122,10 +125,12 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", billingRoutes(db, env, bot, reader));
   app.use("/api", chatRoutes(db, ai, onJobCreated, available));
   app.use("/api", socialRoutes(db, env));
-  // Shablonlar: oʻz tekshiruvi (admin boʻlmaganga 403), shuning uchun umumiy requireAdmin dan oldin.
+  // Admin endpointlari (shablonlar ham): ruxsat tekshiruvi bitta joyda, hamma admin routerlaridan oldin.
+  app.use("/api/admin", adminGuard());
   app.use("/api", templateRoutes(db, env, templates));
-  app.use("/api/admin/telegram-account", requireAdmin(env), tgAccountRoutes(db, env, reader));
-  app.use("/api/admin", requireAdmin(env), adminRoutes(db, env, onJobCreated, available, bot));
+  app.use("/api/admin/telegram-account", tgAccountRoutes(db, env, reader));
+  app.use("/api/admin", adminPanelRoutes(db, env, roles, bot));
+  app.use("/api/admin", adminRoutes(db, env, onJobCreated, available, bot, roles));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

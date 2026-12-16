@@ -4,10 +4,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { SettingKey, Settings } from "@akadembot/shared";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
-import { LoadError, PageTitle, SkeletonList, Spinner } from "../ui";
+import { LoadError, SkeletonList, Spinner } from "../ui";
 import { ActionError, useAction } from "./common";
 
-export function SettingsForm({ title, fields }: { title: string; fields: [SettingKey, string][] }) {
+export function SettingsForm({ fields }: { fields: [SettingKey, string][] }) {
   const { data, failed, reload, setData } = useLoad<Settings>("/admin/settings");
   const [values, setValues] = useState<Partial<Record<SettingKey, string>>>({});
   const [saved, setSaved] = useState(false);
@@ -32,7 +32,6 @@ export function SettingsForm({ title, fields }: { title: string; fields: [Settin
 
   return (
     <div className="max-w-xl">
-      <PageTitle>{title}</PageTitle>
       <form onSubmit={submit} className="card space-y-3 p-5">
         {fields.map(([key, label]) => (
           <label key={key} className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">

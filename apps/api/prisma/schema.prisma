@@ -110,6 +110,7 @@ model User {
   audits        AuditLog[]
 
   @@index([referrerId])
+  @@index([createdAt])
   topUpIntents TopUpIntent[]
 }
 
@@ -607,4 +608,26 @@ model Template {
 
   @@index([tier, position])
   @@index([category])
+}
+
+enum AdminRole {
+  OWNER
+  ADMIN
+}
+
+/// Adminlar va ularning ruxsatlari. OWNER bitta (qisman unikal indeks). Boʻsh jadval env dagi roʻyxatdan toʻldiriladi.
+model AdminMember {
+  telegramId  String    @id
+  role        AdminRole @default(ADMIN)
+  permissions String[]  @default([])
+  addedBy     String?
+  createdAt   DateTime  @default(now())
+}
+
+/// Admin paneldan oʻzgartirilgan toʻlov kartasi (bitta qator: id = "main")
+model CardSetting {
+  id        String   @id @default("main")
+  number    String
+  holder    String?
+  updatedAt DateTime @updatedAt
 }

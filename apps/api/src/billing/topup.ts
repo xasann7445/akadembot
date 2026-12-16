@@ -6,12 +6,13 @@ import { notify } from "../notify/index.js";
 import { lockUser } from "./ledger.js";
 
 /** Shu tranzaksiyada bajariladigan qoʻshimcha yozuv (audit). */
+type From = ("PENDING" | "EXPIRED")[];
 type Within = (tx: Prisma.TransactionClient, topUp: TopUpRequest) => Promise<unknown>;
 
 /** Faqat kutilayotgan soʻrov holati oʻzgaradi: ikki marta bosilsa pul ikki marta tushmaydi. */
-async function review(tx: Prisma.TransactionClient, id: string, data: { status: "APPROVED" | "REJECTED"; adminNote?: string; reviewedBy?: string; paidAt?: Date; smsId?: string; amount?: number }) {
+async function review(tx: Prisma.TransactionClient, id: string, from: From, data: { status: "APPROVED" | "REJECTED"; adminNote?: string; reviewedBy?: string; paidAt?: Date; smsId?: string; amount?: number }) {
   const { count } = await tx.topUpRequest.updateMany({
-    where: { id, status: "PENDING" },
+    where: { id, status: { in: from } },
     data: { ...data, reviewedAt: new Date() },
   });
   if (count !== 1) throw new HttpError(409, "already_reviewed");
@@ -37,9 +38,9 @@ async function applyPercentPromo(tx: Prisma.TransactionClient, topUp: TopUpReque
 }
 
 /** extra: SMS/Telegram orqali avto-tasdiq (paidAt, smsId, amount = haqiqiy tushgan summa, balansga shu qoʻshiladi). Qoʻlda tasdiqlash oʻzgarmaydi. */
-export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: string, extra?: { paidAt: Date; smsId: string; amount: number }) {
+export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: string, extra?: { paidAt: Date; smsId: string; amount: number }, from: From = ["PENDING"]) {
   return db.$transaction(async (tx) => {
-    const topUp = await review(tx, id, { status: "APPROVED", reviewedBy: reviewer, ...extra });
+    const topUp = await review(tx, id, from, { status: "APPROVED", reviewedBy: reviewer, ...extra });
     await lockUser(tx, topUp.userId);
     await tx.user.update({ where: { id: topUp.userId }, data: { realBalance: { increment: topUp.amount } } });
     await tx.ledgerEntry.create({
@@ -55,7 +56,7 @@ export function approveTopUp(db: Db, id: string, within?: Within, reviewer?: str
 
 export function rejectTopUp(db: Db, id: string, reason: string, within?: Within, reviewer?: string) {
   return db.$transaction(async (tx) => {
-    const topUp = await review(tx, id, { status: "REJECTED", adminNote: reason, reviewedBy: reviewer });
+    const topUp = await review(tx, id, ["PENDING"], { status: "REJECTED", adminNote: reason, reviewedBy: reviewer });
     await notify(tx, topUp.userId, "topUpRejected", { amount: topUp.amount, reason }, "/balance");
     await within?.(tx, topUp);
     return topUp;

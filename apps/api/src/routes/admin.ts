@@ -31,7 +31,7 @@ import { audit } from "../admin/audit.js";
 import { inputPriceUsd } from "../ai/cost.js";
 import { baseSystemPrompt } from "../ai/prompts.js";
 import { adminStats } from "../admin/stats.js";
-import { adminIds, isAdmin } from "../auth/admin.js";
+import type { Roles } from "../auth/roles.js";
 import { lockUser, refundCharge } from "../billing/ledger.js";
 import { normalizeCode } from "../billing/promo.js";
 import { approveTopUp, rejectTopUp } from "../billing/topup.js";
@@ -87,6 +87,8 @@ const userInclude = { accounts: true, _count: { select: { jobs: true, invitees: 
 const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): AdminUserDto => ({
   id: u.id,
   name: u.name,
+  username: u.accounts.find((a) => a.provider === "TELEGRAM")?.username ?? null,
+  telegramId: u.accounts.find((a) => a.provider === "TELEGRAM")?.providerUserId ?? null,
   accounts: u.accounts.map((a) => `${a.provider === "TELEGRAM" ? "Telegram" : "Google"}: ${a.username ? `@${a.username}` : (a.email ?? a.providerUserId)}`),
   realBalance: u.realBalance,
   bonusBalance: u.bonusBalance,
@@ -99,8 +101,8 @@ const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): Admi
 
 const paged = <T, R>(rows: T[], map: (row: T) => R): Paged<R> => ({ items: rows.slice(0, PAGE).map(map), more: rows.length > PAGE });
 
-/** requireAdmin app.ts da ulanadi: bu yerga faqat admin yetib keladi. */
-export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean, bot: Bot | null = null) {
+/** adminGuard app.ts da ulanadi: bu yerga faqat shu boʻlimga ruxsati bor admin yetib keladi. */
+export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean, bot: Bot | null, roles: Roles) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
 
@@ -113,12 +115,26 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     const q = String(req.query.q ?? "").trim().slice(0, 100);
     const n = parse(page, req.query.page);
     const contains = { contains: q, mode: "insensitive" as const };
+    const handle = q.replace(/^@+/, "");
+    // Avval hisoblar (trigram indekslar bilan), keyin foydalanuvchilar: OR ichida JOIN indeksni ishlatmaydi.
+    const matched = handle
+      ? await db.authAccount.findMany({
+          where: {
+            OR: [
+              { username: { contains: handle, mode: "insensitive" } },
+              { email: contains },
+              { providerUserId: handle },
+              ...(/^\d+$/.test(handle) ? [{ provider: "TELEGRAM" as const, providerUserId: { contains: handle } }] : []),
+            ],
+          },
+          select: { userId: true },
+          take: 1000,
+        })
+      : [];
     const rows = await db.user.findMany({
-      where: q
-        ? { OR: [{ name: contains }, { id: q }, { accounts: { some: { OR: [{ username: contains }, { email: contains }, { providerUserId: q }] } } }] }
-        : {},
+      where: q ? { OR: [...(q.startsWith("@") ? [] : [{ name: contains }, { id: q }]), { id: { in: matched.map((a) => a.userId) } }] } : {},
       include: userInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: n * PAGE,
       take: PAGE + 1,
     });
@@ -131,8 +147,14 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     const ledger = await db.ledgerEntry.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30, include: { job: { select: { title: true } } } });
     const adminIds = [...new Set(ledger.flatMap((e) => (e.adminId ? [e.adminId] : [])))];
     const admins = new Map((await db.user.findMany({ where: { id: { in: adminIds } }, select: { id: true, name: true } })).map((a) => [a.id, a.name]));
+    const [recentJobs, topUps] = await Promise.all([
+      db.job.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 10 }),
+      db.topUpRequest.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 }),
+    ]);
     res.json({
       ...toUser(user),
+      recentJobs: recentJobs.map((j) => ({ id: j.id, service: j.service, title: j.title, status: STATUS[j.status]!, price: j.price, createdAt: j.createdAt.toISOString() })),
+      topUps: topUps.map(toTopUpDto),
       ledger: ledger.map((e) => ({
         id: e.id,
         type: e.type,
@@ -191,7 +213,7 @@ ${text.body}`).catch(() => {});
     const input = parse(blockBody, req.body);
     const user = await db.user.findUnique({ where: { id: String(req.params.id) }, include: { accounts: true } });
     if (!user) throw new HttpError(404, "not_found");
-    if (isAdmin(user, env) || user.accounts.some((a) => adminIds(env).includes(a.providerUserId))) {
+    if (await roles.ofUser(user)) {
       throw new HttpError(409, "cannot_block_admin");
     }
     await db.$transaction(async (tx) => {
@@ -204,10 +226,14 @@ ${text.body}`).catch(() => {});
 
   // ---------- Toʻlov soʻrovlari ----------
   router.get("/topups", async (req, res) => {
-    const status = parse(z.enum(["PENDING", "APPROVED", "REJECTED"]).default("PENDING"), req.query.status);
+    const status = parse(z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED", "CANCELLED", "HISTORY"]).default("PENDING"), req.query.status);
+    const q = String(req.query.q ?? "").trim().slice(0, 100);
     const n = parse(page, req.query.page);
     const rows = await db.topUpRequest.findMany({
-      where: { status },
+      where: {
+        status: status === "HISTORY" ? { not: "PENDING" } : status,
+        ...(q ? { user: { name: { contains: q, mode: "insensitive" } } } : {}),
+      },
       include: { user: { select: { name: true } } },
       orderBy: { createdAt: status === "PENDING" ? "asc" : "desc" },
       skip: n * PAGE,
@@ -239,6 +265,8 @@ ${text.body}`).catch(() => {});
 
   router.post("/topups/:id/approve", async (req, res) => {
     const topUpId = parse(id, req.params.id);
+    // Kichik admin oʻz toʻlovini oʻzi tasdiqlay olmaydi.
+    if (req.admin?.role !== "owner" && (await db.topUpRequest.count({ where: { id: topUpId, userId: req.user!.id } }))) throw new HttpError(403, "own_topup");
     await approveTopUp(db, topUpId, (tx, t) => audit(tx, req.user!.id, "topup.approve", t.id, { amount: t.amount, userId: t.userId }), req.user!.name);
     // Telegramdagi xabarlar ham yangilanadi.
     void bot?.afterReview(topUpId).catch((e: Error) => console.error("telegram topup:", e.name));

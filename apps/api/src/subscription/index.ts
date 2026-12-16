@@ -1,7 +1,6 @@
 import type { RequiredChannel } from "@prisma/client";
-import { adminIds } from "../auth/admin.js";
+import type { Roles } from "../auth/roles.js";
 import type { Db } from "../db.js";
-import type { Env } from "../env.js";
 import { HttpError } from "../lib/errors.js";
 import type { Call } from "../telegram/topups.js";
 
@@ -44,7 +43,7 @@ export function parseChannelRef(input: string): string | null {
 }
 
 /** Majburiy obuna: tekshiruv, kesh, kanal qoʻshish. Funksiya oʻchiq yoki kanal yoʻq boʻlsa Telegramga murojaat yoʻq. */
-export function createSubscriptions(db: Db, env: Env, call: Call) {
+export function createSubscriptions(db: Db, roles: Roles, call: Call) {
   const cache = new Map<string, { ok: boolean; at: number }>();
   /** Ketayotgan soʻrovlar: ilova ochilganda keladigan parallel soʻrovlar bitta getChatMember ni kutadi. */
   const inflight = new Map<string, Promise<boolean>>();
@@ -78,7 +77,7 @@ export function createSubscriptions(db: Db, env: Env, call: Call) {
     if (claimed.count === 0) return;
     const name = channel.username ? `@${channel.username}` : channel.title;
     const text = `⚠️ Majburiy kanal tekshiruvi ishlamayapti: ${reason}\n\nKanal: ${name}\nBot kanalda administrator ekanini tekshiring. Tuzalguncha foydalanuvchilar bloklanmaydi.`;
-    for (const admin of adminIds(env)) {
+    for (const admin of await roles.ownerIds()) {
       await call("sendMessage", { chat_id: admin, text }).catch(() => {});
     }
   }
@@ -151,9 +150,8 @@ export function createSubscriptions(db: Db, env: Env, call: Call) {
 
   /** Obuna boʻlinmagan kanallar. Admin ozod. Telegram xatosi foydalanuvchini bloklamaydi. */
   async function missing(telegramId: string, options: { fresh?: boolean } = {}): Promise<PublicChannel[]> {
-    if (adminIds(env).includes(telegramId)) return [];
     const { enabled } = await settings();
-    if (!enabled) return [];
+    if (!enabled || (await roles.of(telegramId))) return [];
     const channels = await activeChannels();
     const results = await Promise.all(channels.map((c) => check(c, telegramId, options.fresh === true)));
     return channels.filter((_, i) => !results[i]).map(toPublic);
@@ -170,7 +168,7 @@ export function createSubscriptions(db: Db, env: Env, call: Call) {
       const channels = await activeChannels();
       return channels.length ? { active: true, missing: channels.map(toPublic), needsTelegram: true } : OK;
     }
-    if (adminIds(env).includes(telegram)) return OK;
+    if (await roles.of(telegram)) return OK;
     const channels = await activeChannels();
     if (!channels.length) return OK;
     return { active: true, missing: await missing(telegram, options), needsTelegram: false };

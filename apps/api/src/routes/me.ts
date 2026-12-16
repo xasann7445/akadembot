@@ -4,7 +4,7 @@ import { LOCALES, THEMES, type DashboardDto, type MeDto, type ServiceId } from "
 import type { Env } from "../env.js";
 import type { Db } from "../db.js";
 import { requireAuth, type SessionUser } from "../auth/session.js";
-import { isAdmin } from "../auth/admin.js";
+import type { Access } from "../auth/roles.js";
 import { HttpError } from "../lib/errors.js";
 import { freeJobAvailable } from "../billing/ledger.js";
 
@@ -13,7 +13,7 @@ const settingsBody = z
   .partial()
   .strict();
 
-export function toMeDto(user: SessionUser, env: Env, unread: number, available: boolean, freeJob: boolean): MeDto {
+export function toMeDto(user: SessionUser, admin: Access | null, unread: number, available: boolean, freeJob: boolean): MeDto {
   const telegram = user.accounts.find((a) => a.provider === "TELEGRAM");
   return {
     id: user.id,
@@ -24,7 +24,8 @@ export function toMeDto(user: SessionUser, env: Env, unread: number, available: 
     realBalance: user.realBalance,
     bonusBalance: user.bonusBalance,
     freeJobAvailable: freeJob,
-    isAdmin: isAdmin(user, env),
+    isAdmin: Boolean(admin),
+    admin: admin ? { role: admin.role, permissions: admin.permissions } : null,
     linked: { telegram: Boolean(telegram), google: user.accounts.some((a) => a.provider === "GOOGLE") },
     unreadNotifications: unread,
     generationAvailable: available,
@@ -38,7 +39,7 @@ export function meRoutes(db: Db, env: Env, available: boolean) {
     const userId = req.user!.id;
     const unread = await db.notification.count({ where: { userId, readAt: null } });
     const freeJob = await freeJobAvailable(db, userId, req.user!.freeUsed);
-    res.json(toMeDto(req.user!, env, unread, available, freeJob));
+    res.json(toMeDto(req.user!, req.admin ?? null, unread, available, freeJob));
   });
 
   router.patch("/me", requireAuth, async (req, res) => {

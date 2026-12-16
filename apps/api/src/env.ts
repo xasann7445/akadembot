@@ -27,6 +27,8 @@ const schema = z.object({
   /** Faqat bitta instansda true boʻlsin (long polling) */
   TELEGRAM_BOT_POLLING: withDefault("true").transform((v) => v === "true"),
   ADMIN_TELEGRAM_IDS: optional,
+  /** Asosiy admin (ega). Berilmasa ADMIN_TELEGRAM_IDS dagi birinchi ID. */
+  OWNER_TELEGRAM_ID: optional,
   ADMIN_TELEGRAM_ID: optional,
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,

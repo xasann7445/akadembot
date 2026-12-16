@@ -115,3 +115,59 @@ button:not(:disabled) {
   .pay-pop, .pay-rise { animation: none; }
   .pay-check { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ---------- Admin panel: oʻz ranglari va yumaloqligi. Mavjud admin sahifalari shu oʻzgaruvchilar orqali yangi koʻrinish oladi. ---------- */
+.admin-ui {
+  --bg: #eaeef3;
+  --sidebar: #eef1f5;
+  --surface: #fafbfd;
+  --surface-2: #e9edf3;
+  --line: rgb(30 41 59 / 0.08);
+  --text: #111827;
+  --muted: #5b6573;
+  --brand: #0d7565;
+  --brand-strong: #095347;
+  --brand-soft: #d6ebe6;
+  --on-brand: #ffffff;
+  --up: #15803d;
+  --down: #c62828;
+  --series-1: #0d9488;
+  --series-2: #d98a04;
+  --series-3: #e0526e;
+  background: var(--bg);
+  color: var(--text);
+}
+.dark .admin-ui {
+  --bg: #0b0f0e;
+  --sidebar: #101614;
+  --surface: #171e1c;
+  --surface-2: #212a27;
+  --line: rgb(226 232 240 / 0.09);
+  --text: #e8eeeb;
+  --muted: #98a6a0;
+  --brand: #3cc3a3;
+  --brand-strong: #7adcc4;
+  --brand-soft: #163a31;
+  --on-brand: #04211a;
+  --up: #4ade80;
+  --down: #f87171;
+  --series-1: #2dd4bf;
+  --series-2: #fbbf24;
+  --series-3: #fb7185;
+}
+.admin-ui .card {
+  border-radius: 1.5rem;
+}
+@keyframes admin-rise {
+  from { transform: translateY(6px); opacity: 0; }
+}
+@keyframes admin-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.admin-rise { animation: admin-rise 0.35s ease-out backwards; }
+.admin-draw { stroke-dasharray: 1; animation: admin-draw 0.8s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-rise, .admin-draw { animation: none; }
+  .admin-ui * { transition: none !important; }
+}

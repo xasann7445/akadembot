@@ -2,11 +2,10 @@ import path from "node:path";
 import type { TopUpRequest } from "@prisma/client";
 import { formatSom } from "@akadembot/shared";
 import { audit } from "../admin/audit.js";
-import { adminIds } from "../auth/admin.js";
+import { can, type Roles } from "../auth/roles.js";
 import type { SmsOutcome } from "../billing/sms-payments.js";
 import { approveTopUp, rejectTopUp } from "../billing/topup.js";
 import type { Db } from "../db.js";
-import type { Env } from "../env.js";
 import type { Storage } from "../files/storage.js";
 
 export type Call = (method: string, body: FormData | object, timeoutMs?: number) => Promise<{ ok: boolean; result?: unknown; description?: string; status: number }>;
@@ -51,8 +50,8 @@ const reasonKeyboard = (id: string) => ({
 });
 
 /** Qoʻlda karta toʻlovlarini Telegram orqali tasdiqlash. */
-export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
-  const isAdmin = (telegramId: number | string) => adminIds(env).includes(String(telegramId));
+export function topUpTelegram(db: Db, roles: Roles, call: Call, storage: Storage) {
+  const isAdmin = async (telegramId: number | string) => can(await roles.of(String(telegramId)), "payments");
 
   async function caption(topUp: TopUpRequest): Promise<string> {
     const user = await db.user.findUniqueOrThrow({ where: { id: topUp.userId }, include: { accounts: true } });
@@ -102,7 +101,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
   async function notifyTopUp(topUpId: string) {
     const topUp = await db.topUpRequest.findUnique({ where: { id: topUpId } });
     if (!topUp || topUp.status !== "PENDING") return;
-    for (const chatId of adminIds(env)) {
+    for (const chatId of await roles.idsWith("payments")) {
       // Bot bilan hali yozishmagan admin 403 oladi, qolganlarga yuboriladi.
       await sendToAdmin(chatId, topUp).catch((e: Error) => console.error("telegram topup:", e.name));
     }
@@ -114,7 +113,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
       : `❌ Bekor qilindi — ${t.reviewedBy ?? "admin"}, sabab: ${t.adminNote ?? "—"}`;
 
   /** Ko'rib chiqilgandan keyin: hamma adminlardagi xabarlar tahrirlanadi, foydalanuvchiga xabar ketadi. */
-  async function afterReview(topUpId: string) {
+  async function afterReview(topUpId: string, notifyUser = true) {
     const topUp = await db.topUpRequest.findUnique({ where: { id: topUpId }, include: { messages: true } });
     if (!topUp || topUp.status === "PENDING") return;
     for (const m of topUp.messages) {
@@ -124,6 +123,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
         : { method: "editMessageText", payload: { text } };
       await call(body.method, { chat_id: m.chatId, message_id: m.messageId, ...body.payload, reply_markup: { inline_keyboard: [] } }).catch(() => {});
     }
+    if (!notifyUser) return;
     const account = await db.authAccount.findFirst({ where: { userId: topUp.userId, provider: "TELEGRAM" } });
     if (!account) return;
     const text =
@@ -136,9 +136,14 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
   }
 
   /** Telegram orqali rad etish yoki tasdiqlash. Takroriy bosish xato bermaydi, faqat ogohlantiradi. */
-  async function review(admin: TgUser, topUpId: string, action: { approve: true } | { reason: string }): Promise<"done" | "already"> {
+  async function review(admin: TgUser, topUpId: string, action: { approve: true } | { reason: string }): Promise<"done" | "already" | "own"> {
     const name = fullName(admin);
     const account = await db.authAccount.findFirst({ where: { provider: "TELEGRAM", providerUserId: String(admin.id) } });
+    // Kichik admin oʻz toʻlovini oʻzi tasdiqlay olmaydi.
+    if ("approve" in action && account && (await roles.of(String(admin.id)))?.role !== "owner") {
+      const own = await db.topUpRequest.count({ where: { id: topUpId, userId: account.userId } });
+      if (own) return "own";
+    }
     const log = (tx: Parameters<typeof audit>[0], t: TopUpRequest) =>
       account ? audit(tx, account.userId, "reason" in action ? "topup.reject" : "topup.approve", t.id, { amount: t.amount, userId: t.userId, via: "telegram" }) : Promise.resolve();
     try {
@@ -160,7 +165,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
     const match = query.data?.match(CALLBACK);
     if (!match) return;
     const [, action, topUpId] = match as unknown as [string, string, string];
-    if (!isAdmin(query.from.id)) return alert(query, "Ruxsat yoʻq");
+    if (!(await isAdmin(query.from.id))) return alert(query, "Ruxsat yoʻq");
 
     const topUp = await db.topUpRequest.findUnique({ where: { id: topUpId } });
     const chat = query.message?.chat.id;
@@ -168,7 +173,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
     if (!topUp || topUp.status !== "PENDING") {
       await alert(query, "Bu toʻlov allaqachon koʻrib chiqilgan");
       // Xabar eskirgan boʻlsa, uni ham yangilab qoʻyamiz.
-      if (topUp) await afterReview(topUpId).catch(() => {});
+      if (topUp) await afterReview(topUpId, false).catch(() => {});
       return;
     }
     const setKeyboard = (markup: object) =>
@@ -176,6 +181,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
 
     if (action === "ok") {
       const result = await review(query.from, topUpId, { approve: true });
+      if (result === "own") return alert(query, "Oʻz toʻlovingizni oʻzingiz tasdiqlay olmaysiz");
       return alert(query, result === "done" ? "Tasdiqlandi" : "Bu toʻlov allaqachon koʻrib chiqilgan", result === "already");
     }
     if (action === "no") {
@@ -202,7 +208,7 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
 
   /** Admin "Boshqa" ni tanlagan boʻlsa, keyingi matn rad etish sababi. true: xabar ishlatildi. */
   async function handleReasonText(admin: TgUser, chatId: number, text: string): Promise<boolean> {
-    if (!isAdmin(admin.id)) return false;
+    if (!(await isAdmin(admin.id))) return false;
     const prompt = await db.topUpPrompt.findUnique({ where: { adminTelegramId: String(admin.id) } });
     if (!prompt) return false;
     if (text.trim() === "/cancel" || Date.now() - prompt.createdAt.getTime() > PROMPT_TTL_MS) {
@@ -224,14 +230,14 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
 
   /** /pending: tasdiqlanmagan toʻlovlar, har biri tugmalar bilan. */
   async function handlePending(admin: TgUser, chatId: number) {
-    if (!isAdmin(admin.id)) return call("sendMessage", { chat_id: chatId, text: "Ruxsat yoʻq" });
+    if (!(await isAdmin(admin.id))) return call("sendMessage", { chat_id: chatId, text: "Ruxsat yoʻq" });
     const rows = await db.topUpRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: 10 });
     if (!rows.length) return call("sendMessage", { chat_id: chatId, text: "Tasdiqlanmagan toʻlov yoʻq." });
     for (const topUp of rows) await sendToAdmin(String(chatId), topUp);
   }
 
   const toAdmins = async (text: string) => {
-    for (const chat_id of adminIds(env)) await call("sendMessage", { chat_id, text: text.slice(0, 3900) }).catch(() => {});
+    for (const chat_id of await roles.ownerIds()) await call("sendMessage", { chat_id, text: text.slice(0, 3900) }).catch(() => {});
   };
 
   /** SMS webhook natijasi: avto-tasdiq, moslanmagan kirim, bir nechta moslik yoki tushunilmagan SMS. */
@@ -255,8 +261,11 @@ export function topUpTelegram(db: Db, env: Env, call: Call, storage: Storage) {
       result.outcome === "ambiguous"
         ? `⚠️ Moslanmagan kirim: ${som(result.amount)} — bir nechta mos toʻlov bor, avtomatik berilmadi. Kimniki ekanini tanlab tasdiqlang:`
         : `⚠️ Moslanmagan kirim: ${som(result.amount)} — mos kutilayotgan toʻlov topilmadi, avtomatik berilmadi.${result.candidates.length ? " Shu summadagi ochiq toʻlovlar pastda, kerak boʻlsa qoʻlda tasdiqlang." : " Kutilayotganlar: /pending"}`;
+    // Bank xabari matnida karta qoldigʻi bor: u faqat egaga, kichik adminga sarlavhaning oʻzi.
+    const owners = await roles.ownerIds();
     await toAdmins(`${head}${from}\n\n${result.sms.text.slice(0, 600)}`);
-    for (const chatId of adminIds(env)) {
+    for (const chatId of await roles.idsWith("payments")) {
+      if (!owners.includes(chatId)) await call("sendMessage", { chat_id: chatId, text: head }).catch(() => {});
       for (const candidate of result.candidates) await sendToAdmin(chatId, candidate).catch(() => {});
     }
   }
