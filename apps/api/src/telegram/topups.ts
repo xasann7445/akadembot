@@ -236,8 +236,14 @@ export function topUpTelegram(db: Db, roles: Roles, call: Call, storage: Storage
     for (const topUp of rows) await sendToAdmin(String(chatId), topUp);
   }
 
+  /** false: birorta ham adminga yetib bormadi (chaqiruvchi keyinroq qayta urinishi mumkin). */
   const toAdmins = async (text: string) => {
-    for (const chat_id of await roles.ownerIds()) await call("sendMessage", { chat_id, text: text.slice(0, 3900) }).catch(() => {});
+    let delivered = false;
+    for (const chat_id of await roles.ownerIds()) {
+      const res = await call("sendMessage", { chat_id, text: text.slice(0, 3900) }).catch(() => null);
+      if (res?.ok) delivered = true;
+    }
+    return delivered;
   };
 
   /** SMS webhook natijasi: avto-tasdiq, moslanmagan kirim, bir nechta moslik yoki tushunilmagan SMS. */

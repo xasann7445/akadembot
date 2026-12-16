@@ -6,6 +6,7 @@ import { TgError } from "./card-reader.js";
 
 /** GramJS xatolarini bizning kodlarga aylantiradi (xabar matni/parol hech qachon xatoga qoʻshilmaydi). */
 function mapError(error: unknown): TgError {
+  if (error instanceof TgError) return error;
   const m = String((error as { errorMessage?: string })?.errorMessage ?? "");
   if (/^FLOOD/.test(m)) return new TgError("flood");
   if (m === "PHONE_CODE_INVALID" || m === "PHONE_CODE_EMPTY") return new TgError("invalid_code");
@@ -33,7 +34,11 @@ export const gramFactory =
     const toMessage = (m: { id: number; message?: string; date: number; out?: boolean }): TgMessage | null => (m.out ? null : { chatId: botId, messageId: m.id, text: m.message ?? "", date: m.date * 1000 });
 
     const session: TgSession = {
-      connect: () => wrap(async () => void (await client.connect())),
+      // GramJS ulana olmasa xato otmaydi, false qaytaradi.
+      connect: () =>
+        wrap(async () => {
+          if (!(await client.connect())) throw new TgError("telegram_error");
+        }),
       sendCode: (phone) => wrap(async () => ({ phoneCodeHash: (await client.sendCode({ apiId, apiHash }, phone)).phoneCodeHash })),
       signIn: (phone, phoneCodeHash, code) =>
         wrap(async () => {
@@ -58,7 +63,12 @@ export const gramFactory =
           );
         }),
       save: () => client.session.save() as unknown as string,
-      isAuthorized: () => wrap(() => client.checkAuthorization()),
+      // client.checkAuthorization() emas: u tarmoq xatosida ham false qaytaradi va uzilish "sessiya bekor" boʻlib koʻrinardi.
+      isAuthorized: () =>
+        wrap(async () => {
+          await client.invoke(new Api.updates.GetState());
+          return true;
+        }),
       isConnected: () => Boolean(client.connected),
       listen: (username, onMessage) =>
         wrap(async () => {
@@ -82,7 +92,8 @@ export const gramFactory =
         }),
       logOut: () => wrap(async () => void (await client.invoke(new Api.auth.LogOut()))),
       disconnect: async () => {
-        await client.disconnect().catch(() => {});
+        // destroy: disconnect() update loopni toʻxtatmaydi, qayta urinishlarda ular yigʻilib qolardi.
+        await client.destroy().catch(() => {});
       },
     };
     return session;

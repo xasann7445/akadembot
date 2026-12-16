@@ -50,25 +50,58 @@ interface Options {
   factory: TgFactory | null;
   /** Xabarni moslashtirishga uzatadi (idempotent). */
   handle: (sms: IncomingSms) => Promise<unknown>;
+  /** false qaytsa yoki xato otsa: xabar yetib bormagan, keyinroq qayta yuboriladi. */
   notifyAdmins: (text: string) => Promise<unknown>;
   botUsername?: string;
   now?: () => number;
+  /** Testlar uchun: taymerlar */
+  timers?: Timers;
+  /** Telegramga bitta murojaat shundan uzoq choʻzilsa, ulanish uzilgan hisoblanadi */
+  timeoutMs?: number;
 }
+
+export interface Timers {
+  set(fn: () => Promise<void>, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+const realTimers: Timers = {
+  set: (fn, ms) => setTimeout(() => void fn(), ms).unref(),
+  clear: (handle) => clearTimeout(handle as NodeJS.Timeout),
+};
 
 const LOGIN_TTL_MS = 5 * 60_000;
 const START_LIMIT = { windowMs: 10 * 60_000, max: 3 };
 const MAX_CODE_ATTEMPTS = 5;
 const BACKFILL = 50;
-const CHECK_EVERY_MS = 5 * 60_000;
+const BACKFILL_EVERY_MS = 5 * 60_000;
+const HEALTH_EVERY_MS = 30_000;
+/** Qayta urinishlar orasi; roʻyxat tugagach har 5 daqiqada, cheksiz. */
+const RETRY_MS = [5_000, 15_000, 60_000];
+const RETRY_MAX_MS = 5 * 60_000;
+const ALERT_AFTER_MS = 10 * 60_000;
+const NOTIFY_RETRY_MS = 60_000;
+/** Adminga "uzilgan" xabari ketgani. Bazada: uzilish paytidagi restart xabarni takrorlamaydi. */
+const ALERTED_KEY = "tg.reader.alerted";
+
+const DOWN_TEXT = "⚠️ Karta xabarlarini oʻqish uzilgan. 10 daqiqadan beri Telegramga ulanib boʻlmayapti, avtomatik toʻlovlar tasdiqlanmayapti. Har 5 daqiqada qayta urinilmoqda.";
+const UP_TEXT = "✅ Karta xabarlarini oʻqish tiklandi.";
+const REVOKED_TEXT = "⚠️ Karta xabarlarini oʻqish toʻxtadi: Telegram sessiyasi bekor boʻlgan, qayta ulash kerak. Admin panel → Sozlamalar → Telegram akkaunt.";
 
 /** Telegram akkaunt: ulash (kod/2FA), @CardXabarBot xabarlarini oʻqish va uzish. Sessiya bazada shifrlangan. */
-export function createCardReader({ db, env, factory, handle, notifyAdmins, botUsername = "CardXabarBot", now = Date.now }: Options) {
+export function createCardReader({ db, env, factory, handle, notifyAdmins, botUsername = "CardXabarBot", now = Date.now, timers = realTimers, timeoutMs = 30_000 }: Options) {
   const configured = Boolean(factory && env.TG_API_ID && env.TG_API_HASH && env.TG_SESSION_ENC_KEY);
   const encKey = env.TG_SESSION_ENC_KEY ?? "";
   let active: TgSession | null = null;
   let pending: { session: TgSession; phone: string; hash: string; expiresAt: number; attempts: number; needPassword: boolean } | null = null;
   let starts: number[] = [];
-  let timer: NodeJS.Timeout | null = null;
+  /** Har start/ulash/uzishda oshadi: eski urinishlar natijasi eʼtiborsiz qoladi. */
+  let generation = 0;
+  let loopTimer: unknown = null;
+  let alarmTimer: unknown = null;
+  let noticeTimer: unknown = null;
+  let failures = 0;
+  let outageSince: number | null = null;
+  let lastBackfill = 0;
   const log = (line: string) => console.log(`[tg] ${line}`);
 
   const livePending = () => {
@@ -102,38 +135,172 @@ export function createCardReader({ db, env, factory, handle, notifyAdmins, botUs
     for (const m of list.sort((a, b) => a.date - b.date)) await onMessage(m);
   }
 
-  async function markDisconnected() {
-    const row = await db.tgAccount.findUnique({ where: { id: "main" } });
+  const within = <T>(work: Promise<T>): Promise<T> => {
+    let t: NodeJS.Timeout;
+    const late = new Promise<never>((_, reject) => {
+      t = setTimeout(() => reject(new TgError("telegram_error")), timeoutMs);
+    });
+    return Promise.race([work, late]).finally(() => clearTimeout(t));
+  };
+
+  const delivered = async (text: string) => {
+    try {
+      return (await notifyAdmins(text)) !== false;
+    } catch {
+      return false;
+    }
+  };
+
+  /** Siklni va taymerlarni toʻxtatadi, davom etayotgan urinishlarni bekor qiladi. */
+  function reset() {
+    generation++;
+    for (const t of [loopTimer, alarmTimer, noticeTimer]) if (t !== null) timers.clear(t);
+    loopTimer = alarmTimer = noticeTimer = null;
+    failures = 0;
+    outageSince = null;
     const was = active;
     active = null;
-    if (timer) clearInterval(timer);
-    timer = null;
-    await was?.disconnect();
-    if (row && row.status === "connected") {
-      await db.tgAccount.update({ where: { id: "main" }, data: { status: "disconnected" } });
-      await notifyAdmins("⚠️ Akkaunt qayta ulanishi kerak: karta xabarlarini oʻqiydigan Telegram sessiya bekor boʻldi. Admin panel → Telegram akkaunt.").catch(() => {});
-      log("sessiya bekor boʻldi");
+    return was;
+  }
+
+  function schedule(gen: number, ms: number) {
+    if (loopTimer !== null) timers.clear(loopTimer);
+    loopTimer = timers.set(() => tick(gen), ms);
+  }
+
+  /** Uzilish 10 daqiqadan oshdi: bir marta xabar. Yetib bormasa, uzilish davom etguncha qayta urinadi. */
+  async function alarm(gen: number) {
+    if (gen !== generation || outageSince === null) return;
+    let done = false;
+    try {
+      done = Boolean(await db.setting.findUnique({ where: { key: ALERTED_KEY } }));
+      if (!done && (await delivered(DOWN_TEXT))) {
+        await db.setting.upsert({ where: { key: ALERTED_KEY }, create: { key: ALERTED_KEY, value: 1 }, update: {} });
+        done = true;
+      }
+    } catch {
+      /* baza javob bermadi: pastda qayta rejalanadi */
+    }
+    if (gen !== generation || outageSince === null) return;
+    alarmTimer = done ? null : timers.set(() => alarm(gen), NOTIFY_RETRY_MS);
+  }
+
+  /** "Uzilgan" xabari ketgan boʻlsa va ulanish qaytgan boʻlsa: bir marta "tiklandi". */
+  async function reportRecovery() {
+    try {
+      if (!(await db.setting.findUnique({ where: { key: ALERTED_KEY } }))) return;
+      if (await delivered(UP_TEXT)) await db.setting.deleteMany({ where: { key: ALERTED_KEY } });
+    } catch {
+      /* keyingi tekshiruvda qayta urinadi */
     }
   }
 
-  async function attach(session: TgSession) {
-    active = session;
-    await session.listen(botUsername, (m) => onMessage(m));
-    await backfill(session);
-    if (timer) clearInterval(timer);
-    timer = setInterval(() => {
-      void (async () => {
-        if (!active) return;
-        try {
-          if (!active.isConnected()) await active.connect();
-          await backfill(active); // 5 daqiqada xabar kelmasa ham ulanish tirikligi tekshiriladi
-        } catch (error) {
-          if (error instanceof TgError && error.code === "auth_revoked") await markDisconnected();
-          else log("tekshiruv xatosi");
+  async function announceRevoked(gen: number) {
+    if (gen !== generation || (await delivered(REVOKED_TEXT))) return;
+    if (gen === generation) noticeTimer = timers.set(() => announceRevoked(gen), NOTIFY_RETRY_MS);
+  }
+
+  /** Sessiya bekor boʻlgan: qayta urinish foydasiz, admin qayta ulashi kerak. */
+  async function markRevoked() {
+    const was = reset();
+    const gen = generation;
+    await was?.disconnect();
+    const { count } = await db.tgAccount.updateMany({ where: { id: "main", status: "connected" }, data: { status: "disconnected" } });
+    await db.setting.deleteMany({ where: { key: ALERTED_KEY } });
+    log("sessiya bekor boʻldi");
+    if (count) await announceRevoked(gen);
+  }
+
+  /** Saqlangan sessiya bilan yangi ulanish. null: ulanadigan akkaunt yoʻq. */
+  async function open(): Promise<TgSession | null> {
+    const row = await db.tgAccount.findUnique({ where: { id: "main" } });
+    if (!row || row.status !== "connected") return null;
+    let saved: string;
+    try {
+      saved = decryptSession(row.sessionEnc, encKey);
+    } catch {
+      // Shifrlash kaliti almashgan yoki buzilgan sessiya: qayta ulash kerak.
+      throw new TgError("auth_revoked");
+    }
+    const session = factory!(saved);
+    try {
+      await within(
+        (async () => {
+          await session.connect();
+          if (!(await session.isAuthorized())) throw new TgError("auth_revoked");
+          await session.listen(botUsername, (m) => onMessage(m));
+          await backfill(session);
+        })(),
+      );
+    } catch (error) {
+      await session.disconnect();
+      throw error;
+    }
+    return session;
+  }
+
+  async function check(session: TgSession) {
+    if (!session.isConnected()) throw new TgError("telegram_error");
+    if (now() - lastBackfill >= BACKFILL_EVERY_MS) {
+      await within(backfill(session));
+      lastBackfill = now();
+    } else if (!(await within(session.isAuthorized()))) throw new TgError("auth_revoked");
+  }
+
+  async function healthy(gen: number) {
+    if (outageSince !== null) log("ulanish tiklandi");
+    failures = 0;
+    outageSince = null;
+    if (alarmTimer !== null) timers.clear(alarmTimer);
+    alarmTimer = null;
+    await reportRecovery();
+    if (gen === generation) schedule(gen, HEALTH_EVERY_MS);
+  }
+
+  async function failed(gen: number, error: unknown) {
+    if (gen !== generation) return;
+    if (error instanceof TgError && error.code === "auth_revoked") {
+      try {
+        return await markRevoked();
+      } catch {
+        // Bazaga yozilmadi: keyingi urinish holatni qaytadan aniqlaydi.
+        return schedule(generation, RETRY_MAX_MS);
+      }
+    }
+    const was = active;
+    active = null;
+    void was?.disconnect();
+    if (outageSince === null) {
+      outageSince = now();
+      alarmTimer = timers.set(() => alarm(gen), ALERT_AFTER_MS);
+    }
+    const delay = RETRY_MS[failures] ?? RETRY_MAX_MS;
+    failures++;
+    log(`ulanib boʻlmadi (${failures}-urinish), ${delay / 1000} soniyadan keyin qayta uriniladi`);
+    schedule(gen, delay);
+  }
+
+  /** Bitta qadam: ulanish boʻlmasa ulanadi, boʻlsa tirikligini tekshiradi. Keyingi qadamni oʻzi rejalaydi. */
+  async function tick(gen: number) {
+    if (gen !== generation) return;
+    loopTimer = null;
+    try {
+      if (active) await check(active);
+      else {
+        const session = await open();
+        if (gen !== generation) return void (await session?.disconnect());
+        if (!session) {
+          reset();
+          return;
         }
-      })();
-    }, CHECK_EVERY_MS);
-    timer.unref();
+        active = session;
+        lastBackfill = now();
+        log("tinglash boshlandi");
+      }
+    } catch (error) {
+      return failed(gen, error);
+    }
+    if (gen === generation) await healthy(gen);
   }
 
   async function finishLogin(session: TgSession, phone: string) {
@@ -141,11 +308,24 @@ export function createCardReader({ db, env, factory, handle, notifyAdmins, botUs
     const enc = encryptSession(session.save(), encKey);
     const data = { phoneLast4: phone.slice(-4), sessionEnc: enc, status: "connected", connectedAt: new Date(), lastMessageAt: null };
     await db.tgAccount.upsert({ where: { id: "main" }, create: { id: "main", ...data }, update: data });
-    const old = active;
-    active = null;
+    const old = reset();
+    const gen = generation;
     await old?.disconnect();
-    await attach(session);
+    active = session;
     log("akkaunt ulandi");
+    try {
+      await within(
+        (async () => {
+          await session.listen(botUsername, (m) => onMessage(m));
+          await backfill(session);
+        })(),
+      );
+    } catch (error) {
+      return failed(gen, error);
+    }
+    if (gen !== generation) return;
+    lastBackfill = now();
+    await healthy(gen);
   }
 
   const guard = () => {
@@ -240,10 +420,7 @@ export function createCardReader({ db, env, factory, handle, notifyAdmins, botUs
     /** Uzish: Telegramda sessiyani tugatadi (logOut) va bazadan oʻchiradi. */
     async disconnect() {
       await cancelLogin();
-      const was = active;
-      active = null;
-      if (timer) clearInterval(timer);
-      timer = null;
+      const was = reset();
       if (was) {
         await was.logOut().catch(() => {});
         await was.disconnect();
@@ -262,39 +439,18 @@ export function createCardReader({ db, env, factory, handle, notifyAdmins, botUs
         }
       }
       await db.tgAccount.deleteMany({ where: { id: "main" } });
+      await db.setting.deleteMany({ where: { key: ALERTED_KEY } });
     },
 
-    /** Server ishga tushganda: saqlangan sessiyani ochib, tinglashni boshlaydi. */
+    /** Server ishga tushganda: saqlangan sessiya bilan tinglaydi. Ulana olmasa yoki uzilsa, oʻzi qayta urinaveradi. */
     async start() {
       if (!configured) return;
-      const row = await db.tgAccount.findUnique({ where: { id: "main" } });
-      if (!row || row.status !== "connected") return;
-      let session: TgSession | null = null;
-      try {
-        session = factory!(decryptSession(row.sessionEnc, encKey));
-        await session.connect();
-        if (!(await session.isAuthorized())) throw new TgError("auth_revoked");
-        await attach(session);
-        log("tinglash boshlandi");
-      } catch (error) {
-        if (error instanceof TgError && error.code === "auth_revoked") {
-          active = session;
-          await markDisconnected();
-        } else if (error instanceof Error && !(error instanceof TgError)) {
-          // Shifrlash kaliti almashgan yoki buzilgan sessiya: qayta ulash kerak.
-          active = session;
-          await markDisconnected();
-        } else {
-          log("ulanib boʻlmadi, keyinroq qayta uriniladi");
-        }
-      }
+      void reset()?.disconnect();
+      await tick(generation);
     },
 
     stop() {
-      if (timer) clearInterval(timer);
-      timer = null;
-      void active?.disconnect();
-      active = null;
+      void reset()?.disconnect();
     },
   };
 }

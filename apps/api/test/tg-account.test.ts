@@ -171,7 +171,7 @@ describe("oʻqish va uzish", () => {
     const alerts: string[] = [];
     await reader(g.factory, [], alerts).start();
     expect((await db.tgAccount.findUniqueOrThrow({ where: { id: "main" } })).status).toBe("disconnected");
-    expect(alerts.some((a) => a.includes("qayta ulanishi kerak"))).toBe(true);
+    expect(alerts.some((a) => a.includes("qayta ulash kerak"))).toBe(true);
   });
 
   it("uzish: logOut chaqiriladi va baza tozalanadi", async () => {
