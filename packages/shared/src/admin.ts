@@ -1,5 +1,14 @@
 import type { JobStatusDto, LedgerDto, SupportMessageDto, TopUpDto } from "./dto.js";
 
+/** Admin bir martada qoʻshishi/ayirishi mumkin boʻlgan summa (kichik admin uchun). */
+export const ADMIN_BALANCE_LIMIT = 10_000_000;
+/** Asosiy admin uchun bir martalik chegara. */
+export const OWNER_BALANCE_LIMIT = 1_000_000_000;
+/** Shundan katta summa tasdiqlashni talab qiladi (forma ham, server ham). */
+export const BALANCE_CONFIRM_ABOVE = 10_000_000;
+/** Balans ustuni 32-bitli Int: jami shundan oshmasligi kerak. */
+export const BALANCE_MAX = 2_147_483_647;
+
 export interface AdminTotals {
   users: number;
   jobs: number;

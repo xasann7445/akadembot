@@ -7,6 +7,10 @@ import {
   type AdminAnnouncementDto,
   type AdminAuditDto,
   type AdminJobDto,
+  ADMIN_BALANCE_LIMIT,
+  BALANCE_CONFIRM_ABOVE,
+  BALANCE_MAX,
+  OWNER_BALANCE_LIMIT,
   AI_INSTRUCTION_MAX,
   AI_MODELS,
   AI_MODEL_SLOTS,
@@ -55,9 +59,11 @@ const reason = z.string().trim().min(3).max(300);
 
 const balanceBody = z.object({
   balance: z.enum(["real", "bonus"]),
-  delta: z.number().int().min(-10_000_000).max(10_000_000).refine((n) => n !== 0),
+  delta: z.number().int().min(-OWNER_BALANCE_LIMIT).max(OWNER_BALANCE_LIMIT).refine((n) => n !== 0),
   reason,
   requestKey: z.string().min(8).max(100),
+  /** Katta summa uchun forma tasdiqlaganini bildiradi. */
+  confirmLarge: z.boolean().optional(),
 });
 const instructionsBody = z.object({ values: z.record(z.string(), z.string().max(AI_INSTRUCTION_MAX)) });
 const blockBody = z.object({ blocked: z.boolean(), reason });
@@ -192,6 +198,12 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
     const input = parse(balanceBody, req.body);
     const userId = String(req.params.id);
     const key = `admin:${input.requestKey}`;
+    const size = Math.abs(input.delta);
+    // Katta summa faqat asosiy adminga; kichik admin eski chegarada qoladi.
+    const access = await roles.ofUser(req.user!);
+    if (size > ADMIN_BALANCE_LIMIT && access?.role !== "owner") throw new HttpError(403, "amount_too_large");
+    const large = size > BALANCE_CONFIRM_ABOVE;
+    if (large && input.confirmLarge !== true) throw new HttpError(400, "large_confirm_required");
     // Qator qulflanadi (FOR UPDATE): bir vaqtdagi ikki amal bir-birini kutadi, balans hech qachon manfiy boʻlmaydi.
     const changed = await db.$transaction(async (tx) => {
       const before = await lockUser(tx, userId);
@@ -199,6 +211,8 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
       if (await tx.ledgerEntry.findUnique({ where: { idempotencyKey: key } })) return null;
       const field = input.balance === "real" ? "realBalance" : "bonusBalance";
       if (before[field] + input.delta < 0) throw new HttpError(409, "balance_negative");
+      // Ustun 32-bitli Int: oshib ketishni bazaga yetmasdan aniq xato bilan toʻxtatamiz.
+      if (before[field] + input.delta > BALANCE_MAX) throw new HttpError(409, "balance_overflow");
       const after = { realBalance: before.realBalance, bonusBalance: before.bonusBalance, [field]: before[field] + input.delta };
       await tx.user.update({ where: { id: userId }, data: { [field]: { increment: input.delta } } });
       await tx.ledgerEntry.create({
@@ -215,7 +229,7 @@ export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, availabl
       });
       const vars = { amount: Math.abs(input.delta), reason: input.reason };
       await notify(tx, userId, input.delta > 0 ? "balanceAdded" : "balanceDeducted", vars, "/balance");
-      await audit(tx, req.user!.id, "user.balance", userId, { balance: input.balance, delta: input.delta, reason: input.reason, before: { real: before.realBalance, bonus: before.bonusBalance }, after: { real: after.realBalance, bonus: after.bonusBalance } });
+      await audit(tx, req.user!.id, "user.balance", userId, { balance: input.balance, delta: input.delta, large, reason: input.reason, before: { real: before.realBalance, bonus: before.bonusBalance }, after: { real: after.realBalance, bonus: after.bonusBalance } });
       return { vars, kind: input.delta > 0 ? ("balanceAdded" as const) : ("balanceDeducted" as const), before, after };
     });
     // Botdagi xabar tranzaksiyadan keyin (Telegram sekin boʻlsa ham qulf ushlanmaydi).

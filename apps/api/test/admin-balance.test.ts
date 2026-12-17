@@ -138,4 +138,46 @@ describe("admin: foydalanuvchi balansi", () => {
     const account = await db.authAccount.findFirstOrThrow({ where: { userId: user.id } });
     expect(await find(account.providerUserId)).toEqual([user.id]);
   });
+
+  describe("katta summalar", () => {
+    it("chegara: 1 000 000 000 gacha ruxsat, undan oshsa 400; 10 000 000 tasdiqsiz oʻtadi, undan katta tasdiq talab qiladi", async () => {
+      const { adjust, balance } = await world();
+      await adjust({ balance: "real", delta: 10_000_000 }).expect(200);
+      expect(await balance()).toEqual([10_005_000, 2000]);
+      const noConfirm = await adjust({ balance: "real", delta: 10_000_001 }).expect(400);
+      expect(noConfirm.body.error).toBe("large_confirm_required");
+      await adjust({ balance: "real", delta: 1_000_000_001, confirmLarge: true }).expect(400);
+      await adjust({ balance: "real", delta: 1_000_000_000, confirmLarge: true }).expect(200);
+      expect(await balance()).toEqual([1_010_005_000, 2000]);
+    });
+
+    it("katta summa faoliyat jurnaliga large:true bilan yoziladi; oddiy summada large:false", async () => {
+      const { adjust } = await world();
+      await adjust({ balance: "bonus", delta: 500_000_000, confirmLarge: true }).expect(200);
+      await adjust({ balance: "bonus", delta: 100 }).expect(200);
+      const logs = await db.auditLog.findMany({ where: { action: "user.balance" }, orderBy: { createdAt: "asc" } });
+      expect(logs.map((l) => (l.details as { large: boolean }).large)).toEqual([true, false]);
+    });
+
+    it("jami balans Int chegarasidan oshsa 409 balance_overflow, hech narsa yozilmaydi", async () => {
+      const { adjust, balance, user } = await world();
+      await db.user.update({ where: { id: user.id }, data: { realBalance: 2_000_000_000 } });
+      const over = await adjust({ balance: "real", delta: 500_000_000, confirmLarge: true }).expect(409);
+      expect(over.body.error).toBe("balance_overflow");
+      expect(await balance()).toEqual([2_000_000_000, 2000]);
+      expect(await db.ledgerEntry.count({ where: { userId: user.id, type: "ADMIN" } })).toBe(0);
+      // aynan maksimumga yetish mumkin
+      await adjust({ balance: "real", delta: 147_483_647, confirmLarge: true }).expect(200);
+      expect(await balance()).toEqual([2_147_483_647, 2000]);
+      await adjust({ balance: "real", delta: 1 }).expect(409);
+    });
+
+    it("katta summani ayirish ham tasdiq talab qiladi", async () => {
+      const { adjust, balance, user } = await world();
+      await db.user.update({ where: { id: user.id }, data: { realBalance: 900_000_000 } });
+      await adjust({ balance: "real", delta: -50_000_000 }).expect(400);
+      await adjust({ balance: "real", delta: -50_000_000, confirmLarge: true }).expect(200);
+      expect(await balance()).toEqual([850_000_000, 2000]);
+    });
+  });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Ban, Search, X } from "lucide-react";
-import type { AdminUserDetailDto, AdminUserDto } from "@akadembot/shared";
+import { BALANCE_CONFIRM_ABOVE, BALANCE_MAX, OWNER_BALANCE_LIMIT, type AdminUserDetailDto, type AdminUserDto } from "@akadembot/shared";
 import { ActionError, List, Pager, ReasonModal, som, useAction, usePaged, when } from "@/components/admin/common";
 import { UserLine, useDebounced } from "@/components/admin/user-line";
 import { Modal } from "@/components/modal";
@@ -91,10 +91,21 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
   const [key, setKey] = useState("");
   // Ayirishdan oldin tasdiqlash oynasi: kim, qancha, qaysi balansdan
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [confirmKind, setConfirmKind] = useState<"add" | "subtract">("subtract");
 
   const value = Number(amount);
   const have = user ? (balance === "real" ? user.realBalance : user.bonusBalance) : 0;
-  const amountError = !Number.isInteger(value) || value <= 0 ? "Summa musbat butun son boʻlsin." : (kind === "subtract" || confirm !== null) && value > have ? `Ayiriladigan summa balansdan (${som(have)}) katta.` : null;
+  const action = kind ?? (confirm !== null ? confirmKind : null);
+  const amountError =
+    !Number.isInteger(value) || value <= 0
+      ? "Summa musbat butun son boʻlsin."
+      : value > OWNER_BALANCE_LIMIT
+        ? `Bir martalik summa ${som(OWNER_BALANCE_LIMIT)} dan oshmasin.`
+        : action === "add" && have + value > BALANCE_MAX
+          ? `Jami balans ${som(BALANCE_MAX)} dan oshib ketadi.`
+          : action === "subtract" && value > have
+            ? `Ayiriladigan summa balansdan (${som(have)}) katta.`
+            : null;
 
   const send = (action: Kind, reason: string) => {
     setKind(null);
@@ -102,13 +113,14 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
     void run(() =>
       action === "block"
         ? api(`/admin/users/${id}/block`, { method: "POST", body: { blocked: !user!.blocked, reason } })
-        : api(`/admin/users/${id}/balance`, { method: "POST", body: { balance, delta: (action === "subtract" ? -1 : 1) * value, reason, requestKey: key } }),
+        : api(`/admin/users/${id}/balance`, { method: "POST", body: { balance, delta: (action === "subtract" ? -1 : 1) * value, reason, requestKey: key, ...(value > BALANCE_CONFIRM_ABOVE ? { confirmLarge: true } : {}) } }),
     );
   };
   const submit = (reason: string) => {
     if (kind === "block") return send("block", reason);
     if (!kind || amountError) return;
-    if (kind === "subtract") {
+    if (kind === "subtract" || value > BALANCE_CONFIRM_ABOVE) {
+      setConfirmKind(kind);
       setKind(null);
       return setConfirm(reason);
     }
@@ -205,7 +217,7 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
                   </label>
                   <label className="text-sm font-medium">
                     Summa (soʻm)
-                    <input type="number" min={1} className="field mt-1" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="balance-amount" />
+                    <input type="number" min={1} max={OWNER_BALANCE_LIMIT} className="field mt-1" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="balance-amount" />
                   </label>
                 </div>
                 {amount !== "" && amountError && (
@@ -216,17 +228,22 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
               </div>
             )}
           </ReasonModal>
-          <Modal open={confirm !== null} title="Balansdan ayirishni tasdiqlang" onClose={() => setConfirm(null)}>
+          <Modal open={confirm !== null} title={confirmKind === "add" ? "Balans qoʻshishni tasdiqlang" : "Balansdan ayirishni tasdiqlang"} onClose={() => setConfirm(null)}>
             {confirm !== null && (
               <div className="space-y-3" data-testid="subtract-confirm">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                  <dt className="text-muted">Kimdan</dt>
+                  {value > BALANCE_CONFIRM_ABOVE && (
+                    <p className="col-span-2 mb-1 font-semibold text-accent" data-testid="large-confirm-text">
+                      Rostan ham {som(value)} {confirmKind === "add" ? "qoʻshilsinmi" : "ayirilsinmi"}?
+                    </p>
+                  )}
+                  <dt className="text-muted">{confirmKind === "add" ? "Kimga" : "Kimdan"}</dt>
                   <dd className="font-semibold">{user.name}</dd>
                   <dt className="text-muted">Qancha</dt>
                   <dd className="font-semibold">{som(value)}</dd>
-                  <dt className="text-muted">Qaysi balansdan</dt>
+                  <dt className="text-muted">Qaysi balans</dt>
                   <dd className="font-semibold">
-                    {balance === "real" ? "Asosiy" : "Bonus"} ({som(have)} → {som(have - value)})
+                    {balance === "real" ? "Asosiy" : "Bonus"} ({som(have)} → {som(confirmKind === "add" ? have + value : have - value)})
                   </dd>
                   <dt className="text-muted">Sabab</dt>
                   <dd className="break-words">{confirm}</dd>
@@ -235,8 +252,8 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
                   <button type="button" onClick={() => setConfirm(null)} className="btn border border-line">
                     Bekor qilish
                   </button>
-                  <button type="button" onClick={() => send("subtract", confirm)} className="btn bg-accent text-white" data-testid="subtract-confirm-yes">
-                    Ayirish
+                  <button type="button" onClick={() => send(confirmKind, confirm)} className="btn bg-accent text-white" data-testid="subtract-confirm-yes">
+                    {confirmKind === "add" ? "Qoʻshish" : "Ayirish"}
                   </button>
                 </div>
               </div>

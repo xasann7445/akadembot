@@ -117,6 +117,15 @@ describe("kichik admin ruxsatlari", () => {
     expect(await db.user.findUniqueOrThrow({ where: { id: victim.id } })).toMatchObject({ realBalance: 0, blockedAt: null });
   });
 
+  it("kichik admin katta summa qoʻsha olmaydi (hamma ruxsat bilan ham): 403, balans oʻzgarmaydi", async () => {
+    const { helper } = await withSub(["templates", "payments", "stats", "announcements"]);
+    const victim = await session(alice);
+    for (const delta of [10_000_001, 1_000_000_000]) {
+      await helper.post(`/api/admin/users/${victim.id}/balance`, { balance: "real", delta, reason: "sinov", requestKey: `big-${delta}-key`, confirmLarge: true }).expect(403);
+    }
+    expect(await db.user.findUniqueOrThrow({ where: { id: victim.id } })).toMatchObject({ realBalance: 0 });
+  });
+
   const sections: [string, string][] = [
     ["stats", "/api/admin/stats?range=7d"],
     ["payments", "/api/admin/topups"],
