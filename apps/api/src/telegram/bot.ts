@@ -60,6 +60,15 @@ export function createBot(db: Db, env: Env, fetcher: typeof fetch = fetch) {
   const openApp = (path = "", text = "🚀 Ochish") =>
     miniAppReady ? { inline_keyboard: [[{ text, web_app: { url: `${env.WEB_URL}${path}` } }]] } : undefined;
 
+  /** /start <parametr> orqali toʻgʻridan-toʻgʻri ochiladigan sahifalar (yangisini shu yerga qoʻshing). */
+  const START_TARGETS: Record<string, { path: string; text: string; button: string }> = {
+    referal: { path: "/referal", text: "Doʻstlaringizni taklif qiling va bonus oling 👇", button: "👥 Referal sahifasini ochish" },
+  };
+  const startTarget = (text: string | undefined) => {
+    const key = text?.match(/^\/start(?:@\w+)?\s+([a-z]{3,20})$/i)?.[1]?.toLowerCase();
+    return key && Object.hasOwn(START_TARGETS, key) ? key : null;
+  };
+
   async function call(method: string, body: FormData | object, timeoutMs = 60_000) {
     const form = body instanceof FormData;
     const res = await fetcher(`${apiBase}/bot${token}/${method}`, {
@@ -297,11 +306,12 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
   }
 
   const SUB_TEXT = "📢 Botdan foydalanish uchun quyidagi kanallarga obuna boʻling";
-  const subKeyboard = (channels: { title: string; url: string }[]) => ({
+  /** next: obunadan keyin ochilishi kerak sahifa (callback_data ichida olib yuriladi, holat saqlanmaydi). */
+  const subKeyboard = (channels: { title: string; url: string }[], next?: string | null) => ({
     inline_keyboard: [
       // Bir nechta kanalda qaysi tugma qaysi kanal ekani koʻrinishi uchun nomi qoʻshiladi
       ...channels.map((c) => [{ text: channels.length > 1 ? `📢 Kanalga oʻtish: ${c.title}` : "📢 Kanalga oʻtish", url: c.url }]),
-      [{ text: "✅ Obunani tekshirish", callback_data: "sub:check" }],
+      [{ text: "✅ Obunani tekshirish", callback_data: next ? `sub:check:${next}` : "sub:check" }],
     ],
   });
 
@@ -331,26 +341,27 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     const from = query?.from ?? message?.from;
     const chat = query?.message?.chat.id ?? message?.chat.id;
     if (!from || !chat || (message && message.chat.type !== "private")) return false;
-    if (query && /^(sub:check$|lt:|tp:)/.test(query.data ?? "")) return false;
+    if (query && /^(sub:check(?::[a-z]+)?$|lt:|tp:)/.test(query.data ?? "")) return false;
     if (message?.text && /^\/start(?:@\w+)?\s+login_/.test(message.text)) return false;
     const channels = await subs.missing(String(from.id)).catch(() => []);
     if (!channels.length) return false;
     if (message?.text && /^\/start(?:@\w+)?(?:\s|$)/.test(message.text)) await rememberStart(String(from.id), message.text);
     if (query) await call("answerCallbackQuery", { callback_query_id: query.id });
     await setMenu(chat, false);
-    await reply(chat, SUB_TEXT, subKeyboard(channels));
+    await reply(chat, SUB_TEXT, subKeyboard(channels, startTarget(message?.text)));
     return true;
   }
 
   async function handleSubCheck(query: NonNullable<Update["callback_query"]>) {
     const chat = query.message?.chat.id;
+    const next = startTarget(`/start ${query.data?.split(":")[2] ?? ""}`);
     if (!chat) return;
     const messageId = query.message!.message_id;
     const channels = await subs.missing(String(query.from.id), { fresh: true });
     if (channels.length) {
       await call("answerCallbackQuery", { callback_query_id: query.id, show_alert: true, text: "Hali obuna boʻlmadingiz" });
       // Obuna boʻlingan kanallar tugmalardan tushib qoladi (oʻzgarmagan boʻlsa Telegram rad etadi, bu xato emas).
-      await call("editMessageReplyMarkup", { chat_id: chat, message_id: messageId, reply_markup: subKeyboard(channels) }).catch(() => null);
+      await call("editMessageReplyMarkup", { chat_id: chat, message_id: messageId, reply_markup: subKeyboard(channels, next) }).catch(() => null);
       return;
     }
     await call("answerCallbackQuery", { callback_query_id: query.id });
@@ -360,6 +371,8 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
       ? { inline_keyboard: [[{ text: "Saytga kirish", web_app: { url: env.WEB_URL } }], [{ text: "💳 Balansni toʻldirish", web_app: { url: `${env.WEB_URL}/balance` } }]] }
       : undefined;
     await reply(chat, `✅ Rahmat! Endi botdan foydalanishingiz mumkin.${menu ? "" : `\n\nSayt: ${env.WEB_URL}`}`, menu);
+    // Obunadan oldingi /start <parametr> yoʻqolmaydi: koʻzlangan sahifa tugmasi ham yuboriladi.
+    if (next) await sendTarget(chat, next);
   }
 
   /** Kimdir kanalga kirdi yoki chiqdi (bot admin boʻlgan chatlardan keladi): kesh darhol bekor boʻladi. */
@@ -399,7 +412,7 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     const writer = update.message?.chat.type === "private" ? update.message.from?.id : undefined;
     if (writer) void db.authAccount.updateMany({ where: { provider: "TELEGRAM", providerUserId: String(writer), botBlockedAt: { not: null } }, data: { botBlockedAt: null } }).catch(() => {});
     if (await gate(update)) return;
-    if (update.callback_query?.data === "sub:check") return handleSubCheck(update.callback_query);
+    if (update.callback_query?.data?.startsWith("sub:check")) return handleSubCheck(update.callback_query);
     if (update.callback_query) {
       return update.callback_query.data?.startsWith("tp:") ? topUps.handleButton(update.callback_query) : handleLoginButton(update.callback_query);
     }
@@ -412,14 +425,16 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
     }
-    // /referal: referal sahifasini Mini App sifatida ochadi.
+    // /referal va /start referal: referal sahifasini Mini App sifatida ochadi.
     if (message?.text?.match(/^\/referal(?:@\w+)?$/i) && message.chat.type === "private" && message.from) {
-      const markup = openApp("/referal", "👥 Referal");
-      await call("sendMessage", {
-        chat_id: message.chat.id,
-        text: `Doʻstlaringizni taklif qiling va bonus oling 👇${markup ? "" : `\n\n${env.WEB_URL}/referal`}`,
-        ...(markup ? { reply_markup: markup } : {}),
-      });
+      await sendTarget(message.chat.id, "referal");
+      return;
+    }
+    const target = startTarget(message?.text);
+    if (target && message && message.chat.type === "private" && message.from) {
+      await rememberStart(String(message.from.id), message.text!);
+      if (await subs.isActive()) await setMenu(message.chat.id, true);
+      await sendTarget(message.chat.id, target);
       return;
     }
     // Zaxira: boshqa hech qaysi handler ushlamagan xabar (shaxsiy chatda) — saytni Mini App sifatida ochadigan tugma.
@@ -459,6 +474,17 @@ Sayt: ${url}`}`,
     });
     // Foydalanuvchi ID si logga yozilmaydi.
     console.log(sent.ok ? "telegram: /start ga javob yuborildi" : `telegram: /start javobi ketmadi (${sent.status})`);
+  }
+
+  /** Qisqa xabar va koʻzlangan sahifani Mini App sifatida ochadigan tugma. */
+  async function sendTarget(chatId: number, key: string) {
+    const target = START_TARGETS[key]!;
+    const markup = openApp(target.path, target.button);
+    await call("sendMessage", {
+      chat_id: chatId,
+      text: `${target.text}${markup ? "" : `\n\n${env.WEB_URL}${target.path}`}`,
+      ...(markup ? { reply_markup: markup } : {}),
+    });
   }
 
   /** Chatdagi menyu tugmasi "📚 AkademBot" Mini App ni ochadi. */

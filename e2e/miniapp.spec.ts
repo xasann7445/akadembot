@@ -20,8 +20,8 @@ const { defaultBrowserType: _ignored, ...phone } = devices["Pixel 7"];
 test.use({ ...phone });
 
 /** Telegram.WebApp ning yetarli nusxasi: chaqiruvlar window.__tg ga yoziladi. */
-async function mockTelegram(page: Page, data: string) {
-  await page.addInitScript((initData) => {
+async function mockTelegram(page: Page, data: string, startParam?: string) {
+  await page.addInitScript(({ initData, startParam }) => {
     const log: string[] = [];
     const record = (name: string) => (...args: unknown[]) => void log.push(`${name}:${args.map(String).join(",")}`);
     let backClick: (() => void) | null = null;
@@ -29,6 +29,7 @@ async function mockTelegram(page: Page, data: string) {
     window.Telegram = {
       WebApp: {
         initData,
+        initDataUnsafe: { start_param: startParam },
         ready: record("ready"),
         expand: record("expand"),
         close: record("close"),
@@ -46,7 +47,7 @@ async function mockTelegram(page: Page, data: string) {
         HapticFeedback: { impactOccurred: record("haptic.impact"), notificationOccurred: record("haptic.notify") },
       },
     };
-  }, data);
+  }, { initData: data, startParam });
 }
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { __tg: { log: string[] } }).__tg.log);
@@ -205,5 +206,49 @@ test.describe("oddiy brauzer", () => {
     await page.goto("/login");
     await expect(page.getByRole("button", { name: /Telegram/ }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.miniApp)).toBeUndefined();
+  });
+});
+
+test.describe("startapp parametri", () => {
+  const home = (page: Page) => page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" });
+
+  test("startapp=referal: ilova ochilishi bilan /referal; orqaga tugmasi bosh sahifaga qaytaradi", async ({ page }) => {
+    await mockTelegram(page, initData(880101, "Referal"), "referal");
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/referal$/);
+    await expect(page.getByTestId("invited")).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __tg: { back: () => void } }).__tg.back());
+    await expect(home(page)).toBeVisible();
+    // Bosh sahifaga qaytgach qayta yoʻnaltirilmaydi
+    await page.waitForTimeout(500);
+    await expect(page).not.toHaveURL(/referal/);
+  });
+
+  test("startapp=balans: /balance ochiladi", async ({ page }) => {
+    await mockTelegram(page, initData(880102, "Balans"), "balans");
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/balance$/);
+  });
+
+  test("hashdagi tgWebAppStartParam=fayllar ham oʻqiladi", async ({ page }) => {
+    // Hashda tgWebApp boʻlsa sayt haqiqiy telegram-web-app.js ni yuklaydi; testda u soxta WebApp ni bosib ketmasin.
+    await page.route("**/telegram-web-app.js", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
+    await mockTelegram(page, initData(880103, "Fayl"));
+    await page.goto("/#tgWebAppStartParam=fayllar");
+    await expect(page).toHaveURL(/\/tasks/);
+  });
+
+  test("nomaʼlum qiymat: oddiy bosh sahifa", async ({ page }) => {
+    await mockTelegram(page, initData(880104, "Nomalum"), "hack/../admin");
+    await page.goto("/");
+    await expect(home(page)).toBeVisible();
+    await expect(page).toHaveURL(/localhost:3200\/$/);
+  });
+
+  test("parametrsiz: oddiy bosh sahifa", async ({ page }) => {
+    await mockTelegram(page, initData(880105, "Oddiy"));
+    await page.goto("/");
+    await expect(home(page)).toBeVisible();
+    await expect(page).toHaveURL(/localhost:3200\/$/);
   });
 });

@@ -56,19 +56,19 @@ test.afterAll(async ({ browser }) => {
   server?.close();
 });
 
-async function openMiniApp(page: Page, id: number) {
+async function openMiniApp(page: Page, id: number, startParam?: string) {
   const params: Record<string, string> = { auth_date: String(Math.floor(Date.now() / 1000)), query_id: "AAH-sub", user: JSON.stringify({ id, first_name: "Obunachi" }) };
   const check = Object.entries(params).map(([k, v]) => `${k}=${v}`).sort().join("\n");
   const secret = createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
   const data = new URLSearchParams({ ...params, hash: createHmac("sha256", secret).update(check).digest("hex") }).toString();
-  await page.addInitScript((initData) => {
+  await page.addInitScript(({ initData, startParam }) => {
     const log: string[] = [];
     (window as unknown as { __tg: string[] }).__tg = log;
     const noop = () => {};
     window.Telegram = {
-      WebApp: { initData, ready: noop, expand: noop, close: noop, openLink: noop, openTelegramLink: (url: string) => void log.push(url) },
+      WebApp: { initData, initDataUnsafe: { start_param: startParam }, ready: noop, expand: noop, close: noop, openLink: noop, openTelegramLink: (url: string) => void log.push(url) },
     };
-  }, data);
+  }, { initData: data, startParam });
   await page.goto("/");
 }
 
@@ -126,5 +126,23 @@ test.describe("kompyuter", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test("Mini App: blok ekrani, Tekshirish, chiqib ketganda yana blok", async ({ page }) => {
     await flow(page, 881002, "kompyuter");
+  });
+});
+
+test.describe("startapp=referal obuna bilan", () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+  test("obunasiz avval blok ekrani, obunadan keyin /referal ochiladi", async ({ page }) => {
+    const id = 881003;
+    members.delete(id);
+    await openMiniApp(page, id, "referal");
+    const screen = page.getByTestId("subscription-screen");
+    await expect(screen).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" })).toHaveCount(0);
+    members.set(id, "member");
+    await screen.getByRole("button", { name: /Tekshirish/ }).click();
+    await expect(screen).toHaveCount(0);
+    await expect(page).toHaveURL(/\/referal$/);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("invited")).toBeVisible();
   });
 });

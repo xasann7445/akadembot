@@ -2,6 +2,7 @@
 
 export interface TelegramWebApp {
   initData: string;
+  initDataUnsafe?: { start_param?: string };
   platform?: string;
   version?: string;
   ready: () => void;

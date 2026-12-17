@@ -374,6 +374,61 @@ describe("bot: majburiy obuna", () => {
     expect((await db.botUser.findUniqueOrThrow({ where: { telegramId: String(alice.id) } })).referrerId).toBe(referrer.id);
   });
 
+  const referalButton = { inline_keyboard: [[{ text: "👥 Referal sahifasini ochish", web_app: { url: "https://akadem.test/referal" } }]] };
+
+  it("/start referal (obuna bor): qisqa xabar va web_app /referal tugmasi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await tg.bot.handleUpdate(update(alice, "/start referal"));
+    expect(sent(tg)).toHaveLength(1);
+    expect(sent(tg)[0]!.body).toMatchObject({ chat_id: alice.id, reply_markup: referalButton });
+    expect(String(sent(tg)[0]!.body.text)).toContain("taklif");
+    await tg.bot.handleUpdate(update(alice, "/START REFERAL"));
+    expect(sent(tg)).toHaveLength(2);
+  });
+
+  it("/start nomaʼlum qiymat: odatdagi salomlashuv, /start ref_… mantigʻi oʻzgarmagan", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    const referrer = await db.user.create({ data: { name: "Taklifchi" } });
+    await tg.bot.handleUpdate(update(alice, `/start ref_${referrer.id}`));
+    expect(String(sent(tg).at(-1)!.body.text)).toContain("Assalomu alaykum");
+    await tg.bot.handleUpdate(update(alice, "/start nimadir"));
+    expect(String(sent(tg).at(-1)!.body.text)).toContain("Assalomu alaykum");
+    expect((await db.botUser.findUniqueOrThrow({ where: { telegramId: String(alice.id) } })).referrerId).toBe(referrer.id);
+  });
+
+  it("obunasiz /start referal: obuna ekrani, parametr tugmada saqlanadi; obunadan keyin referal tugmasi keladi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(alice, "/start referal"));
+    expect(blocks(tg)).toHaveLength(1);
+    expect(sent(tg)[0]!.body.reply_markup).toEqual({
+      inline_keyboard: [[{ text: "📢 Kanalga oʻtish", url: "https://t.me/birinchi" }], [{ text: "✅ Obunani tekshirish", callback_data: "sub:check:referal" }]],
+    });
+    expect(JSON.stringify(tg.calls)).not.toContain("web_app");
+    // Hali obuna boʻlmadi: parametr tugmada qoladi
+    await tg.bot.handleUpdate(press(alice, "sub:check:referal"));
+    expect(JSON.stringify(tg.calls.find((c) => c.method === "editMessageReplyMarkup")!.body.reply_markup)).toContain("sub:check:referal");
+    // Obuna boʻldi: "Rahmat" va undan keyin referal sahifasi tugmasi
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await tg.bot.handleUpdate(press(alice, "sub:check:referal"));
+    expect(String(sent(tg).at(-2)!.body.text)).toContain("✅ Rahmat!");
+    expect(sent(tg).at(-1)!.body).toMatchObject({ chat_id: alice.id, reply_markup: referalButton });
+  });
+
+  it("obunasiz oddiy /start: 'sub:check' oʻzgarmaydi va obunadan keyin referal tugmasi yuborilmaydi", async () => {
+    const tg = telegram();
+    await configure([{ chat: CH1 }]);
+    await tg.bot.handleUpdate(update(alice, "/start nimadir"));
+    expect(JSON.stringify(sent(tg)[0]!.body.reply_markup)).toContain('"sub:check"');
+    tg.status.set(`${CH1.id}:${alice.id}`, "member");
+    await tg.bot.handleUpdate(press(alice, "sub:check"));
+    expect(JSON.stringify(sent(tg).at(-1)!.body.reply_markup)).not.toContain("/referal");
+  });
+
   it("obuna bor: /start odatdagidek ilova tugmasi bilan", async () => {
     const tg = telegram();
     await configure([{ chat: CH1 }]);

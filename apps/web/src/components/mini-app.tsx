@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { readStartParam, routeForStartParam } from "@/lib/start-param";
 import { getBearer, getWebApp, setBearer, type TelegramWebApp } from "@/lib/telegram";
 import { usePreferences } from "./preferences";
 import { Loading } from "./ui";
@@ -108,6 +109,22 @@ export function MiniAppProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [app]);
+
+  // startapp parametri: ilova ochilishi bilan kerakli sahifaga (obuna blok ekrani ustida ham ishlaydi:
+  // blok ekrani butun ilovani yopib turadi, obunadan keyin sahifa qayta yuklanganda manzil allaqachon kerakli joyda).
+  // Faqat bir marta: keyin foydalanuvchi bosh sahifaga qaytsa, qayta yoʻnaltirilmaydi.
+  useEffect(() => {
+    if (!app || state !== "ready" || pathname !== "/") return;
+    let handled = false;
+    try {
+      handled = sessionStorage.getItem("ab.startHandled") === "1";
+      sessionStorage.setItem("ab.startHandled", "1");
+    } catch {
+      // sessionStorage yopiq: shu ochilish uchun baribir bir marta ishlaydi.
+    }
+    const target = handled ? null : routeForStartParam(readStartParam(app.initDataUnsafe));
+    if (target) router.push(target);
+  }, [app, state, pathname, router]);
 
   // Mini App da kirish sahifasi yoʻq
   useEffect(() => {

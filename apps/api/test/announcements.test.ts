@@ -299,9 +299,12 @@ describe("Telegram chaqiruvlari", () => {
     expect(await tr.send("1", photo)).toEqual({ kind: "sent", messageId: 7, fileId: "big" });
     expect(calls[0]).toMatchObject({ method: "sendPhoto", body: { chat_id: "1", photo: "https://a.uz/i.png", parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: "Ochish", web_app: { url: "https://a.uz" } }]] } } });
     expect(String(calls[0]!.body.caption)).toContain("<b>Sarlavha</b>");
+    const referal = { ...(base as object), buttonText: "Referal", buttonUrl: "https://akadem.test/referal", buttonKind: "webapp" } as never;
+    await tr.send("1", referal);
+    expect(calls.at(-1)!.body.reply_markup).toEqual({ inline_keyboard: [[{ text: "Referal", web_app: { url: "https://akadem.test/referal" } }]] });
     await tr.send("1", base);
-    expect(calls[1]).toMatchObject({ method: "sendMessage", body: { text: "<b>Sarlavha</b>\n\n<b>Matn</b>" } });
-    expect(calls[1]!.body.reply_markup).toBeUndefined();
+    expect(calls[2]).toMatchObject({ method: "sendMessage", body: { text: "<b>Sarlavha</b>\n\n<b>Matn</b>" } });
+    expect(calls[2]!.body.reply_markup).toBeUndefined();
 
     reply = { ok: false, status: 429, description: "Too Many Requests", parameters: { retry_after: 9 } };
     expect(await tr.send("1", base)).toEqual({ kind: "retry", afterMs: 9000 });

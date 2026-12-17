@@ -286,3 +286,11 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 ## 2026-12-17 — Tanishtiruv olib tashlandi
 
 - Birinchi kirishdagi tanishtiruv oynasi (komponent, layout ulanishi, `ux.tour*` va `ux.start` matnlari, e2e, skrinshot) butunlay olib tashlandi. Bazada bu funksiya uchun ustun yoʻq edi (faqat brauzerdagi `ab.onboarded` belgisi, u endi oʻqilmaydi). Boshqa joylarga tegilmadi.
+
+## 2026-12-17 — Telegram havolalari referal sahifasiga
+
+- **Mini App startapp** → `lib/start-param.ts` jadvali (`referal`, `balans`, `fayllar`, `yaratish`, `profil`); yangisi bitta qator. Qiymat `initDataUnsafe.start_param`, boʻlmasa hashdagi `tgWebAppStartParam`. Nomaʼlum qiymat → oddiy bosh sahifa. Yoʻnaltirish `MiniAppProvider` da, login tugagach, faqat bosh sahifada va sessiya boʻyicha bir marta (`ab.startHandled`), `router.push` (Telegram "Orqaga" bosh sahifaga qaytaradi).
+- **Majburiy obuna** → blok ekrani barcha sahifalar ustida turadi, shuning uchun yoʻnaltirish uni chetlab oʻtmaydi; "Tekshirish"dan keyingi qayta yuklashda manzil allaqachon `/referal`.
+- **Bot** → `/start referal` (`START_TARGETS` jadvali): qisqa xabar + "👥 Referal sahifasini ochish" (web_app `/referal`), `BotUser` yoziladi. Obunasiz foydalanuvchida parametr "Obunani tekshirish" tugmasining `callback_data` ida (`sub:check:referal`) olib yuriladi, holat saqlanmaydi; obunadan keyin "Rahmat" ortidan referal tugmasi keladi. Eski `sub:check` va `/start ref_<kod>` oʻzgarmadi.
+- **Referal sahifasi** → ulashiladigan havola avvalgidek `ref_<kod>`; oʻzgartirilmadi.
+- **Eʼlon tugmasi** → `web_app` turi allaqachon bor, `/referal` manzili bilan ishlashi testda tasdiqlandi.
