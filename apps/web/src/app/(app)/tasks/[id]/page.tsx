@@ -11,6 +11,7 @@ import { usePreferences } from "@/components/preferences";
 import { DeckView } from "@/components/results/deck-result";
 import { EssayView } from "@/components/results/essay-result";
 import { PdfButton } from "@/components/results/pdf-button";
+import { JobStages } from "@/components/results/job-stages";
 import { PendingCover } from "@/components/results/pending-cover";
 import { SwitchTemplate } from "@/components/results/switch-template";
 import { TemplateChooser } from "@/components/results/template-chooser";
@@ -60,7 +61,7 @@ export default function JobPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/tasks" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+      <Link href="/tasks" className="inline-flex min-h-12 items-center gap-1 text-base text-muted hover:text-text">
         <ArrowLeft className="size-4" aria-hidden="true" />
         {t.tasks.back}
       </Link>
@@ -86,6 +87,7 @@ export default function JobPage() {
           <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={job.progress} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.max(4, job.progress)}%` }} />
           </div>
+          <JobStages job={job} />
           {text && (
             <div ref={stream} data-testid="stream" className="mt-4 max-h-[55vh] overflow-y-auto whitespace-pre-wrap leading-relaxed">
               {text}
@@ -99,8 +101,8 @@ export default function JobPage() {
         <section className="card space-y-3 p-5" role="alert">
           <p className="font-semibold text-accent">{t.tasks.failedText}</p>
           {job.refunded && <p className="text-muted">{fill(t.tasks.refunded, { amount: formatSom(job.price) })}</p>}
-          <Link href={`/create/${job.service}`} className="btn border border-line">
-            {t.tasks.again}
+          <Link href={`/create/${job.service}`} className="btn min-h-12 bg-brand text-on-brand hover:bg-brand-strong">
+            {t.ux.retry}
           </Link>
         </section>
       )}
@@ -109,7 +111,7 @@ export default function JobPage() {
 
       {job.status === "done" && !awaiting && (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <DownloadButtons files={job.files} />
             <PdfButton job={job} onDone={() => void reload()} />
             <TelegramSend jobId={job.id} />
@@ -122,6 +124,10 @@ export default function JobPage() {
                 <SwitchTemplate job={job} onDone={() => void reload()} />
               ))}
           </div>
+          <p className="text-base text-muted">{t.ux.pdfNote}</p>
+          <Link href={`/create/${job.service}`} className="btn min-h-12 border border-line">
+            {t.ux.makeAnother}
+          </Link>
           <Result job={job} />
         </>
       )}

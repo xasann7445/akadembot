@@ -34,7 +34,7 @@ import { FileStep } from "./file-step";
 import { Summary } from "./summary";
 
 function Field({ step, value, onChange, onEnter, prices }: { step: WizardStep; value: AnswerValue | undefined; onChange: (v: AnswerValue) => void; onEnter: () => void; prices: Settings | null }) {
-  const { locale } = usePreferences();
+  const { locale, t } = usePreferences();
   const common = { "aria-label": step.title[locale], placeholder: step.placeholder?.[locale] };
   switch (step.type) {
     case "choice":
@@ -42,15 +42,31 @@ function Field({ step, value, onChange, onEnter, prices }: { step: WizardStep; v
       return <Choices step={step} value={value as string | string[] | undefined} onChange={onChange} prices={prices} />;
     case "text":
       return (
-        <input
-          {...common}
-          autoFocus
-          className="field text-lg"
-          maxLength={step.maxLength ?? 200}
-          value={(value as string) ?? ""}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onEnter()}
-        />
+        <>
+          <input
+            {...common}
+            autoFocus
+            className="field min-h-12 text-lg"
+            maxLength={step.maxLength ?? 200}
+            value={(value as string) ?? ""}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && onEnter()}
+          />
+          {step.id === "topic" && !value && (
+            <div className="mt-3" data-testid="topic-examples">
+              <p className="mb-2 text-base text-muted">{t.ux.examples}</p>
+              <ul className="flex flex-wrap gap-2">
+                {t.ux.topicExamples.map((example) => (
+                  <li key={example}>
+                    <button type="button" onClick={() => onChange(example)} className="min-h-12 rounded-xl border border-line bg-surface px-3 text-left text-base hover:border-brand">
+                      {example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       );
     case "textarea":
       return (
@@ -265,32 +281,32 @@ export function Wizard({ config }: { config: WizardConfig }) {
   const empty = isEmpty(answers[step.id]);
   const skippable = Boolean(step.optional) && empty;
   const progress = fill(t.wizard.stepOf, { n: String(position + 1), total: String(steps.length) });
+  // 3 bosqich: 1) mavzu (va unga tegishli savollar), 2) sozlamalar, 3) tasdiqlash
+  const lastTopic = steps.reduce((last, s, i) => (["topic", "refine", "source", "file", "text"].includes(s.id) ? i : last), 0);
+  const stage = isSummary ? 2 : position <= lastTopic ? 0 : 1;
 
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="text-xl font-bold tracking-tight">{t.services[service].name}</h1>
-      <div className="mt-3 flex items-center gap-3">
-        <div
-          className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          aria-valuenow={position + 1}
-          aria-label={progress}
-        >
-          <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${((position + 1) / steps.length) * 100}%` }} />
-        </div>
-        <span className="text-sm tabular-nums text-muted">
-          {position + 1}/{steps.length}
-        </span>
+      <div className="mt-3" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={stage + 1} aria-label={`${fill(t.ux.phaseOf, { n: String(stage + 1) })}: ${t.ux.phases[stage]}. ${progress}`}>
+        <ol className="grid grid-cols-3 gap-2">
+          {t.ux.phases.map((name, i) => (
+            <li key={name} className="space-y-1" aria-current={i === stage ? "step" : undefined}>
+              <span className={`block h-2 rounded-full transition-colors duration-300 motion-reduce:transition-none ${i <= stage ? "bg-brand" : "bg-surface-2"}`} />
+              <span className={`block text-sm ${i === stage ? "font-semibold text-text" : "text-muted"}`}>
+                {i + 1}/3 · {name}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       <section key={step.id} data-step={step.id} className="card animate-fade-up mt-4 p-4 sm:p-6">
-        <h2 className="text-lg font-bold">
+        <h2 className="text-xl font-bold">
           {step.title[locale]}
           {step.optional && <span className="ml-2 text-sm font-normal text-muted">({t.wizard.optional})</span>}
         </h2>
-        {step.hint && <p className="mt-1 text-sm text-muted">{step.hint[locale]}</p>}
+        {step.hint && <p className="mt-1 text-base text-muted">{step.hint[locale]}</p>}
         <div className="mt-4">
           {isSummary ? (
             pricing.failed ? (
@@ -308,7 +324,7 @@ export function Wizard({ config }: { config: WizardConfig }) {
           </p>
         )}
         {stepError && (
-          <p role="alert" className="mt-3 text-sm font-medium text-accent">
+          <p role="alert" className="mt-3 text-base font-medium text-accent">
             {t.wizard.errors[stepError]}
           </p>
         )}
@@ -333,14 +349,14 @@ export function Wizard({ config }: { config: WizardConfig }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {position > 0 && (
-          <button type="button" onClick={() => go(position - 1)} disabled={busy !== null} className="btn border border-line">
+          <button type="button" onClick={() => go(position - 1)} disabled={busy !== null} className="btn min-h-12 border border-line">
             <ArrowLeft className="size-4" aria-hidden="true" />
             {t.wizard.back}
           </button>
         )}
         <span className="flex-1" />
         {skippable && (
-          <button type="button" onClick={skip} className="btn border border-line text-muted">
+          <button type="button" onClick={skip} className="btn min-h-12 border border-line text-muted">
             {t.wizard.skip}
           </button>
         )}
@@ -349,14 +365,14 @@ export function Wizard({ config }: { config: WizardConfig }) {
             type="button"
             onClick={() => void create()}
             disabled={busy !== null || price === null || price > spendable}
-            className="btn bg-brand text-on-brand hover:bg-brand-strong"
+            className="btn min-h-12 w-full bg-brand text-on-brand hover:bg-brand-strong sm:w-auto"
           >
             {busy === "create" && <Spinner />}
-            {busy === "create" ? t.wizard.creating : t.wizard.create}
+            {busy === "create" ? t.wizard.creating : t.ux.confirmCreate}
           </button>
         ) : (
           !skippable && (
-            <button type="button" onClick={() => void next()} disabled={busy !== null} className="btn bg-brand text-on-brand hover:bg-brand-strong">
+            <button type="button" onClick={() => void next()} disabled={busy !== null} className="btn min-h-12 min-w-40 bg-brand text-on-brand hover:bg-brand-strong">
               {busy === "suggest" && <Spinner />}
               {t.wizard.next}
               <ArrowRight className="size-4" aria-hidden="true" />

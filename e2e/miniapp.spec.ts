@@ -161,7 +161,7 @@ test("Mini App: tayyor ishda 'Telegramga yuborish' asosiy tugma, yuklab olish yo
   await page.goto(`/tasks/${id}`);
   // SSE emas, polling bilan tugaydi
   const sendButton = page.getByTestId("telegram-send");
-  await expect(sendButton).toHaveText(/Telegramga yuborish/, { timeout: 60_000 });
+  await expect(sendButton).toHaveText(/Botga yuborish/, { timeout: 60_000 });
   await expect(page.getByRole("link", { name: /Yuklab olish/ })).toHaveCount(0);
 });
 

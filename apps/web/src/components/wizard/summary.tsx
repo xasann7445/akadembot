@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Pencil, Wallet } from "lucide-react";
 import { describeAnswer, formatSom, visibleSteps, type Answers, type TemplateDto, type WizardConfig } from "@akadembot/shared";
+import { fill } from "@/lib/i18n";
 import { useLoad } from "@/lib/use-load";
 import { useAuth } from "../auth";
 import { usePreferences } from "../preferences";
@@ -33,11 +34,11 @@ export function Summary({
         {visibleSteps(config, answers).map((step, index) =>
           step.type === "summary" ? null : (
             <div key={step.id} className="flex items-start gap-3 px-4 py-2.5">
-              <dt className="w-28 shrink-0 text-sm text-muted sm:w-44">{step.label[locale]}</dt>
-              <dd className="min-w-0 flex-1 whitespace-pre-line break-words text-sm font-medium">
+              <dt className="w-28 shrink-0 text-base text-muted sm:w-44">{step.label[locale]}</dt>
+              <dd className="min-w-0 flex-1 whitespace-pre-line break-words text-base font-medium">
                 {describeAnswer(step, answers[step.id], locale, templateNames)}
               </dd>
-              <button type="button" onClick={() => onEdit(index)} aria-label={`${t.wizard.edit}: ${step.label[locale]}`} className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text">
+              <button type="button" onClick={() => onEdit(index)} aria-label={`${t.wizard.edit}: ${step.label[locale]}`} className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text">
                 <Pencil className="size-3.5" />
               </button>
             </div>
@@ -55,6 +56,11 @@ export function Summary({
               {me.freeJobAvailable ? t.wizard.free : som(price)}
             </span>
           </p>
+          {(me.freeJobAvailable || price <= balance) && (
+            <p className="mt-2 text-base font-medium" data-testid="cost-note">
+              {me.freeJobAvailable ? t.ux.freeNote : fill(t.ux.chargeNote, { price: som(price) })}
+            </p>
+          )}
           <p className="mt-2 flex justify-between text-sm">
             <span className="text-muted">{t.wizard.balance}</span>
             <span className="tabular-nums">{som(balance)}</span>

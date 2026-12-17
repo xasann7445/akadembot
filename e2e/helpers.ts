@@ -46,7 +46,7 @@ export async function type(page: Page, id: string, value: string) {
 }
 
 export async function finishJob(page: Page) {
-  await page.getByRole("button", { name: "Toʻlash va yaratish", exact: true }).click();
+  await page.getByRole("button", { name: "Tasdiqlash va yaratish", exact: true }).click();
   await page.waitForURL(/\/tasks\/[a-z0-9]+$/);
 }
 
