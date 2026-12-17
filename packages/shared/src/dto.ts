@@ -170,6 +170,14 @@ export interface ChatSummaryDto {
   updatedAt: string;
 }
 
+export interface ReferralFriendDto {
+  name: string;
+  avatarUrl: string | null;
+  joinedAt: string;
+  /** Shu doʻst tufayli ishlangan bonus (soʻm); 0 boʻlsa hali bonus yoʻq */
+  earned: number;
+}
+
 export interface ReferralDto {
   siteLink: string;
   botLink: string | null;
@@ -178,6 +186,10 @@ export interface ReferralDto {
   inviterBonus: number;
   percent: number;
   months: number;
+  /** Bonus keltirgan doʻstlar soni */
+  rewarded: number;
+  /** Oxirgi taklif qilinganlar (yangisi birinchi) */
+  friends: ReferralFriendDto[];
 }
 
 export interface NotificationDto {

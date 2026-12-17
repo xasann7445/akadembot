@@ -377,6 +377,7 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
   const startKeyboard = (admin: boolean) => ({
     inline_keyboard: [
       [{ text: "📱 Ilovani ochish", web_app: { url: env.WEB_URL } }],
+      [{ text: "👥 Referal", web_app: { url: `${env.WEB_URL}/referal` } }],
       ...(admin ? [[{ text: "🛠 Admin panelni ochish", web_app: { url: `${env.WEB_URL}/admin` } }]] : []),
     ],
   });
@@ -407,6 +408,16 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
     const login = message?.text?.match(/^\/start(?:@\w+)?\s+login_([A-Za-z0-9_-]+)$/)?.[1];
     if (login && message?.chat.type === "private" && message.from) {
       return handleLoginStart(login, message.chat.id, message.from);
+    }
+    // /referal: referal sahifasini Mini App sifatida ochadi.
+    if (message?.text?.match(/^\/referal(?:@\w+)?$/i) && message.chat.type === "private" && message.from) {
+      const markup = openApp("/referal", "👥 Referal");
+      await call("sendMessage", {
+        chat_id: message.chat.id,
+        text: `Doʻstlaringizni taklif qiling va bonus oling 👇${markup ? "" : `\n\n${env.WEB_URL}/referal`}`,
+        ...(markup ? { reply_markup: markup } : {}),
+      });
+      return;
     }
     // Zaxira: boshqa hech qaysi handler ushlamagan xabar (shaxsiy chatda) — saytni Mini App sifatida ochadigan tugma.
     if (message && message.chat.type === "private" && message.from && !message.text?.startsWith("/start")) {

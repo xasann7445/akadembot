@@ -8,6 +8,7 @@ import {
   Presentation,
   Sparkles,
   UserRound,
+  Users,
   Wallet,
 } from "lucide-react";
 import type { Dictionary } from "@/lib/i18n";
@@ -26,6 +27,9 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/tasks", key: "tasks", icon: ListTodo },
   { href: "/balance", key: "balance", icon: Wallet },
 ];
+/** Mobil ostki menyuda 5 ta joy band; "Referal" yon panelda va mobil "Yana" oynasida, Balans tagida. */
+export const REFERRAL_NAV: NavItem = { href: "/referal", key: "referral", icon: Users };
+export const SIDEBAR_NAV: NavItem[] = [...MAIN_NAV, REFERRAL_NAV];
 export const CATEGORY_NAV: NavItem[] = [
   { href: "/presentations", key: "presentations", icon: Presentation },
   { href: "/documents", key: "documents", icon: FileText },

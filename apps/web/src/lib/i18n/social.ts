@@ -36,6 +36,14 @@ const uz = {
   tgRetry: "Qayta urinish",
   tgExpired: "Havola muddati tugadi.",
   tgCancelled: "Kirish bekor qilindi.",
+  refTitle: "Doʻstlaringizni taklif qiling",
+  refHow: "Havolani ulashing: doʻstingiz roʻyxatdan oʻtib, birinchi ishini olsa, sizga bonus tushadi.",
+  refRewarded: "Bonus olingan",
+  refTotal: "Jami ishlangan",
+  refFriends: "Taklif qilinganlar",
+  refEmpty: "Hali hech kim taklif qilinmagan. Havolani doʻstlaringizga yuboring.",
+  refPending: "Hali bonus yoʻq",
+  refGoto: "Referal sahifasiga oʻtish",
 };
 
 export type SocialStrings = typeof uz;
@@ -78,6 +86,14 @@ const ru: SocialStrings = {
   tgRetry: "Повторить",
   tgExpired: "Срок ссылки истёк.",
   tgCancelled: "Вход отменён.",
+  refTitle: "Приглашайте друзей",
+  refHow: "Поделитесь ссылкой: когда друг зарегистрируется и получит первую работу, вам придёт бонус.",
+  refRewarded: "С бонусом",
+  refTotal: "Всего заработано",
+  refFriends: "Приглашённые",
+  refEmpty: "Пока никого не приглашено. Отправьте ссылку друзьям.",
+  refPending: "Бонуса пока нет",
+  refGoto: "Перейти на страницу рефералов",
 };
 
 const en: SocialStrings = {
@@ -118,6 +134,14 @@ const en: SocialStrings = {
   tgRetry: "Try again",
   tgExpired: "The link has expired.",
   tgCancelled: "Sign-in was cancelled.",
+  refTitle: "Invite your friends",
+  refHow: "Share the link: when a friend signs up and gets their first work, you receive a bonus.",
+  refRewarded: "Rewarded",
+  refTotal: "Total earned",
+  refFriends: "Invited friends",
+  refEmpty: "Nobody invited yet. Send the link to your friends.",
+  refPending: "No bonus yet",
+  refGoto: "Go to the referral page",
 };
 
 export const social = { uz, ru, en };

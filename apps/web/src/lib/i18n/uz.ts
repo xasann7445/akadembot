@@ -15,6 +15,7 @@ export const uz = {
     assistant: "AI yordamchi",
     tasks: "Vazifalarim",
     balance: "Balans",
+    referral: "Referal",
     presentations: "Taqdimotlar",
     documents: "Hujjatlar",
     tests: "Testlar",

@@ -31,7 +31,23 @@ export function socialRoutes(db: Db, env: Env) {
       getSettings(db),
     ]);
     const bot = env.TELEGRAM_BOT_TOKEN ? env.TELEGRAM_BOT_USERNAME : undefined;
+    // Har bir doʻstdan ishlangan bonus: birinchi ish kaliti doʻst id si, foiz kaliti toʻlov id si bilan.
+    const [people, entries] = await Promise.all([
+      db.user.findMany({ where: { referrerId: userId }, orderBy: { createdAt: "desc" }, take: 100, select: { id: true, name: true, avatarUrl: true, createdAt: true } }),
+      db.ledgerEntry.findMany({ where: { userId, type: "REFERRAL" }, select: { idempotencyKey: true, bonusDelta: true } }),
+    ]);
+    const topUpIds = entries.flatMap((e) => (e.idempotencyKey.startsWith("referral:topup:") ? [e.idempotencyKey.slice(15)] : []));
+    const topUps = topUpIds.length ? await db.topUpRequest.findMany({ where: { id: { in: topUpIds } }, select: { id: true, userId: true } }) : [];
+    const owner = new Map(topUps.map((t) => [t.id, t.userId]));
+    const perFriend = new Map<string, number>();
+    for (const e of entries) {
+      const key = e.idempotencyKey;
+      const friend = key.startsWith("referral:first:") ? key.slice(15) : owner.get(key.slice(15));
+      if (friend) perFriend.set(friend, (perFriend.get(friend) ?? 0) + e.bonusDelta);
+    }
     const body: ReferralDto = {
+      rewarded: [...perFriend.values()].filter((v) => v > 0).length,
+      friends: people.map((p) => ({ name: p.name, avatarUrl: p.avatarUrl, joinedAt: p.createdAt.toISOString(), earned: perFriend.get(p.id) ?? 0 })),
       siteLink: `${env.WEB_URL}/login?ref=${userId}`,
       botLink: bot ? `https://t.me/${bot}?start=ref_${userId}` : null,
       invited,

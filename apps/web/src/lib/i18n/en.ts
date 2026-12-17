@@ -16,6 +16,7 @@ export const en: Dictionary = {
     assistant: "AI assistant",
     tasks: "My tasks",
     balance: "Balance",
+    referral: "Referrals",
     presentations: "Presentations",
     documents: "Documents",
     tests: "Tests",

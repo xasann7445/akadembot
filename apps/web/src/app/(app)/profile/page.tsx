@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LOCALES, THEMES, type Locale, type PublicConfigDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
-import { Referral } from "@/components/referral";
+import Link from "next/link";
 import { Avatar } from "@/components/shell/avatar";
 import { useMiniApp } from "@/components/mini-app";
 import { TelegramLogin } from "@/components/telegram-login";
@@ -23,6 +23,8 @@ export default function ProfilePage() {
   useEffect(() => {
     api<PublicConfigDto>("/auth/config").then(setConfig, () => {});
     setError(new URLSearchParams(window.location.search).get("error"));
+    // Eski "/profile#referral" havolalari yangi sahifaga yoʻnaltiriladi.
+    if (window.location.hash === "#referral") window.location.replace("/referal");
   }, []);
 
   const choice = (active: boolean) =>
@@ -90,7 +92,9 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <Referral />
+      <Link href="/referal" className="block text-sm text-brand underline">
+        {t.social.refGoto}
+      </Link>
 
       {!miniApp && (
         <div className="flex flex-col gap-2 sm:flex-row">

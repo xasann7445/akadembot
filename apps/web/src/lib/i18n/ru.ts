@@ -16,6 +16,7 @@ export const ru: Dictionary = {
     assistant: "AI-помощник",
     tasks: "Мои задания",
     balance: "Баланс",
+    referral: "Рефералы",
     presentations: "Презентации",
     documents: "Документы",
     tests: "Тесты",

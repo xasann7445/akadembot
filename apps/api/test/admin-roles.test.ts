@@ -333,19 +333,20 @@ describe("bot /start tugmalari", () => {
     return tg.calls.find((c) => c.method === "sendMessage")!.body.reply_markup;
   }
   const app = [{ text: "📱 Ilovani ochish", web_app: { url: "https://akadem.test" } }];
+  const referral = [{ text: "👥 Referal", web_app: { url: "https://akadem.test/referal" } }];
   const panel = [{ text: "🛠 Admin panelni ochish", web_app: { url: "https://akadem.test/admin" } }];
 
   it("oddiy foydalanuvchi: faqat ilova", async () => {
-    expect(await start(alice)).toEqual({ inline_keyboard: [app] });
+    expect(await start(alice)).toEqual({ inline_keyboard: [app, referral] });
   });
   it("asosiy admin: ilova va tagida admin panel", async () => {
-    expect(await start(owner)).toEqual({ inline_keyboard: [app, panel] });
+    expect(await start(owner)).toEqual({ inline_keyboard: [app, referral, panel] });
   });
   it("kichik admin: qoʻshilgach chiqadi, olib tashlangach yoʻqoladi", async () => {
-    expect(await start(sub)).toEqual({ inline_keyboard: [app] });
+    expect(await start(sub)).toEqual({ inline_keyboard: [app, referral] });
     const { boss } = await withSub([]);
-    expect(await start(sub)).toEqual({ inline_keyboard: [app, panel] });
+    expect(await start(sub)).toEqual({ inline_keyboard: [app, referral, panel] });
     await boss.del("/api/admin/admins/2002").expect(200);
-    expect(await start(sub)).toEqual({ inline_keyboard: [app] });
+    expect(await start(sub)).toEqual({ inline_keyboard: [app, referral] });
   });
 });

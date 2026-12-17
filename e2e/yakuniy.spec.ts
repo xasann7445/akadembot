@@ -71,7 +71,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   const inviter = await inviterContext.newPage();
   watch(inviter);
   await login(inviter, "yakuniy-taklif");
-  await inviter.goto("/profile");
+  await inviter.goto("/referal");
   const link = await inviter.getByRole("textbox", { name: "Sayt havolasi" }).inputValue();
 
   // Roʻyxatdan oʻtish (referal havolasi orqali): bonus yoʻq, birinchi ish bepul
@@ -143,7 +143,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
   expect(left).toBe(afterEssay + 25_000 - 3000 - 4000);
 
   // Referal: birinchi ish uchun 1 500 va toʻlovning 20% i
-  await inviter.goto("/profile");
+  await inviter.goto("/referal");
   await expect(inviter.getByTestId("invited")).toHaveText("1");
   expect(await balance(inviter)).toBe(1500 + 5000);
 
@@ -189,6 +189,7 @@ test("toʻliq yoʻl: roʻyxatdan oʻtishdan admin dashboardgacha", async ({ page
       ["balans", "/balance"],
       ["yordamchi", "/assistant"],
       ["profil", "/profile"],
+      ["referal", "/referal"],
     ];
     for (const [name, url] of pages) {
       await phone.goto(url!);

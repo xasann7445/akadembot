@@ -10,7 +10,7 @@ async function reward(tx: Tx, inviterId: string, amount: number, key: string, ki
   if (await tx.ledgerEntry.findUnique({ where: { idempotencyKey: key } })) return;
   await tx.user.update({ where: { id: inviterId }, data: { bonusBalance: { increment: amount } } });
   await tx.ledgerEntry.create({ data: { userId: inviterId, type: "REFERRAL", bonusDelta: amount, idempotencyKey: key } });
-  await notify(tx, inviterId, kind, { amount }, "/profile");
+  await notify(tx, inviterId, kind, { amount }, "/referal");
 }
 
 /** Taklif qilingan doʻst birinchi ishini olganda. */

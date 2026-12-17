@@ -10,7 +10,7 @@ import { useMiniApp } from "../mini-app";
 import { HelpPanel } from "../help";
 import { Modal } from "../modal";
 import { usePreferences } from "../preferences";
-import { CATEGORY_NAV, MAIN_NAV, PROFILE_NAV, UTILITY_NAV, isActive, type NavItem } from "./nav";
+import { CATEGORY_NAV, SIDEBAR_NAV, PROFILE_NAV, UTILITY_NAV, isActive, type NavItem } from "./nav";
 
 /** Yon panel va mobil "Yana" oynasi uchun umumiy menyu. */
 export function Menu({ onNavigate }: { onNavigate?: () => void }) {
@@ -57,7 +57,7 @@ export function Menu({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="flex flex-1 flex-col gap-3">
-      <ul className="space-y-1">{MAIN_NAV.map(link)}</ul>
+      <ul className="space-y-1">{SIDEBAR_NAV.map(link)}</ul>
       <ul className="space-y-1 border-t border-line pt-3">{CATEGORY_NAV.map(link)}</ul>
       <ul className="space-y-1 border-t border-line pt-3">
         {PROFILE_NAV.map(link)}

@@ -6,7 +6,7 @@ test("referal havolasi, yordam oynasi va bildirishnomalar", async ({ page, brows
   page.on("pageerror", (e) => errors.push(e.message));
 
   await login(page, "taklif");
-  await page.goto("/profile");
+  await page.goto("/referal");
   const link = await page.getByRole("textbox", { name: "Sayt havolasi" }).inputValue();
   expect(link).toMatch(/\/login\?ref=/);
 
