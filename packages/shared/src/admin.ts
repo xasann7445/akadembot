@@ -133,11 +133,34 @@ export interface AdminAuditDto {
   createdAt: string;
 }
 
+export type AnnouncementStatus = "DRAFT" | "SENDING" | "SENT" | "DELETING" | "DELETED";
+
+export interface AnnouncementProgressDto {
+  total: number;
+  sent: number;
+  failed: number;
+  blocked: number;
+  pending: number;
+  deleted: number;
+  gone: number;
+  undeletable: number;
+  etaSeconds: number | null;
+}
+
 export interface AdminAnnouncementDto {
   id: string;
   title: string;
   body: string;
   createdAt: string;
+  status: AnnouncementStatus;
+  imageUrl: string | null;
+  buttonText: string | null;
+  buttonUrl: string | null;
+  buttonKind: "url" | "webapp" | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  deletedAt: string | null;
+  progress: AnnouncementProgressDto;
 }
 
 export interface Paged<T> {

@@ -122,6 +122,8 @@ model AuthAccount {
   providerUserId String
   username       String?
   email          String?
+  /// Bot xabar yubora olmagan (bloklagan yoki /start bosmagan) vaqti; foydalanuvchi botga yozsa tozalanadi
+  botBlockedAt   DateTime?
   createdAt      DateTime     @default(now())
 
   @@unique([provider, providerUserId])
@@ -392,11 +394,67 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
+enum AnnouncementStatus {
+  DRAFT
+  SENDING
+  SENT
+  DELETING
+  DELETED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  BLOCKED
+  CANCELLED
+  DELETED
+  /// Foydalanuvchi oʻzi oʻchirgan yoki xabar topilmadi: xato emas
+  GONE
+  /// Telegram oʻchirishga ruxsat bermadi (48 soatdan eski)
+  UNDELETABLE
+}
+
 model Announcement {
-  id        String   @id @default(cuid())
-  title     String
-  body      String
-  createdAt DateTime @default(now())
+  id          String             @id @default(cuid())
+  title       String
+  /// Oddiy belgilash: **qalin**, _kursiv_, [matn](https://havola)
+  body        String
+  imageUrl    String?
+  /// Telegram birinchi yuborishdan keyin bergan file_id (keyingilari tez ketadi)
+  photoFileId String?
+  buttonText  String?
+  buttonUrl   String?
+  /// "url" yoki "webapp"
+  buttonKind  String?
+  status      AnnouncementStatus @default(DRAFT)
+  createdById String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime           @default(now())
+
+  deliveries    AnnouncementDelivery[]
+  notifications Notification[]
+
+  @@index([status])
+}
+
+model AnnouncementDelivery {
+  id             String         @id @default(cuid())
+  announcementId String
+  announcement   Announcement   @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  chatId         String
+  messageId      Int?
+  status         DeliveryStatus @default(PENDING)
+  attempts       Int            @default(0)
+  sentAt         DateTime?
+  deletedAt      DateTime?
+  error          String?
+
+  @@unique([announcementId, userId])
+  @@index([announcementId, status])
 }
 
 model Notification {
@@ -407,10 +465,14 @@ model Notification {
   body      String
   /// Bosilganda ochiladigan ichki sahifa
   link      String?
+  /// Eʼlondan kelgan boʻlsa: eʼlon oʻchirilganda shu yerdan ham yoʻqoladi
+  announcementId String?
+  announcement   Announcement? @relation(fields: [announcementId], references: [id], onDelete: SetNull)
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
+  @@index([announcementId])
 }
 
 /// Botga /start bosganlar (referal havolasi roʻyxatdan oʻtishgacha shu yerda turadi)

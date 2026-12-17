@@ -119,6 +119,8 @@ export const ru: Dictionary = {
     template_layouts_incomplete: "Не назначены обязательные типы слайдов (титул, заголовок + пункты, вывод).",
     file_type: "Этот тип файла не принимается.",
     telegram_not_configured: "Telegram ещё не настроен.",
+    bot_not_started: "Сначала нажмите /start в боте: тестовое сообщение придёт в ваш Telegram.",
+    try_later: "Telegram занят, попробуйте чуть позже.",
     job_active: "Работа ещё готовится, удалить нельзя.",
     generation_failed: "При подготовке произошла ошибка.",
     account_taken: "Этот аккаунт привязан к другому пользователю.",

@@ -27,6 +27,8 @@ import { adminGuard, loadAdmin } from "./auth/admin.js";
 import { createRoles } from "./auth/roles.js";
 import { adminPanelRoutes } from "./routes/admin-panel.js";
 import { createBot, type Bot } from "./telegram/bot.js";
+import { createAnnouncements, type Announcements } from "./announcements/service.js";
+import { telegramTransport } from "./announcements/transport.js";
 import { smsRoutes, cardLast4 } from "./routes/sms.js";
 import { tgAccountRoutes } from "./routes/tg-account.js";
 import { createCardReader, type CardReader } from "./telegram/card-reader.js";
@@ -53,6 +55,8 @@ export interface AppOptions {
   bot?: Bot | null;
   /** Karta xabarlarini oʻqiydigan Telegram akkaunt (testlarda soxta) */
   reader?: CardReader;
+  /** Eʼlonlarni botga yuboruvchi/oʻchiruvchi xizmat (testlarda soxta Telegram bilan) */
+  announcements?: Announcements;
 }
 
 /** Telegram oʻquvchi: kelgan xabar SMS bilan bir xil moslashtirish yoʻlidan oʻtadi, natija adminlarga xabar qilinadi. */
@@ -79,6 +83,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const reader = options.reader ?? makeReader(db, env, bot);
   const roles = createRoles(db, env);
+  const announcements = options.announcements ?? createAnnouncements(db, bot ? telegramTransport(bot.telegramCall) : null);
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());
@@ -130,7 +135,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   app.use("/api", templateRoutes(db, env, templates));
   app.use("/api/admin/telegram-account", tgAccountRoutes(db, env, reader));
   app.use("/api/admin", adminPanelRoutes(db, env, roles, bot));
-  app.use("/api/admin", adminRoutes(db, env, onJobCreated, available, bot, roles));
+  app.use("/api/admin", adminRoutes(db, env, onJobCreated, available, bot, roles, announcements));
 
   app.use("/api", () => {
     throw new HttpError(404, "not_found");

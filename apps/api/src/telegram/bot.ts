@@ -395,6 +395,9 @@ Shablonni tanlab, taqdimotni tasdiqlang — shundan keyin .pptx va PDF yuklab ol
   /** /start [ref_ID | login_TOKEN]: referalni eslab qoladi, salomlashadi yoki kirishni boshlaydi. */
   async function handleUpdate(update: Update) {
     if (update.chat_member) return handleChatMember(update.chat_member);
+    // Botga yozgan foydalanuvchiga xabar yuborish yana mumkin (eʼlonlar "bloklagan" deb belgilagan boʻlsa tiklanadi).
+    const writer = update.message?.chat.type === "private" ? update.message.from?.id : undefined;
+    if (writer) void db.authAccount.updateMany({ where: { provider: "TELEGRAM", providerUserId: String(writer), botBlockedAt: { not: null } }, data: { botBlockedAt: null } }).catch(() => {});
     if (await gate(update)) return;
     if (update.callback_query?.data === "sub:check") return handleSubCheck(update.callback_query);
     if (update.callback_query) {
@@ -507,7 +510,7 @@ Sayt: ${url}`}`,
     );
   }
 
-  return { notifyNewAdmin, sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
+  return { telegramCall: call, notifyNewAdmin, sendDocument, sendJob, sendText, handleUpdate, startPolling, afterLoginComplete, setupMenu, subscriptions: subs, logChannel, notifyTopUp: topUps.notifyTopUp, notifySms: topUps.notifySms, notifyAdmins: topUps.toAdmins, afterReview: topUps.afterReview };
 }
 
 export type Bot = NonNullable<ReturnType<typeof createBot>>;

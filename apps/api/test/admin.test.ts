@@ -170,7 +170,9 @@ describe("admin amallari", () => {
     expect(saved).toMatchObject({ code: "YANGI-10", usedCount: 1 });
     await admin.patch(`/api/admin/promos/${saved.id}`, { active: false }).expect(200);
 
-    await admin.post("/api/admin/announcements", { title: "Yangilik", body: "Referat endi tezroq." }).expect(201);
+    // Eʼlon avval qoralama boʻladi, foydalanuvchilarga "yuborish" bosilgandan keyin boradi.
+    const announcementId = (await admin.post("/api/admin/announcements", { title: "Yangilik", body: "Referat endi tezroq." }).expect(201)).body.id;
+    await admin.post(`/api/admin/announcements/${announcementId}/send`).expect(200);
     await user.post("/api/support", { text: "Salom, savol bor" }).expect(201);
     expect((await admin.get("/api/admin/support")).body[0]).toMatchObject({ userId: user.id, unread: 1 });
     expect((await admin.get(`/api/admin/support/${user.id}`)).body.messages).toHaveLength(1);
@@ -179,6 +181,6 @@ describe("admin amallari", () => {
     const titles = (await user.get("/api/notifications")).body.map((n: { title: string }) => n.title);
     expect(titles).toContain("Yangilik");
     expect(titles).toContain("Yordam xizmati javob berdi");
-    expect(await db.auditLog.count()).toBe(5);
+    expect(await db.auditLog.count()).toBe(6);
   });
 });

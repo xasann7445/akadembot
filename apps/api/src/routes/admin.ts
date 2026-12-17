@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Prisma } from "@prisma/client";
+import { Prisma, type Announcement } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import {
@@ -28,6 +28,8 @@ import {
 } from "@akadembot/shared";
 import { getDisabledKinds, setDisabledKinds } from "../templates/slide-types.js";
 import { audit } from "../admin/audit.js";
+import type { Announcements } from "../announcements/service.js";
+import { CAPTION_LIMIT, TEXT_LIMIT, compose, isHttps } from "../announcements/markup.js";
 import { inputPriceUsd } from "../ai/cost.js";
 import { baseSystemPrompt } from "../ai/prompts.js";
 import { adminStats } from "../admin/stats.js";
@@ -69,7 +71,18 @@ const promoBody = z
   })
   .refine((p) => p.kind === "AMOUNT" || p.amount <= 100);
 const textBody = z.object({ text: z.string().trim().min(2).max(2000) });
-const announcementBody = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(3).max(1000) });
+const announcementBody = z
+  .object({
+    title: z.string().trim().min(3).max(120),
+    body: z.string().trim().min(3).max(3900),
+    imageUrl: z.string().trim().max(500).url().refine(isHttps).nullish().transform((v) => v || null),
+    buttonText: z.string().trim().min(1).max(64).nullish().transform((v) => v || null),
+    buttonUrl: z.string().trim().max(500).url().refine(isHttps).nullish().transform((v) => v || null),
+    buttonKind: z.enum(["url", "webapp"]).nullish().transform((v) => v ?? null),
+  })
+  .refine((v) => Boolean(v.buttonText) === Boolean(v.buttonUrl), { message: "button_incomplete" })
+  .refine((v) => compose(v.title, v.body).plain.length <= (v.imageUrl ? CAPTION_LIMIT : TEXT_LIMIT), { message: "text_too_long" })
+  .transform((v) => (v.buttonText ? { ...v, buttonKind: v.buttonKind ?? "url" } : { ...v, buttonKind: null }));
 
 /** Notoʻgʻri qiymat narx formulasini buzmasligi uchun chegaralar. */
 const LIMITS: Partial<Record<SettingKey, [number, number]>> = {
@@ -102,7 +115,7 @@ const toUser = (u: Prisma.UserGetPayload<{ include: typeof userInclude }>): Admi
 const paged = <T, R>(rows: T[], map: (row: T) => R): Paged<R> => ({ items: rows.slice(0, PAGE).map(map), more: rows.length > PAGE });
 
 /** adminGuard app.ts da ulanadi: bu yerga faqat shu boʻlimga ruxsati bor admin yetib keladi. */
-export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean, bot: Bot | null, roles: Roles) {
+export function adminRoutes(db: Db, env: Env, onJobCreated: () => void, available: boolean, bot: Bot | null, roles: Roles, announcements: Announcements | null = null) {
   const router = Router();
   const storage = createStorage(env.FILES_DIR);
 
@@ -458,23 +471,79 @@ ${text.body}`).catch(() => {});
   });
 
   // ---------- Eʼlonlar ----------
+  const ann = () => {
+    if (!announcements) throw new HttpError(503, "telegram_not_configured");
+    return announcements;
+  };
+  const toAnnouncementDto = async (a: Announcement): Promise<AdminAnnouncementDto> => ({
+    id: a.id,
+    title: a.title,
+    body: a.body,
+    createdAt: a.createdAt.toISOString(),
+    status: a.status,
+    imageUrl: a.imageUrl,
+    buttonText: a.buttonText,
+    buttonUrl: a.buttonUrl,
+    buttonKind: a.buttonKind === "webapp" ? "webapp" : a.buttonKind === "url" ? "url" : null,
+    startedAt: a.startedAt?.toISOString() ?? null,
+    finishedAt: a.finishedAt?.toISOString() ?? null,
+    deletedAt: a.deletedAt?.toISOString() ?? null,
+    progress: await announcements!.progress(a.id),
+  });
+  const announcementId = (raw: unknown) => parse(id, raw);
+
   router.get("/announcements", async (_req, res) => {
     const rows = await db.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 30 });
-    const body: AdminAnnouncementDto[] = rows.map((a) => ({ id: a.id, title: a.title, body: a.body, createdAt: a.createdAt.toISOString() }));
-    res.json(body);
+    res.json(await Promise.all(rows.map(toAnnouncementDto)));
   });
 
+  /** Yangi eʼlon qoralama boʻlib saqlanadi; yuborish alohida (sinovdan keyin) bosiladi. */
   router.post("/announcements", async (req, res) => {
     const input = parse(announcementBody, req.body);
-    await db.$transaction(async (tx) => {
-      const announcement = await tx.announcement.create({ data: input });
-      const users = await tx.user.findMany({ where: { blockedAt: null }, select: { id: true } });
-      for (let i = 0; i < users.length; i += 1000) {
-        await tx.notification.createMany({ data: users.slice(i, i + 1000).map((u) => ({ userId: u.id, ...input })) });
-      }
-      await audit(tx, req.user!.id, "announcement.create", announcement.id, { title: input.title, recipients: users.length });
+    const created = await db.$transaction(async (tx) => {
+      const row = await tx.announcement.create({ data: { ...input, createdById: req.user!.id } });
+      await audit(tx, req.user!.id, "announcement.create", row.id, { title: input.title, image: Boolean(input.imageUrl), button: Boolean(input.buttonText) });
+      return row;
     });
-    res.status(201).json({ ok: true });
+    res.status(201).json({ ok: true, id: created.id });
+  });
+
+  router.get("/announcements/:id/audience", async (req, res) => {
+    const found = await db.announcement.findUnique({ where: { id: announcementId(req.params.id) }, select: { id: true } });
+    if (!found) throw new HttpError(404, "not_found");
+    res.json({ recipients: await ann().audienceCount(), inApp: await db.user.count({ where: { blockedAt: null } }) });
+  });
+
+  /** Sinov: xabar faqat shu adminning oʻz Telegramiga boradi (bazaga yetkazish yozuvi yozilmaydi). */
+  router.post("/announcements/:id/test", async (req, res) => {
+    const service = ann();
+    const row = await db.announcement.findUnique({ where: { id: announcementId(req.params.id) } });
+    if (!row || row.status === "DELETED") throw new HttpError(404, "not_found");
+    const account = await db.authAccount.findFirst({ where: { userId: req.user!.id, provider: "TELEGRAM" } });
+    if (!account) throw new HttpError(409, "telegram_not_linked");
+    const out = await service.transport!.send(account.providerUserId, row);
+    await audit(db, req.user!.id, "announcement.test", row.id, { result: out.kind });
+    if (out.kind === "sent") return void res.json({ ok: true });
+    if (out.kind === "blocked") throw new HttpError(409, "bot_not_started");
+    if (out.kind === "retry") throw new HttpError(429, "try_later");
+    throw new HttpError(502, "telegram_failed");
+  });
+
+  router.post("/announcements/:id/send", async (req, res) => {
+    const service = ann();
+    const row = await db.announcement.findUnique({ where: { id: announcementId(req.params.id) }, select: { id: true } });
+    if (!row) throw new HttpError(404, "not_found");
+    const result = await service.startSend(row.id, req.user!.id);
+    if (result.started) await audit(db, req.user!.id, "announcement.send", row.id, { recipients: result.recipients });
+    res.json({ ok: true, started: result.started, recipients: result.recipients });
+  });
+
+  router.post("/announcements/:id/delete", async (req, res) => {
+    const row = await db.announcement.findUnique({ where: { id: announcementId(req.params.id) }, select: { id: true } });
+    if (!row) throw new HttpError(404, "not_found");
+    const result = await ann().startDelete(row.id);
+    if (result.started) await audit(db, req.user!.id, "announcement.delete", row.id);
+    res.json({ ok: true, started: result.started });
   });
 
   // ---------- Yordam xabarlari ----------

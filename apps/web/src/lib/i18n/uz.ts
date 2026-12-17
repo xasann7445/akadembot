@@ -118,6 +118,8 @@ export const uz = {
     template_layouts_incomplete: "Majburiy slayd turlari (titul, sarlavha + bandlar, xulosa) biriktirilmagan.",
     file_type: "Bu turdagi fayl qabul qilinmaydi.",
     telegram_not_configured: "Telegram hali sozlanmagan.",
+    bot_not_started: "Avval botga /start bosing: sinov xabari sizning Telegramingizga boradi.",
+    try_later: "Telegram band, bir ozdan keyin qayta urinib koʻring.",
     job_active: "Ish hali tayyorlanmoqda, uni oʻchirib boʻlmaydi.",
     generation_failed: "Tayyorlashda xato boʻldi.",
     account_taken: "Bu hisob boshqa foydalanuvchiga bogʻlangan.",

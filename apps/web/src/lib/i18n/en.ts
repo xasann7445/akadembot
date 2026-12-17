@@ -119,6 +119,8 @@ export const en: Dictionary = {
     template_layouts_incomplete: "Required slide types (title, heading + bullets, conclusion) are not assigned.",
     file_type: "This file type is not accepted.",
     telegram_not_configured: "Telegram is not configured yet.",
+    bot_not_started: "Press /start in the bot first: the test message goes to your Telegram.",
+    try_later: "Telegram is busy, please try again shortly.",
     job_active: "This work is still being prepared and cannot be deleted.",
     generation_failed: "Something went wrong while preparing it.",
     account_taken: "That account is linked to another user.",

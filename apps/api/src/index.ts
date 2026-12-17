@@ -8,6 +8,8 @@ import { createTemplates } from "./templates/service.js";
 import { expireStale } from "./billing/sms-payments.js";
 import { createBot } from "./telegram/bot.js";
 import { applyCard } from "./billing/card.js";
+import { createAnnouncements } from "./announcements/service.js";
+import { telegramTransport } from "./announcements/transport.js";
 
 const env = loadEnv();
 const ai = createProvider(env);
@@ -27,6 +29,9 @@ if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 // Karta xabarlarini oʻqiydigan Telegram akkaunt (admin paneldan ulangan boʻlsa) tinglashni boshlaydi.
 const reader = makeReader(prisma, env, bot);
 void reader.start().catch((e: Error) => console.error("tg reader:", e.name));
+// Eʼlonlarni botdan yuborish/oʻchirish (fon ishchisi); qayta ishga tushsa qolgan joyidan davom etadi.
+const announcements = createAnnouncements(prisma, bot ? telegramTransport(bot.telegramCall) : null);
+announcements.start();
 const worker = env.WORKER_ENABLED
   ? startWorker({
       db: prisma,
@@ -41,6 +46,6 @@ const worker = env.WORKER_ENABLED
     })
   : null;
 
-createApp(prisma, env, { ai, bot, reader, onJobCreated: () => worker?.wake() }).listen(env.PORT, host, () => {
+createApp(prisma, env, { ai, bot, reader, announcements, onJobCreated: () => worker?.wake() }).listen(env.PORT, host, () => {
   console.log(`API: http://localhost:${env.PORT} (${env.NODE_ENV}, AI: ${ai.id})`);
 });

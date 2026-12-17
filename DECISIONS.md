@@ -268,3 +268,18 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Fayllarim** → qidiruv va tur filtri brauzerda (yuklangan roʻyxat ichida). → API oʻzgarmasin.
 - **Tanishtiruv (3–4 qadam)** → `Onboarding` oynasi, bir marta (`localStorage ab.onboarded`), oʻtkazib yuborsa boʻladi; "birinchi ish bepul" qadami faqat huquqi borlarga. Avtomatlashtirilgan brauzerda (`navigator.webdriver`) oʻzi chiqmaydi (e2e testlarni bloklamasligi uchun), `?tanishuv=1` bilan majburan ochiladi. → Server tomoni oʻzgarmaydi.
 - **E2E da topup yiqilishi** → `pre-ux-redesign` tegida ham toʻliq yurishda xuddi shu 4 ta topup testi yiqiladi (yakka oʻzi oʻtadi): oldingi testlardan qolgan holat. Men tegmadim.
+
+## 2026-12-17 — Eʼlonlarni botga ulash
+
+- **Eʼlon avval qoralama** → `POST /admin/announcements` endi hech kimga yubormaydi; "Hammaga yuborish" alohida (`/:id/send`). Oldin yaratish bilan darrov ilovaga ketardi. → Topshiriq: sinovdan keyin tasdiq bilan yuborish. Eski `admin.test` yangi oqimga moslandi. Eski eʼlonlar migratsiyada `SENT` deb belgilandi.
+- **Matn belgilash** → HTML emas, oddiy belgilar: `**qalin**`, `_kursiv_`, `[matn](https://…)`. Server hammasini escape qilib, soʻng Telegram HTML ga oʻgiradi. → Admin kiritgan HTML orqali begona teg/havola kirmasligi uchun.
+- **Rasm** → faqat https havola (yuklash yoʻq). Telegram birinchi yuborishdan keyingi `file_id` ni saqlab, keyingilarga shuni beradi. → Yangi fayl saqlash qatlami qoʻshmaslik uchun. Rasm bilan matn 1024 belgidan oshmaydi (belgisiz uzunlik), rasmsiz 4096.
+- **Tugma** → matn + https havola, turi `url` yoki `webapp`.
+- **Tezlik** → soniyasiga 20 xabar (`DEFAULT_RATE`), bitta ishchi (umumiy chegara). 429 da `retry_after` kutiladi, xabar PENDING qoladi. 403 va "chat not found" → BLOCKED va `AuthAccount.botBlockedAt` (qayta urinilmaydi, keyingi eʼlonlarga kirmaydi; foydalanuvchi botga yozsa tozalanadi). Boshqa 4xx → darrov FAILED; tarmoq xatosi → 3 urinishdan keyin FAILED.
+- **Botga hech yozmaganlar** ham Telegram 403 beradi: ular "botni bloklagan" hisobida chiqadi (ikkisini ajratib boʻlmaydi).
+- **Takrorlanmaslik** → `AnnouncementDelivery(announcementId, userId)` unikal; ommaviy yaratish `skipDuplicates`. Resume: holat bazada (SENDING/DELETING + PENDING qatorlar), ishchi server ishga tushganda va har 30 soniyada qaraydi. Chekka holat: xabar Telegramga ketib, bazaga yozishdan oldin server oʻchsa, shu bitta xabar qayta yuborilishi mumkin (at-least-once).
+- **Auditoriya** → Telegram hisobi bor, `User.blockedAt` boʻsh, `botBlockedAt` boʻsh. Majburiy obuna tekshirilmaydi (bu xabar, ilova emas). Ilova ichidagi bildirishnoma bloklanmagan hamma foydalanuvchiga.
+- **Oʻchirish** → ilovadagi bildirishnomalar darrov oʻchadi (`Notification.announcementId`); chatlardagilar fonda `deleteMessage`. Topilmadi/403 → GONE (xato emas). 48 soatdan eski (yoki Telegram "can't be deleted" desa) → UNDELETABLE, soʻrov yuborilmaydi. Admin panelda "X ta xabarni Telegram oʻchirishga ruxsat bermadi…" va eski eʼlonda oldindan ogohlantirish. Takroriy bosish zarar qilmaydi.
+- **Ruxsat** → yangi ruxsat qoʻshilmadi: `announcements` ruxsati allaqachon bor (`SECTIONS`), asosiy adminda doim bor. Sinov yuborish: faqat soʻrov bergan adminning Telegramiga, yetkazish yozuvi yozilmaydi.
+- **Migratsiya** → `20261226100000_announcement_bot`: faqat ustun/jadval/enum qoʻshadi; hech narsa oʻchirilmaydi.
+- **Testlar** → haqiqiy Telegramga chiqilmaydi: API testlarda soxta transport va soxta soat; e2e da `TELEGRAM_API_URL` dagi soxta server (4299). Productionda ommaviy yuborish sinalmadi.
