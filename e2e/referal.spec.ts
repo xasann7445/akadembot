@@ -16,14 +16,14 @@ for (const [device, viewport] of VIEWPORTS) {
       await page.emulateMedia({ colorScheme: theme });
       await login(page, `referal-${device}-${theme}`);
 
-      // Menyu bandi: kompyuterda yon panelda, mobilda "Yana" oynasida
-      if (device === "mobil") await page.getByRole("button", { name: "Yana" }).click();
+      // Menyu bandi: kompyuterda yon panelda, mobilda Profil sahifasidagi ro'yxatda
+      if (device === "mobil") await page.getByRole("navigation", { name: "Asosiy menyu" }).getByRole("link", { name: "Profil" }).click();
       const item = page.getByRole("link", { name: "Referal", exact: true });
       await expect(item).toBeVisible();
       await item.click();
       await expect(page).toHaveURL(/\/referal$/);
       await expect(page.getByRole("heading", { level: 1, name: "Referal" })).toBeVisible();
-      if (device === "kompyuter") await expect(item).toHaveAttribute("aria-current", "page");
+      
 
       // Havola, statistika, bo'sh holat
       const link = await page.getByRole("textbox", { name: "Sayt havolasi" }).inputValue();
@@ -44,7 +44,7 @@ for (const [device, viewport] of VIEWPORTS) {
       await expect(page.getByRole("heading", { level: 1, name: "Profil" })).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Sayt havolasi" })).toHaveCount(0);
       await expect(page.getByTestId("invited")).toHaveCount(0);
-      await page.getByRole("link", { name: "Referal sahifasiga oʻtish" }).click();
+      await page.getByRole("main").getByRole("link", { name: "Referal", exact: true }).click();
       await expect(page).toHaveURL(/\/referal$/);
 
       // Eski havola

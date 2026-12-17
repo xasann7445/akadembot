@@ -5,6 +5,9 @@ import { LOCALES, THEMES, type Locale, type PublicConfigDto } from "@akadembot/s
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
 import Link from "next/link";
+import { Bell, ChevronRight, CircleHelp, Sparkles, Users } from "lucide-react";
+import { HelpPanel } from "@/components/help";
+import { Modal } from "@/components/modal";
 import { Avatar } from "@/components/shell/avatar";
 import { useMiniApp } from "@/components/mini-app";
 import { TelegramLogin } from "@/components/telegram-login";
@@ -19,6 +22,7 @@ export default function ProfilePage() {
   const { t, locale, theme } = usePreferences();
   const [config, setConfig] = useState<PublicConfigDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     api<PublicConfigDto>("/auth/config").then(setConfig, () => {});
@@ -38,6 +42,29 @@ export default function ProfilePage() {
         <Avatar name={me.name} url={me.avatarUrl} className="size-14" />
         <p className="min-w-0 break-words text-lg font-bold">{me.name}</p>
       </div>
+
+      <nav aria-label={t.ux.moreText} className="card divide-y divide-line">
+        {[
+          { href: "/referal", label: t.nav.referral, icon: Users },
+          { href: "/assistant", label: t.ux.aiName, icon: Sparkles },
+          { href: "/notifications", label: t.nav.notifications, icon: Bell, badge: me.unreadNotifications },
+        ].map(({ href, label, icon: Icon, badge }) => (
+          <Link key={href} href={href} className="flex min-h-14 items-center gap-3 px-4 text-base font-medium hover:bg-surface-2">
+            <Icon className="size-5 text-brand" aria-hidden="true" />
+            <span className="flex-1">{label}</span>
+            {badge ? <span className="rounded-full bg-brand px-2 text-sm text-on-brand">{badge}</span> : null}
+            <ChevronRight className="size-5 text-muted" aria-hidden="true" />
+          </Link>
+        ))}
+        <button type="button" onClick={() => setHelp(true)} className="flex min-h-14 w-full items-center gap-3 px-4 text-left text-base font-medium hover:bg-surface-2">
+          <CircleHelp className="size-5 text-brand" aria-hidden="true" />
+          <span className="flex-1">{t.nav.help}</span>
+          <ChevronRight className="size-5 text-muted" aria-hidden="true" />
+        </button>
+      </nav>
+      <Modal open={help} title={t.social.help} onClose={() => setHelp(false)}>
+        {help && <HelpPanel />}
+      </Modal>
 
       <section className="card p-5">
         <h2 className="mb-3 font-semibold">{t.profile.language}</h2>
@@ -92,9 +119,6 @@ export default function ProfilePage() {
         )}
       </section>
 
-      <Link href="/referal" className="block text-sm text-brand underline">
-        {t.social.refGoto}
-      </Link>
 
       {!miniApp && (
         <div className="flex flex-col gap-2 sm:flex-row">

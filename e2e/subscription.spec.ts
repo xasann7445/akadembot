@@ -74,7 +74,7 @@ async function openMiniApp(page: Page, id: number) {
 
 async function flow(page: Page, id: number, name: string) {
   const screen = page.getByTestId("subscription-screen");
-  const home = page.getByRole("heading", { level: 1, name: "Xizmatlar" });
+  const home = page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" });
 
   // 1) Obunasiz: ilova oʻrniga blok ekrani, API ham yopiq
   members.delete(id);

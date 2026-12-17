@@ -4,6 +4,7 @@ import { tasks } from "./tasks";
 import { topup } from "./topup";
 import { assistant } from "./assistant";
 import { social } from "./social";
+import { ux } from "./ux";
 
 export const en: Dictionary = {
   wizard: wizard.en,
@@ -11,12 +12,14 @@ export const en: Dictionary = {
   topup: topup.en,
   assistant: assistant.en,
   social: social.en,
+  ux: ux.en,
   nav: {
     home: "Home",
     assistant: "AI assistant",
-    tasks: "My tasks",
+    tasks: "My files",
     balance: "Balance",
     referral: "Referrals",
+    create: "Create",
     presentations: "Presentations",
     documents: "Documents",
     tests: "Tests",

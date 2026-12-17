@@ -24,7 +24,7 @@ export async function login(page: Page, as?: string) {
     await page.goto("/login");
     await page.getByRole("button", { name: /Test kirish/ }).click();
   }
-  await expect(page.getByRole("heading", { level: 1, name: "Xizmatlar" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" })).toBeVisible();
 }
 
 export const next = (page: Page) => page.getByRole("button", { name: "Davom etish", exact: true }).click();

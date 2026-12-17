@@ -4,6 +4,7 @@ import { tasks } from "./tasks";
 import { topup } from "./topup";
 import { assistant } from "./assistant";
 import { social } from "./social";
+import { ux } from "./ux";
 
 export const ru: Dictionary = {
   wizard: wizard.ru,
@@ -11,12 +12,14 @@ export const ru: Dictionary = {
   topup: topup.ru,
   assistant: assistant.ru,
   social: social.ru,
+  ux: ux.ru,
   nav: {
     home: "Главная",
     assistant: "AI-помощник",
-    tasks: "Мои задания",
+    tasks: "Мои файлы",
     balance: "Баланс",
     referral: "Рефералы",
+    create: "Создать",
     presentations: "Презентации",
     documents: "Документы",
     tests: "Тесты",

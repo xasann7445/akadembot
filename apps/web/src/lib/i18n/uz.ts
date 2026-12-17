@@ -3,6 +3,7 @@ import { tasks } from "./tasks";
 import { topup } from "./topup";
 import { assistant } from "./assistant";
 import { social } from "./social";
+import { ux } from "./ux";
 
 export const uz = {
   wizard: wizard.uz,
@@ -10,12 +11,14 @@ export const uz = {
   topup: topup.uz,
   assistant: assistant.uz,
   social: social.uz,
+  ux: ux.uz,
   nav: {
     home: "Asosiy",
     assistant: "AI yordamchi",
-    tasks: "Vazifalarim",
+    tasks: "Fayllarim",
     balance: "Balans",
     referral: "Referal",
+    create: "Yaratish",
     presentations: "Taqdimotlar",
     documents: "Hujjatlar",
     tests: "Testlar",
@@ -140,7 +143,7 @@ export const uz = {
   },
   categories: { presentations: "Taqdimotlar", documents: "Hujjatlar", tests: "Testlar" },
   services: {
-    presentation: { name: "Taqdimot", text: "Reja, slayd matni va rasmlar bilan PPTX" },
+    presentation: { name: "Taqdimot", text: "Slaydlar, matn va rasmlar bilan tayyor taqdimot (PowerPoint)" },
     essay: { name: "Insho", text: "Maktab, OTM yoki IELTS uslubida" },
     referat: { name: "Referat", text: "Titul, mundarija va adabiyotlar bilan" },
     independent: { name: "Mustaqil ish", text: "Talabalar uchun tayyor tuzilma" },

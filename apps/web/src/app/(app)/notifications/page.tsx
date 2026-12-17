@@ -6,7 +6,7 @@ import { Bell } from "lucide-react";
 import type { NotificationDto } from "@akadembot/shared";
 import { useAuth } from "@/components/auth";
 import { usePreferences } from "@/components/preferences";
-import { EmptyState, LoadError, PageTitle, SkeletonList } from "@/components/ui";
+import { BackLink, EmptyState, LoadError, PageTitle, SkeletonList } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 
@@ -26,6 +26,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="max-w-2xl">
+      <BackLink href="/profile" />
       <PageTitle>{t.nav.notifications}</PageTitle>
       {failed && <LoadError onRetry={() => void reload()} />}
       {!data && !failed && <SkeletonList rows={3} />}

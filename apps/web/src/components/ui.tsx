@@ -1,6 +1,7 @@
 "use client";
 
-import { Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Hourglass, LoaderCircle, type LucideIcon } from "lucide-react";
 import { useMiniApp } from "./mini-app";
 import { usePreferences } from "./preferences";
 
@@ -63,6 +64,24 @@ export function EmptyState({ icon: Icon, text, children }: { icon: LucideIcon; t
       <p className="max-w-md text-muted">{text}</p>
       {children && <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>}
     </div>
+  );
+}
+
+/** "Orqaga" tugmasi: ichki sahifalarda (Mini Appda Telegramning oʻz tugmasi bor). */
+export function BackLink({ href }: { href?: string }) {
+  const router = useRouter();
+  const { t } = usePreferences();
+  const { active } = useMiniApp();
+  if (active) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => (window.history.length > 1 ? router.back() : router.push(href ?? "/"))}
+      className="-ml-2 mb-2 inline-flex min-h-12 items-center gap-1.5 rounded-xl px-2 text-base font-medium text-muted hover:text-text"
+    >
+      <ArrowLeft className="size-5" aria-hidden="true" />
+      {t.ux.back}
+    </button>
   );
 }
 
