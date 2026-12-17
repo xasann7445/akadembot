@@ -27,6 +27,7 @@ import { adminGuard, loadAdmin } from "./auth/admin.js";
 import { createRoles } from "./auth/roles.js";
 import { adminPanelRoutes } from "./routes/admin-panel.js";
 import { createBot, type Bot } from "./telegram/bot.js";
+import { createStorage } from "./files/storage.js";
 import { createAnnouncements, type Announcements } from "./announcements/service.js";
 import { telegramTransport } from "./announcements/transport.js";
 import { smsRoutes, cardLast4 } from "./routes/sms.js";
@@ -83,7 +84,7 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   const bot = options.bot === undefined ? createBot(db, env) : options.bot;
   const reader = options.reader ?? makeReader(db, env, bot);
   const roles = createRoles(db, env);
-  const announcements = options.announcements ?? createAnnouncements(db, bot ? telegramTransport(bot.telegramCall) : null);
+  const announcements = options.announcements ?? createAnnouncements(db, bot ? telegramTransport(bot.telegramCall) : null, { storage: createStorage(env.FILES_DIR) });
   const app = express();
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(helmet());

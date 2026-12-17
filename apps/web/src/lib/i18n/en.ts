@@ -121,6 +121,7 @@ export const en: Dictionary = {
     telegram_not_configured: "Telegram is not configured yet.",
     bot_not_started: "Press /start in the bot first: the test message goes to your Telegram.",
     try_later: "Telegram is busy, please try again shortly.",
+    image_type: "The image must be JPG, PNG or WebP.",
     job_active: "This work is still being prepared and cannot be deleted.",
     generation_failed: "Something went wrong while preparing it.",
     account_taken: "That account is linked to another user.",

@@ -1,9 +1,13 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { compose, toPlain, toTelegramHtml } from "../src/announcements/markup.js";
 import { createAnnouncements, DELETE_WINDOW_MS, type Clock } from "../src/announcements/service.js";
 import { telegramTransport, type RemoveOutcome, type SendOutcome, type TgCall, type Transport } from "../src/announcements/transport.js";
+import { createStorage } from "../src/files/storage.js";
 import { createBot } from "../src/telegram/bot.js";
 import { signInitData } from "./helpers-webapp.js";
 import { db, resetDb, testEnv, WEB } from "./helpers.js";
@@ -27,14 +31,16 @@ function fakeTransport(clock: { at(): number }) {
   const sendRules = new Map<string, SendOutcome[]>();
   const removeRules = new Map<number, RemoveOutcome>();
   const attempts = new Map<string, number>();
+  const images: boolean[] = [];
   const transport: Transport = {
-    async send(chatId) {
+    async send(chatId, _a, image) {
+      images.push(Boolean(image));
       attempts.set(chatId, (attempts.get(chatId) ?? 0) + 1);
       const rule = sendRules.get(chatId)?.shift();
       if (rule) return rule;
       const messageId = next++;
       sent.push({ chatId, at: clock.at(), messageId });
-      return { kind: "sent", messageId };
+      return { kind: "sent", messageId, fileId: image ? "FILE-1" : undefined };
     },
     async remove(chatId, messageId) {
       const rule = removeRules.get(messageId);
@@ -47,7 +53,7 @@ function fakeTransport(clock: { at(): number }) {
       return { kind: "deleted" };
     },
   };
-  return { transport, sent, removed, attempts, onSend: (chat: string, ...r: SendOutcome[]) => sendRules.set(chat, r), onRemove: (id: number, r: RemoveOutcome) => removeRules.set(id, r) };
+  return { transport, sent, removed, attempts, images, onSend: (chat: string, ...r: SendOutcome[]) => sendRules.set(chat, r), onRemove: (id: number, r: RemoveOutcome) => removeRules.set(id, r) };
 }
 
 async function seedUsers(n: number, { telegram = true, blocked = false }: { telegram?: boolean; blocked?: boolean } = {}) {
@@ -439,5 +445,118 @@ describe("admin API", () => {
     await bot.handleUpdate({ update_id: 1, message: { message_id: 1, date: 0, text: "salom", chat: { id: Number(account.providerUserId), type: "private" }, from: { id: Number(account.providerUserId), first_name: "U" } } } as never);
     await new Promise((r) => setTimeout(r, 100));
     expect((await db.authAccount.findUniqueOrThrow({ where: { id: account.id } })).botBlockedAt).toBeNull();
+  });
+
+  describe("yuklangan rasm", () => {
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const dir = mkdtempSync(path.join(tmpdir(), "akadem-ann-"));
+    const fileEnv = testEnv({ TELEGRAM_BOT_TOKEN: TOKEN, TELEGRAM_BOT_USERNAME: "akadem_test_bot", ADMIN_TELEGRAM_IDS: "1001", WEB_URL: WEB, FILES_DIR: dir });
+
+    async function openWith(person: { id: number; first_name: string }, svc: ReturnType<typeof createAnnouncements>) {
+      const bot = createBot(db, fileEnv, (async () => Response.json({ ok: true, result: { message_id: 1 } })) as typeof fetch)!;
+      const app = createApp(db, fileEnv, { bot, announcements: svc });
+      const { token } = (await request(app).post("/api/auth/telegram/webapp").set("origin", WEB).send({ initData: signInitData(TOKEN, person) }).expect(200)).body;
+      const auth = (r: request.Test) => r.set("origin", WEB).set("authorization", `Bearer ${token}`);
+      return {
+        id: (await db.authAccount.findFirstOrThrow({ where: { providerUserId: String(person.id) } })).userId,
+        get: (u: string) => auth(request(app).get(u)),
+        post: (u: string, b: object = {}) => auth(request(app).post(u)).send(b),
+        upload: (data: Buffer, name: string) => auth(request(app).post("/api/admin/announcements/image")).attach("file", data, name),
+      };
+    }
+    const setupWith = () => {
+      const t = fakeClock();
+      const tg = fakeTransport(t);
+      return { t, tg, svc: createAnnouncements(db, tg.transport, { clock: t.clock, autoRun: false, storage: createStorage(dir) }) };
+    };
+
+    it("jpg/png/webp qabul qilinadi, saqlanadi, koʻrish mumkin; boshqasi va 5 MB dan kattasi rad etiladi", async () => {
+      const { svc } = setupWith();
+      const boss = await openWith(owner, svc);
+      const up = await boss.upload(PNG, "rasm.png").expect(201);
+      expect(up.body.imageFile).toMatch(/^announcements\/[a-f0-9]{24}\.png$/);
+      expect(await createStorage(dir).read(up.body.imageFile)).toEqual(PNG);
+      const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100)]);
+      await boss.upload(jpg, "a.jpeg").expect(201);
+      const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBP"), Buffer.alloc(20)]);
+      await boss.upload(webp, "a.webp").expect(201);
+      // boshqa tur, kengaytmasi yolgʻon fayl, SVG, GIF
+      expect((await boss.upload(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"), "a.svg").expect(400)).body.error).toBe("image_type");
+      await boss.upload(Buffer.from("GIF89a....."), "a.gif").expect(400);
+      await boss.upload(Buffer.from("matn, rasm emas"), "a.png").expect(400);
+      // 5 MB dan katta
+      await boss.upload(Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]), "katta.png").expect(413);
+
+      const id = (await boss.post("/api/admin/announcements", { title: "Rasmli", body: "Matn", imageFile: up.body.imageFile }).expect(201)).body.id as string;
+      const view = await boss.get(`/api/admin/announcements/${id}/image`).expect(200);
+      expect(view.headers["content-type"]).toBe("image/png");
+      expect(view.body).toEqual(PNG);
+      expect((await boss.get("/api/admin/announcements").expect(200)).body[0]).toMatchObject({ id, imageUploaded: true });
+    });
+
+    it("notoʻgʻri yoki begona yoʻl rad etiladi; ruxsatsiz admin yuklay/koʻra olmaydi", async () => {
+      const { svc } = setupWith();
+      const boss = await openWith(owner, svc);
+      const helper = await openWith(sub, svc);
+      for (const imageFile of ["../secret.png", "announcements/../../x.png", "announcements/yoq.png", "announcements/" + "a".repeat(24) + ".png"]) {
+        await boss.post("/api/admin/announcements", { title: "Salom", body: "Matn", imageFile }).expect(400);
+      }
+      await helper.upload(PNG, "a.png").expect(403);
+      await boss.post("/api/admin/admins", { userId: helper.id, permissions: ["stats"] }).expect(201);
+      await helper.upload(PNG, "a.png").expect(403);
+      const up = await boss.upload(PNG, "a.png").expect(201);
+      const id = (await boss.post("/api/admin/announcements", { title: "Rasmli", body: "Matn", imageFile: up.body.imageFile }).expect(201)).body.id as string;
+      await helper.get(`/api/admin/announcements/${id}/image`).expect(403);
+      // rasm bilan matn 1024 belgidan oshmasin
+      await boss.post("/api/admin/announcements", { title: "Salom", body: "a".repeat(1100), imageFile: up.body.imageFile }).expect(400);
+    });
+
+    it("sinov ham, ommaviy yuborish ham rasm baytlarini beradi; file_id saqlangach keyingilariga yuklanmaydi", async () => {
+      const { svc, tg } = setupWith();
+      const boss = await openWith(owner, svc);
+      await seedUsers(3);
+      const up = await boss.upload(PNG, "a.png").expect(201);
+      const id = (await boss.post("/api/admin/announcements", { title: "Rasmli", body: "Matn", imageFile: up.body.imageFile }).expect(201)).body.id as string;
+
+      await boss.post(`/api/admin/announcements/${id}/test`).expect(200);
+      expect(tg.images).toEqual([true]);
+      expect((await db.announcement.findUniqueOrThrow({ where: { id } })).photoFileId).toBe("FILE-1");
+
+      await boss.post(`/api/admin/announcements/${id}/send`).expect(200);
+      await svc.drain();
+      // file_id bor: baytlar qayta yuborilmaydi
+      expect(tg.images.slice(1).every((v) => v === false)).toBe(true);
+      expect(await svc.progress(id)).toMatchObject({ sent: 4, failed: 0 });
+    });
+
+    it("file_id hali yoʻq: birinchi paket baytlarni oladi, keyingi paketlar file_id bilan ketadi", async () => {
+      await seedUsers(5);
+      const t = fakeClock();
+      const tg = fakeTransport(t);
+      const store = createStorage(dir);
+      const svc = createAnnouncements(db, tg.transport, { ratePerSec: 2, clock: t.clock, autoRun: false, storage: store });
+      const imageFile = await store.save("announcements", "png", PNG);
+      const a = await draft({ imageFile });
+      await svc.startSend(a.id, "admin");
+      await svc.drain();
+      expect(tg.images).toEqual([true, true, false, false, false]);
+      expect((await db.announcement.findUniqueOrThrow({ where: { id: a.id } })).photoFileId).toBe("FILE-1");
+    });
+
+    it("sendPhoto: yuklangan rasm FormData bilan, file_id boʻlsa JSON bilan", async () => {
+      const calls: { method: string; body: unknown }[] = [];
+      const tr = telegramTransport(async (method, body) => (calls.push({ method, body }), { ok: true, status: 200, result: { message_id: 3, photo: [{ file_id: "F" }] } }));
+      const a = { id: "x", title: "S", body: "M", imageUrl: null, photoFileId: null, buttonText: "Ochish", buttonUrl: "https://a.uz/referal", buttonKind: "webapp" } as never;
+      expect(await tr.send("5", a, PNG)).toEqual({ kind: "sent", messageId: 3, fileId: "F" });
+      const form = calls[0]!.body as FormData;
+      expect(calls[0]!.method).toBe("sendPhoto");
+      expect(form).toBeInstanceOf(FormData);
+      expect(form.get("chat_id")).toBe("5");
+      expect(String(form.get("caption"))).toContain("<b>S</b>");
+      expect(JSON.parse(String(form.get("reply_markup")))).toEqual({ inline_keyboard: [[{ text: "Ochish", web_app: { url: "https://a.uz/referal" } }]] });
+      expect((form.get("photo") as Blob).size).toBe(PNG.length);
+      await tr.send("5", { ...(a as object), photoFileId: "F" } as never, PNG);
+      expect(calls[1]!.body).toMatchObject({ photo: "F", chat_id: "5" });
+    });
   });
 });

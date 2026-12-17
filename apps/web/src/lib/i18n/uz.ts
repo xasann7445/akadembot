@@ -120,6 +120,7 @@ export const uz = {
     telegram_not_configured: "Telegram hali sozlanmagan.",
     bot_not_started: "Avval botga /start bosing: sinov xabari sizning Telegramingizga boradi.",
     try_later: "Telegram band, bir ozdan keyin qayta urinib koʻring.",
+    image_type: "Rasm faqat JPG, PNG yoki WebP boʻlishi kerak.",
     job_active: "Ish hali tayyorlanmoqda, uni oʻchirib boʻlmaydi.",
     generation_failed: "Tayyorlashda xato boʻldi.",
     account_taken: "Bu hisob boshqa foydalanuvchiga bogʻlangan.",

@@ -154,6 +154,8 @@ export interface AdminAnnouncementDto {
   createdAt: string;
   status: AnnouncementStatus;
   imageUrl: string | null;
+  /** Fayl sifatida yuklangan rasm bor (koʻrish: /admin/announcements/:id/image) */
+  imageUploaded: boolean;
   buttonText: string | null;
   buttonUrl: string | null;
   buttonKind: "url" | "webapp" | null;

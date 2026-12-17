@@ -124,3 +124,52 @@ test("48 soatdan eski eʼlon: oldindan ogohlantirish va oʻchirilmagan xabarlar 
   await expect(page.getByTestId("delete-48h-warning")).toContainText("48 soat");
   await shot(page, "announce-48soat");
 });
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+for (const [tag, size] of [["kompyuter", { width: 1280, height: 900 }], ["mobil", { width: 390, height: 844 }]] as const) {
+  test(`eʼlon rasmi fayl sifatida yuklanadi: tekshiruv, koʻrinish, botga yuborish (${tag})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await login(page);
+    await page.goto("/admin/announcements");
+    const input = page.getByTestId("announcement-image-input");
+    const title = `Rasmli eʼlon ${tag}`;
+    await page.getByLabel("Sarlavha", { exact: true }).fill(title);
+    await page.getByLabel("Matn", { exact: true }).fill("Rasm bilan birga boradi");
+
+    // Notoʻgʻri tur va katta fayl brauzerning oʻzida rad etiladi
+    await input.setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+    await expect(page.getByTestId("announcement-image-error")).toContainText("JPG, PNG yoki WebP");
+    await input.setInputFiles({ name: "katta.png", mimeType: "image/png", buffer: Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024 + 10)]) });
+    await expect(page.getByTestId("announcement-image-error")).toContainText("5 MB");
+    await expect(page.getByTestId("announcement-preview").locator("img")).toHaveCount(0);
+
+    // Toʻgʻri rasm: oldindan koʻrinish, serverga yuklanadi
+    await input.setInputFiles({ name: "rasm.png", mimeType: "image/png", buffer: PNG });
+    await expect(page.getByTestId("announcement-image-error")).toHaveCount(0);
+    await expect(page.getByTestId("announcement-preview").locator("img")).toBeVisible();
+    await expect(page.getByText("yuklandi ✓")).toBeVisible();
+    await shot(page, `announce-rasm-${tag}-1-forma`, true);
+    await page.getByRole("button", { name: "Qoralama sifatida saqlash" }).click();
+
+    const card = page.getByTestId("announcement-card").filter({ hasText: title });
+    await expect(card.getByTestId("announcement-thumb")).toBeVisible();
+    const photosBefore = count("sendPhoto");
+    await card.getByRole("button", { name: /Sinov/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sinov xabari" })).toBeVisible();
+    expect(count("sendPhoto")).toBe(photosBefore + 1);
+
+    await card.getByRole("button", { name: "Hammaga yuborish" }).click();
+    await expect(page.getByTestId("send-confirm-count")).toContainText(/\d+ ta foydalanuvchiga/);
+    await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+    await shot(page, `announce-rasm-${tag}-2-tasdiq`);
+    await page.getByRole("button", { name: "Ha, yuborish" }).click();
+    await expect(card.getByTestId("announcement-status")).toHaveText("Yuborildi", { timeout: 60_000 });
+    expect(count("sendPhoto")).toBeGreaterThan(photosBefore + 1);
+
+    await card.getByRole("button", { name: "Oʻchirish" }).click();
+    await page.getByRole("button", { name: "Ha, oʻchirish" }).click();
+    await expect(card.getByTestId("announcement-status")).toHaveText("Oʻchirildi", { timeout: 60_000 });
+    await shot(page, `announce-rasm-${tag}-3-ochirildi`, true);
+  });
+}

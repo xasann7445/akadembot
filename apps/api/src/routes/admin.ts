@@ -28,6 +28,7 @@ import {
 } from "@akadembot/shared";
 import { getDisabledKinds, setDisabledKinds } from "../templates/slide-types.js";
 import { audit } from "../admin/audit.js";
+import { singleFile, sniffType } from "../files/upload.js";
 import type { Announcements } from "../announcements/service.js";
 import { CAPTION_LIMIT, TEXT_LIMIT, compose, isHttps } from "../announcements/markup.js";
 import { inputPriceUsd } from "../ai/cost.js";
@@ -71,17 +72,22 @@ const promoBody = z
   })
   .refine((p) => p.kind === "AMOUNT" || p.amount <= 100);
 const textBody = z.object({ text: z.string().trim().min(2).max(2000) });
+/** Yuklangan eʼlon rasmi: faqat shu papka va shu nom shakli (yoʻl bilan oʻynab boʻlmaydi). */
+const IMAGE_FILE = /^announcements\/[a-f0-9]{24}\.(png|jpg|webp)$/;
+const IMAGE_MAX = 5 * 1024 * 1024;
+const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" } as const;
 const announcementBody = z
   .object({
     title: z.string().trim().min(3).max(120),
     body: z.string().trim().min(3).max(3900),
     imageUrl: z.string().trim().max(500).url().refine(isHttps).nullish().transform((v) => v || null),
+    imageFile: z.string().regex(IMAGE_FILE).nullish().transform((v) => v || null),
     buttonText: z.string().trim().min(1).max(64).nullish().transform((v) => v || null),
     buttonUrl: z.string().trim().max(500).url().refine(isHttps).nullish().transform((v) => v || null),
     buttonKind: z.enum(["url", "webapp"]).nullish().transform((v) => v ?? null),
   })
   .refine((v) => Boolean(v.buttonText) === Boolean(v.buttonUrl), { message: "button_incomplete" })
-  .refine((v) => compose(v.title, v.body).plain.length <= (v.imageUrl ? CAPTION_LIMIT : TEXT_LIMIT), { message: "text_too_long" })
+  .refine((v) => compose(v.title, v.body).plain.length <= (v.imageUrl || v.imageFile ? CAPTION_LIMIT : TEXT_LIMIT), { message: "text_too_long" })
   .transform((v) => (v.buttonText ? { ...v, buttonKind: v.buttonKind ?? "url" } : { ...v, buttonKind: null }));
 
 /** Notoʻgʻri qiymat narx formulasini buzmasligi uchun chegaralar. */
@@ -482,6 +488,7 @@ ${text.body}`).catch(() => {});
     createdAt: a.createdAt.toISOString(),
     status: a.status,
     imageUrl: a.imageUrl,
+    imageUploaded: Boolean(a.imageFile),
     buttonText: a.buttonText,
     buttonUrl: a.buttonUrl,
     buttonKind: a.buttonKind === "webapp" ? "webapp" : a.buttonKind === "url" ? "url" : null,
@@ -497,12 +504,33 @@ ${text.body}`).catch(() => {});
     res.json(await Promise.all(rows.map(toAnnouncementDto)));
   });
 
+  /** Eʼlon rasmi (jpg/png/webp, 5 MB gacha): serverda saqlanadi, yaratishda `imageFile` sifatida beriladi. */
+  router.post("/announcements/image", singleFile(IMAGE_MAX), async (req, res) => {
+    const file = req.file;
+    if (!file) throw new HttpError(400, "invalid_input");
+    const type = sniffType(file.originalname, file.buffer);
+    if (!type || (type !== "png" && type !== "jpg" && type !== "webp")) throw new HttpError(400, "image_type");
+    const imageFile = await createStorage(env.FILES_DIR).save("announcements", type, file.buffer);
+    await audit(db, req.user!.id, "announcement.image", imageFile, { size: file.size });
+    res.status(201).json({ imageFile });
+  });
+
+  router.get("/announcements/:id/image", async (req, res) => {
+    const row = await db.announcement.findUnique({ where: { id: announcementId(req.params.id) }, select: { imageFile: true } });
+    if (!row?.imageFile) throw new HttpError(404, "not_found");
+    const data = await createStorage(env.FILES_DIR).read(row.imageFile).catch(() => null);
+    if (!data) throw new HttpError(404, "not_found");
+    const type = row.imageFile.split(".").pop() as keyof typeof IMAGE_MIME;
+    res.set({ "content-type": IMAGE_MIME[type] ?? "application/octet-stream", "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" }).send(data);
+  });
+
   /** Yangi eʼlon qoralama boʻlib saqlanadi; yuborish alohida (sinovdan keyin) bosiladi. */
   router.post("/announcements", async (req, res) => {
     const input = parse(announcementBody, req.body);
+    if (input.imageFile && !(await createStorage(env.FILES_DIR).read(input.imageFile).catch(() => null))) throw new HttpError(400, "invalid_input");
     const created = await db.$transaction(async (tx) => {
       const row = await tx.announcement.create({ data: { ...input, createdById: req.user!.id } });
-      await audit(tx, req.user!.id, "announcement.create", row.id, { title: input.title, image: Boolean(input.imageUrl), button: Boolean(input.buttonText) });
+      await audit(tx, req.user!.id, "announcement.create", row.id, { title: input.title, image: Boolean(input.imageUrl || input.imageFile), button: Boolean(input.buttonText) });
       return row;
     });
     res.status(201).json({ ok: true, id: created.id });
@@ -521,7 +549,7 @@ ${text.body}`).catch(() => {});
     if (!row || row.status === "DELETED") throw new HttpError(404, "not_found");
     const account = await db.authAccount.findFirst({ where: { userId: req.user!.id, provider: "TELEGRAM" } });
     if (!account) throw new HttpError(409, "telegram_not_linked");
-    const out = await service.transport!.send(account.providerUserId, row);
+    const out = await service.sendOne(account.providerUserId, row);
     await audit(db, req.user!.id, "announcement.test", row.id, { result: out.kind });
     if (out.kind === "sent") return void res.json({ ok: true });
     if (out.kind === "blocked") throw new HttpError(409, "bot_not_started");

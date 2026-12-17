@@ -1,5 +1,6 @@
 import type { Announcement, DeliveryStatus } from "@prisma/client";
 import type { Db } from "../db.js";
+import type { Storage } from "../files/storage.js";
 import { HttpError } from "../lib/errors.js";
 import { toPlain } from "./markup.js";
 import type { Transport } from "./transport.js";
@@ -35,7 +36,7 @@ export interface AnnouncementProgress {
 export function createAnnouncements(
   db: Db,
   transport: Transport | null,
-  { ratePerSec = DEFAULT_RATE, clock = realClock, autoRun = true }: { ratePerSec?: number; clock?: Clock; autoRun?: boolean } = {},
+  { ratePerSec = DEFAULT_RATE, clock = realClock, autoRun = true, storage = null }: { ratePerSec?: number; clock?: Clock; autoRun?: boolean; storage?: Storage | null } = {},
 ) {
   let running: Promise<void> | null = null;
   let again = false;
@@ -43,6 +44,19 @@ export function createAnnouncements(
   /** Yuboriladigan auditoriya: Telegram hisobi bor, bloklanmagan (ban) va bot xabar yubora oladigan foydalanuvchilar. */
   const audienceWhere = { blockedAt: null, accounts: { some: { provider: "TELEGRAM" as const, botBlockedAt: null } } };
   const audienceCount = () => (transport ? db.user.count({ where: audienceWhere }) : Promise.resolve(0));
+
+  /** Yuklangan rasm baytlari (Telegram file_id olinmaguncha kerak). Fayl yoʻqolgan boʻlsa null: imageUrl yoki matn ishlaydi. */
+  async function loadImage(a: Announcement): Promise<Buffer | null> {
+    if (!a.imageFile || a.photoFileId || !storage) return null;
+    return storage.read(a.imageFile).catch(() => null);
+  }
+
+  /** Bitta chatga yuborish (sinov uchun): rasm yuklab, file_id ni saqlaydi. */
+  async function sendOne(chatId: string, a: Announcement) {
+    const out = await transport!.send(chatId, a, await loadImage(a));
+    if (out.kind === "sent" && out.fileId && !a.photoFileId) await db.announcement.update({ where: { id: a.id }, data: { photoFileId: out.fileId } });
+    return out;
+  }
 
   async function progress(id: string): Promise<AnnouncementProgress> {
     const rows = await db.announcementDelivery.groupBy({ by: ["status"], where: { announcementId: id }, _count: true });
@@ -118,9 +132,10 @@ export function createAnnouncements(
     const startedAt = clock.now();
     let wait = 0;
     let fileId = a.photoFileId;
+    const image = await loadImage(a);
     await Promise.all(
       batch.map(async (d) => {
-        const out = await transport.send(d.chatId, { ...a, photoFileId: fileId });
+        const out = await transport.send(d.chatId, { ...a, photoFileId: fileId }, fileId ? null : image);
         if (out.kind === "sent") {
           if (out.fileId && !fileId) fileId = out.fileId;
           // Soʻrov "oʻchirish" bilan toʻqnashib CANCELLED boʻlib qolgan boʻlsa ham, yuborilgan xabar yoʻqolib ketmasin.
@@ -222,6 +237,7 @@ export function createAnnouncements(
   let timer: NodeJS.Timeout | null = null;
   return {
     audienceCount,
+    sendOne,
     progress,
     startSend,
     startDelete,

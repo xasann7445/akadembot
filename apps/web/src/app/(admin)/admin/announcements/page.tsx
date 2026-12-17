@@ -4,12 +4,43 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AdminAnnouncementDto, AnnouncementStatus } from "@akadembot/shared";
 import { ActionError, List, useAction, when } from "@/components/admin/common";
 import { Modal } from "@/components/modal";
-import { api } from "@/lib/api";
+import { api, errorCode } from "@/lib/api";
+import { authHeaders } from "@/lib/telegram";
 import { useLoad } from "@/lib/use-load";
 
 const CAPTION_LIMIT = 1024;
 const TEXT_LIMIT = 4096;
 const DELETE_WINDOW_MS = 48 * 3600_000;
+const IMAGE_MAX = 5 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** Serverdagi yuklangan rasmni (admin ruxsati bilan) koʻrsatadi: Mini App da cookie oʻrniga Bearer kerak. */
+function useUploadedImage(id: string | null) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id) return setSrc(null);
+    let url: string | null = null;
+    let cancelled = false;
+    fetch(`/api/admin/announcements/${id}/image`, { headers: authHeaders() })
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (blob && !cancelled) setSrc((url = URL.createObjectURL(blob)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id]);
+  return src;
+}
+
+/** Roʻyxat kartasidagi kichik rasm. */
+function Thumb({ a }: { a: AdminAnnouncementDto }) {
+  const src = useUploadedImage(a.imageUploaded ? a.id : null) ?? a.imageUrl;
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt="" className="mt-2 max-h-40 rounded-xl object-cover" data-testid="announcement-thumb" /> : null;
+}
 
 const STATUS: Record<AnnouncementStatus, { label: string; tone: string }> = {
   DRAFT: { label: "Qoralama", tone: "bg-surface-2 text-muted" },
@@ -56,6 +87,11 @@ function Preview({ title, body, imageUrl, buttonText }: { title: string; body: s
   );
 }
 
+function SendPreview({ a }: { a: AdminAnnouncementDto }) {
+  const uploaded = useUploadedImage(a.imageUploaded ? a.id : null);
+  return <Preview title={a.title} body={a.body} imageUrl={uploaded ?? a.imageUrl} buttonText={a.buttonText} />;
+}
+
 function Progress({ a }: { a: AdminAnnouncementDto }) {
   const p = a.progress;
   if (a.status === "DRAFT" || p.total === 0) {
@@ -89,8 +125,8 @@ function Progress({ a }: { a: AdminAnnouncementDto }) {
   );
 }
 
-type Draft = { title: string; body: string; imageUrl: string; buttonText: string; buttonUrl: string; buttonKind: "url" | "webapp" };
-const EMPTY: Draft = { title: "", body: "", imageUrl: "", buttonText: "", buttonUrl: "", buttonKind: "url" };
+type Draft = { title: string; body: string; imageUrl: string; imageFile: string | null; buttonText: string; buttonUrl: string; buttonKind: "url" | "webapp" };
+const EMPTY: Draft = { title: "", body: "", imageUrl: "", imageFile: null, buttonText: "", buttonUrl: "", buttonKind: "url" };
 
 export default function Announcements() {
   const list = useLoad<AdminAnnouncementDto[]>("/admin/announcements");
@@ -101,6 +137,10 @@ export default function Announcements() {
   const [audience, setAudience] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   // Yuborilayotgan yoki oʻchirilayotgan eʼlon bor ekan, progress har 3 soniyada yangilanadi.
@@ -111,10 +151,11 @@ export default function Announcements() {
     return () => clearInterval(timer);
   }, [active, list]);
 
-  const limit = draft.imageUrl.trim() ? CAPTION_LIMIT : TEXT_LIMIT;
+  const hasImage = Boolean(draft.imageFile || draft.imageUrl.trim());
+  const limit = hasImage ? CAPTION_LIMIT : TEXT_LIMIT;
   const length = plainLength(draft.title.trim(), draft.body.trim());
   const buttonOk = Boolean(draft.buttonText.trim()) === Boolean(draft.buttonUrl.trim());
-  const valid = draft.title.trim().length >= 3 && draft.body.trim().length >= 3 && length <= limit && buttonOk;
+  const valid = !uploading && draft.title.trim().length >= 3 && draft.body.trim().length >= 3 && length <= limit && buttonOk;
 
   /** Belgilangan matnni belgi bilan oʻraydi (qalin/kursiv/havola). */
   const wrap = (open: string, close: string, fallback: string) => {
@@ -126,6 +167,38 @@ export default function Announcements() {
   };
   const link = () => wrap("[", "](https://)", "matn");
 
+  const clearImage = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(null);
+    setImageError(null);
+    set("imageFile", null);
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  /** Rasmni tanlash: avval brauzerda tekshiriladi va koʻrsatiladi, keyin serverga yuklanadi. */
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return;
+    setImageError(null);
+    if (!IMAGE_TYPES.includes(file.type)) return void setImageError("Rasm faqat JPG, PNG yoki WebP boʻlishi kerak.");
+    if (file.size > IMAGE_MAX) return void setImageError("Rasm hajmi 5 MB dan oshmasin.");
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(URL.createObjectURL(file));
+    set("imageUrl", "");
+    set("imageFile", null);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await api<{ imageFile: string }>("/admin/announcements/image", { method: "POST", form });
+      set("imageFile", res.imageFile);
+    } catch (e) {
+      setPreview(null);
+      setImageError(errorCode(e) === "file_too_large" ? "Rasm hajmi 5 MB dan oshmasin." : errorCode(e) === "image_type" ? "Rasm faqat JPG, PNG yoki WebP boʻlishi kerak." : "Rasmni yuklab boʻlmadi, qayta urinib koʻring.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
@@ -134,13 +207,17 @@ export default function Announcements() {
         body: {
           title: draft.title,
           body: draft.body,
-          imageUrl: draft.imageUrl.trim() || null,
+          imageUrl: draft.imageFile ? null : draft.imageUrl.trim() || null,
+          imageFile: draft.imageFile,
           buttonText: draft.buttonText.trim() || null,
           buttonUrl: draft.buttonUrl.trim() || null,
           buttonKind: draft.buttonText.trim() ? draft.buttonKind : null,
         },
       });
       setDraft(EMPTY);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview(null);
+      if (fileRef.current) fileRef.current.value = "";
     });
   };
 
@@ -176,7 +253,26 @@ export default function Announcements() {
             {length} / {limit} belgi{draft.imageUrl.trim() ? " (rasm bilan matn 1024 belgigacha)" : ""}
           </p>
         </div>
-        <input className="field" type="url" value={draft.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="Rasm havolasi (ixtiyoriy, https://...)" aria-label="Rasm havolasi" />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="btn cursor-pointer border border-line">
+              {preview ? "Rasmni almashtirish" : "Rasm yuklash"}
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Rasm fayli" data-testid="announcement-image-input" onChange={(e) => void pickImage(e.target.files?.[0])} />
+            </label>
+            {preview && (
+              <button type="button" className="btn border border-line" onClick={clearImage}>
+                Rasmni olib tashlash
+              </button>
+            )}
+            <span className="text-xs text-muted">JPG, PNG yoki WebP, 5 MB gacha{uploading ? " · yuklanmoqda…" : draft.imageFile ? " · yuklandi ✓" : ""}</span>
+          </div>
+          {imageError && (
+            <p role="alert" className="text-sm text-accent" data-testid="announcement-image-error">
+              {imageError}
+            </p>
+          )}
+          {!preview && <input className="field" type="url" value={draft.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="yoki rasm havolasi (ixtiyoriy, https://...)" aria-label="Rasm havolasi" />}
+        </div>
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <input className="field" value={draft.buttonText} maxLength={64} onChange={(e) => set("buttonText", e.target.value)} placeholder="Tugma matni (ixtiyoriy)" aria-label="Tugma matni" />
           <input className="field" type="url" value={draft.buttonUrl} onChange={(e) => set("buttonUrl", e.target.value)} placeholder="Tugma havolasi (https://...)" aria-label="Tugma havolasi" />
@@ -186,7 +282,7 @@ export default function Announcements() {
           </select>
         </div>
         {!buttonOk && <p className="text-sm text-accent">Tugma uchun matn ham, havola ham kerak.</p>}
-        {(draft.title.trim() || draft.body.trim()) && <Preview title={draft.title.trim()} body={draft.body.trim()} imageUrl={draft.imageUrl.trim() || null} buttonText={draft.buttonText.trim() || null} />}
+        {(draft.title.trim() || draft.body.trim()) && <Preview title={draft.title.trim()} body={draft.body.trim()} imageUrl={preview ?? (draft.imageUrl.trim() || null)} buttonText={draft.buttonText.trim() || null} />}
         <button type="submit" disabled={busy || !valid} className="btn bg-brand text-on-brand">
           Qoralama sifatida saqlash
         </button>
@@ -205,6 +301,7 @@ export default function Announcements() {
               <span className="ml-auto text-xs text-muted">{when(a.createdAt)}</span>
             </div>
             <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm">{plain(a.body)}</p>
+            <Thumb a={a} />
             <Progress a={a} />
             {a.status !== "DELETED" && a.status !== "DELETING" && (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -249,7 +346,7 @@ export default function Announcements() {
             <p data-testid="send-confirm-count">
               {audience === null ? "Hisoblanmoqda…" : audience < 0 ? "Sonini aniqlab boʻlmadi." : <>Bu eʼlon <b>{audience}</b> ta foydalanuvchiga ketadi (faol, botni bloklamagan, ban qilinmagan).</>}
             </p>
-            <Preview title={sendFor.title} body={sendFor.body} imageUrl={sendFor.imageUrl} buttonText={sendFor.buttonText} />
+            <SendPreview a={sendFor} />
             <p className="text-sm text-muted">Eʼlon ilovadagi bildirishnomalarda ham koʻrinadi. Majburiy obuna bu xabarga taʼsir qilmaydi.</p>
             <div className="flex justify-end gap-2">
               <button type="button" className="btn border border-line" onClick={() => setSendFor(null)}>

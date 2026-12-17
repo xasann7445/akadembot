@@ -421,6 +421,8 @@ model Announcement {
   /// Oddiy belgilash: **qalin**, _kursiv_, [matn](https://havola)
   body        String
   imageUrl    String?
+  /// Yuklangan rasm: FILES_DIR ichidagi nisbiy yoʻl (imageUrl dan ustun)
+  imageFile   String?
   /// Telegram birinchi yuborishdan keyin bergan file_id (keyingilari tez ketadi)
   photoFileId String?
   buttonText  String?

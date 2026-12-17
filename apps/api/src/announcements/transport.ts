@@ -16,7 +16,8 @@ export type RemoveOutcome =
 
 /** Telegram bilan aloqa (testlarda soxtasi beriladi). */
 export interface Transport {
-  send(chatId: string, announcement: Announcement): Promise<SendOutcome>;
+  /** image: yuklangan rasm baytlari (Telegram file_id hali yoʻq boʻlsa shu yuklanadi) */
+  send(chatId: string, announcement: Announcement, image?: Buffer | null): Promise<SendOutcome>;
   remove(chatId: string, messageId: number): Promise<RemoveOutcome>;
 }
 
@@ -33,13 +34,27 @@ export function buttonMarkup(a: Pick<Announcement, "buttonText" | "buttonUrl" | 
 
 export function telegramTransport(call: TgCall): Transport {
   return {
-    async send(chatId, a) {
+    async send(chatId, a, image) {
       const { html } = compose(a.title, a.body);
       const reply_markup = buttonMarkup(a);
       try {
-        const res = a.imageUrl
-          ? await call("sendPhoto", { chat_id: chatId, photo: a.photoFileId ?? a.imageUrl, caption: html, parse_mode: "HTML", ...(reply_markup ? { reply_markup } : {}) })
-          : await call("sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
+        let res;
+        if (a.photoFileId || a.imageUrl || image) {
+          if (!a.photoFileId && image) {
+            // Yuklangan rasm: baytlar bilan (birinchi yuborishdan keyin Telegram file_id beradi).
+            const form = new FormData();
+            form.append("chat_id", chatId);
+            form.append("caption", html);
+            form.append("parse_mode", "HTML");
+            if (reply_markup) form.append("reply_markup", JSON.stringify(reply_markup));
+            form.append("photo", new Blob([new Uint8Array(image)]), "rasm");
+            res = await call("sendPhoto", form);
+          } else {
+            res = await call("sendPhoto", { chat_id: chatId, photo: a.photoFileId ?? a.imageUrl, caption: html, parse_mode: "HTML", ...(reply_markup ? { reply_markup } : {}) });
+          }
+        } else {
+          res = await call("sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", disable_web_page_preview: true, ...(reply_markup ? { reply_markup } : {}) });
+        }
         if (res.ok) {
           const message = res.result as { message_id?: number; photo?: { file_id: string }[] } | undefined;
           if (typeof message?.message_id !== "number") return { kind: "error", error: "no_message_id", permanent: false };

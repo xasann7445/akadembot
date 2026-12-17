@@ -121,6 +121,7 @@ export const ru: Dictionary = {
     telegram_not_configured: "Telegram ещё не настроен.",
     bot_not_started: "Сначала нажмите /start в боте: тестовое сообщение придёт в ваш Telegram.",
     try_later: "Telegram занят, попробуйте чуть позже.",
+    image_type: "Картинка должна быть JPG, PNG или WebP.",
     job_active: "Работа ещё готовится, удалить нельзя.",
     generation_failed: "При подготовке произошла ошибка.",
     account_taken: "Этот аккаунт привязан к другому пользователю.",

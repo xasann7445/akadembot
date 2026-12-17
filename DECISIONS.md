@@ -294,3 +294,11 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Bot** → `/start referal` (`START_TARGETS` jadvali): qisqa xabar + "👥 Referal sahifasini ochish" (web_app `/referal`), `BotUser` yoziladi. Obunasiz foydalanuvchida parametr "Obunani tekshirish" tugmasining `callback_data` ida (`sub:check:referal`) olib yuriladi, holat saqlanmaydi; obunadan keyin "Rahmat" ortidan referal tugmasi keladi. Eski `sub:check` va `/start ref_<kod>` oʻzgarmadi.
 - **Referal sahifasi** → ulashiladigan havola avvalgidek `ref_<kod>`; oʻzgartirilmadi.
 - **Eʼlon tugmasi** → `web_app` turi allaqachon bor, `/referal` manzili bilan ishlashi testda tasdiqlandi.
+
+## 2026-12-17 — Eʼlon rasmini fayl sifatida yuklash
+
+- **Yuklash** → `POST /admin/announcements/image` (faqat `announcements` ruxsati): jpg/png/webp, 5 MB gacha; tur kengaytmaga emas fayl boshidagi baytlarga qarab tekshiriladi (SVG, GIF, soxta kengaytma rad). `FILES_DIR/announcements/<tasodifiy>.<tur>` ga saqlanadi, bazada nisbiy yoʻl (`Announcement.imageFile`, additive migratsiya `20261227100000`). Yaratishda yoʻl faqat shu papka va nom shakliga mos boʻlsa qabul qilinadi.
+- **Botga yuborish** → birinchi paket rasm baytlarini `sendPhoto` (multipart) bilan yuboradi, Telegram bergan `file_id` saqlanadi va keyingilar shu bilan ketadi (qayta yuklanmaydi). Sinov yuborish ham file_id ni saqlaydi. Rasm bilan matn 1024 belgigacha (caption).
+- **Havola varianti qoldi** → yuklangan rasm boʻlsa havola maydoni yashiriladi va rasm ustun.
+- **Koʻrish** → forma oldindan koʻrinishi brauzerdagi nusxadan; roʻyxat va tasdiq oynasida `GET /admin/announcements/:id/image` (Bearer bilan, Mini App da ham ishlaydi). Eʼlon oʻchirilganda rasm fayli saqlanadi (eʼlon yozuvi ham saqlanadi).
+- **Yetim fayllar** → rasm yuklab, eʼlon saqlanmasa, fayl diskda qoladi (kichik, tozalash qoʻshilmadi).

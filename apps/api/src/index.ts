@@ -8,6 +8,7 @@ import { createTemplates } from "./templates/service.js";
 import { expireStale } from "./billing/sms-payments.js";
 import { createBot } from "./telegram/bot.js";
 import { applyCard } from "./billing/card.js";
+import { createStorage } from "./files/storage.js";
 import { createAnnouncements } from "./announcements/service.js";
 import { telegramTransport } from "./announcements/transport.js";
 
@@ -30,7 +31,7 @@ if (bot && env.TELEGRAM_BOT_POLLING) bot.startPolling();
 const reader = makeReader(prisma, env, bot);
 void reader.start().catch((e: Error) => console.error("tg reader:", e.name));
 // Eʼlonlarni botdan yuborish/oʻchirish (fon ishchisi); qayta ishga tushsa qolgan joyidan davom etadi.
-const announcements = createAnnouncements(prisma, bot ? telegramTransport(bot.telegramCall) : null);
+const announcements = createAnnouncements(prisma, bot ? telegramTransport(bot.telegramCall) : null, { storage: createStorage(env.FILES_DIR) });
 announcements.start();
 const worker = env.WORKER_ENABLED
   ? startWorker({
