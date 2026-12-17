@@ -7,7 +7,6 @@
 | Bosh sahifa + navigatsiya | `4b911c9` | "Nima tayyorlaymiz?", balans + "Toʻldirish", katta Taqdimot kartasi, "Davom ettirish"; mobil menyu: Asosiy · Fayllarim · Yaratish (markazda) · Balans · Profil; `/create`; Profilda Referal/AI/Bildirishnoma/Yordam |
 | Yaratish oqimi | `e6aa355` | 3 bosqich sarlavhasi, mavzu namunalari, narx/yechilish jumlasi, tayyorlanish bosqichlari + taxminiy vaqt, natijada aniq tugmalar |
 | Balans/Fayllar/Profil | `3f44d46` | Katta balans kartasi, 3 qadamli izoh, qidiruv va tur filtri, "Oʻchirish" aniq tugma, "Saqlandi ✓", tugmalar 48px, harakatni kamaytirish |
-| Tanishtiruv | (oxirgi) | 3–4 qadamli bir martalik tanishtiruv |
 
 Hujjatlar: `docs/ux-audit.md`, `DECISIONS.md`. Skrinshotlar: `docs/screenshots/ux-oldin-*` (oldin) va `ux-*` (keyin; mobil/kompyuter, yorugʻ/qorongʻi).
 

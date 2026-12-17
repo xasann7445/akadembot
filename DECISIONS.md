@@ -266,7 +266,6 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Telegram MainButton** → ishlatilmadi; BackButton oldindan bor. → Sahifa ichidagi katta tugmalar har yerda ishlaydi, ikkinchi asosiy tugma chalkashtiradi.
 - **Balans** → faqat koʻrinish: katta karta + 3 qadamli izoh; avtomatik toʻlov komponenti va matnlari oʻzgarmadi.
 - **Fayllarim** → qidiruv va tur filtri brauzerda (yuklangan roʻyxat ichida). → API oʻzgarmasin.
-- **Tanishtiruv (3–4 qadam)** → `Onboarding` oynasi, bir marta (`localStorage ab.onboarded`), oʻtkazib yuborsa boʻladi; "birinchi ish bepul" qadami faqat huquqi borlarga. Avtomatlashtirilgan brauzerda (`navigator.webdriver`) oʻzi chiqmaydi (e2e testlarni bloklamasligi uchun), `?tanishuv=1` bilan majburan ochiladi. → Server tomoni oʻzgarmaydi.
 - **E2E da topup yiqilishi** → `pre-ux-redesign` tegida ham toʻliq yurishda xuddi shu 4 ta topup testi yiqiladi (yakka oʻzi oʻtadi): oldingi testlardan qolgan holat. Men tegmadim.
 
 ## 2026-12-17 — Eʼlonlarni botga ulash
@@ -283,3 +282,7 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Ruxsat** → yangi ruxsat qoʻshilmadi: `announcements` ruxsati allaqachon bor (`SECTIONS`), asosiy adminda doim bor. Sinov yuborish: faqat soʻrov bergan adminning Telegramiga, yetkazish yozuvi yozilmaydi.
 - **Migratsiya** → `20261226100000_announcement_bot`: faqat ustun/jadval/enum qoʻshadi; hech narsa oʻchirilmaydi.
 - **Testlar** → haqiqiy Telegramga chiqilmaydi: API testlarda soxta transport va soxta soat; e2e da `TELEGRAM_API_URL` dagi soxta server (4299). Productionda ommaviy yuborish sinalmadi.
+
+## 2026-12-17 — Tanishtiruv olib tashlandi
+
+- Birinchi kirishdagi tanishtiruv oynasi (komponent, layout ulanishi, `ux.tour*` va `ux.start` matnlari, e2e, skrinshot) butunlay olib tashlandi. Bazada bu funksiya uchun ustun yoʻq edi (faqat brauzerdagi `ab.onboarded` belgisi, u endi oʻqilmaydi). Boshqa joylarga tegilmadi.

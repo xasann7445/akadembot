@@ -104,18 +104,16 @@ test("fayllarim: qidiruv, tur boʻyicha filtr, oʻchirishdan oldin tasdiq", asyn
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
 });
 
-test("tanishuv: 4 qadam, oʻtkazib yuborish mumkin, qayta chiqmaydi", async ({ page }) => {
-  await login(page, "ux-tanishuv");
-  await page.goto("/?tanishuv=1");
-  const tour = page.getByTestId("onboarding");
-  await expect(tour).toContainText("1. Xizmatni tanlang");
-  await shot(page, "ux-tanishuv-1");
-  await page.getByRole("button", { name: "Keyingisi" }).click();
-  await page.getByRole("button", { name: "Keyingisi" }).click();
-  await page.getByRole("button", { name: "Keyingisi" }).click();
-  await expect(tour).toContainText("Birinchi ishingiz bepul");
-  await page.getByRole("button", { name: "Boshlash" }).click();
-  await expect(tour).toHaveCount(0);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" })).toBeVisible();
+test("yangi foydalanuvchiga tanishtiruv oynasi chiqmaydi (mobil va kompyuter)", async ({ page }) => {
+  for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    await login(page, `ux-yangi-${size.width}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("onboarding")).toHaveCount(0);
+    // eski ?tanishuv=1 havolasi ham hech narsa ochmaydi
+    await page.goto("/?tanishuv=1");
+    await expect(page.getByRole("heading", { level: 1, name: "Nima tayyorlaymiz?" })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
 });
