@@ -266,3 +266,5 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Telegram MainButton** → ishlatilmadi; BackButton oldindan bor. → Sahifa ichidagi katta tugmalar har yerda ishlaydi, ikkinchi asosiy tugma chalkashtiradi.
 - **Balans** → faqat koʻrinish: katta karta + 3 qadamli izoh; avtomatik toʻlov komponenti va matnlari oʻzgarmadi.
 - **Fayllarim** → qidiruv va tur filtri brauzerda (yuklangan roʻyxat ichida). → API oʻzgarmasin.
+- **Tanishtiruv (3–4 qadam)** → `Onboarding` oynasi, bir marta (`localStorage ab.onboarded`), oʻtkazib yuborsa boʻladi; "birinchi ish bepul" qadami faqat huquqi borlarga. Avtomatlashtirilgan brauzerda (`navigator.webdriver`) oʻzi chiqmaydi (e2e testlarni bloklamasligi uchun), `?tanishuv=1` bilan majburan ochiladi. → Server tomoni oʻzgarmaydi.
+- **E2E da topup yiqilishi** → `pre-ux-redesign` tegida ham toʻliq yurishda xuddi shu 4 ta topup testi yiqiladi (yakka oʻzi oʻtadi): oldingi testlardan qolgan holat. Men tegmadim.
