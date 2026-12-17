@@ -23,6 +23,11 @@ export default function ProfilePage() {
   const [config, setConfig] = useState<PublicConfigDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const flashSaved = () => {
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
 
   useEffect(() => {
     api<PublicConfigDto>("/auth/config").then(setConfig, () => {});
@@ -38,6 +43,9 @@ export default function ProfilePage() {
     <div className="max-w-2xl space-y-4">
       <PageTitle>{t.nav.profile}</PageTitle>
 
+      <p role="status" aria-live="polite" className={`text-base font-semibold text-brand-strong ${saved ? "" : "sr-only"}`}>
+        {saved ? t.ux.saved : ""}
+      </p>
       <div className="card flex items-center gap-4 p-5">
         <Avatar name={me.name} url={me.avatarUrl} className="size-14" />
         <p className="min-w-0 break-words text-lg font-bold">{me.name}</p>
@@ -70,7 +78,7 @@ export default function ProfilePage() {
         <h2 className="mb-3 font-semibold">{t.profile.language}</h2>
         <div className="flex flex-wrap gap-2">
           {LOCALES.map((l) => (
-            <button key={l} type="button" aria-pressed={l === locale} onClick={() => saveLocale(l)} className={choice(l === locale)}>
+            <button key={l} type="button" aria-pressed={l === locale} onClick={() => { saveLocale(l); flashSaved(); }} className={choice(l === locale)}>
               {LANGUAGE_NAMES[l]}
             </button>
           ))}
@@ -81,7 +89,7 @@ export default function ProfilePage() {
         <h2 className="mb-3 font-semibold">{t.profile.theme}</h2>
         <div className="flex flex-wrap gap-2">
           {THEMES.map((value) => (
-            <button key={value} type="button" aria-pressed={value === theme} onClick={() => saveTheme(value)} className={choice(value === theme)}>
+            <button key={value} type="button" aria-pressed={value === theme} onClick={() => { saveTheme(value); flashSaved(); }} className={choice(value === theme)}>
               {t.profile[value]}
             </button>
           ))}

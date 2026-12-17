@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ListTodo, Trash2 } from "lucide-react";
-import { formatSom, type JobDto } from "@akadembot/shared";
+import { ListTodo, Search, Trash2 } from "lucide-react";
+import { formatSom, SERVICES, type JobDto, type ServiceCategory } from "@akadembot/shared";
 import { DownloadButtons, StatusBadge } from "@/components/job-bits";
 import { Modal } from "@/components/modal";
 import { usePreferences } from "@/components/preferences";
@@ -25,6 +25,8 @@ export default function TasksPage() {
   const [failed, setFailed] = useState(false);
   const [removing, setRemoving] = useState<JobDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<ServiceCategory | "all">("all");
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -72,21 +74,58 @@ export default function TasksPage() {
     }
   };
 
+  const shown = (data?.jobs ?? []).filter(
+    (job) =>
+      (category === "all" || SERVICES.find((s) => s.id === job.service)?.category === category) &&
+      job.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const filtering = query.trim() !== "" || category !== "all";
+  const chip = (active: boolean) =>
+    `min-h-12 rounded-xl border px-4 text-base font-medium ${active ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-muted"}`;
+
   return (
     <>
       <PageTitle>{t.nav.tasks}</PageTitle>
+      {data && data.jobs.length > 0 && (
+        <div className="mb-4 space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-4 size-5 text-muted" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.ux.searchFiles}
+              aria-label={t.ux.searchFiles}
+              className="field h-12 w-full pl-10 text-base"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t.ux.filterType}>
+            <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")} className={chip(category === "all")}>
+              {t.ux.all}
+            </button>
+            {(["presentations", "documents", "tests"] as const).map((c) => (
+              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>
+                {t.categories[c]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {data && data.jobs.length > 0 && shown.length === 0 && filtering && (
+        <p className="card p-6 text-center text-base text-muted" role="status">{t.ux.nothingFound}</p>
+      )}
       <ErrorNote code={error} />
       {failed && !data && <LoadError onRetry={() => void load()} />}
       {!data && !failed && <SkeletonList rows={4} />}
       {data && data.jobs.length === 0 && (
         <EmptyState icon={ListTodo} text={t.tasks.empty}>
-          <Link href="/" className="btn bg-brand text-on-brand">
+          <Link href="/create" className="btn min-h-12 bg-brand text-on-brand">
             {t.tasks.create}
           </Link>
         </EmptyState>
       )}
       <ul className="space-y-3">
-        {data?.jobs.map((job) => {
+        {shown.map((job) => {
           const Icon = SERVICE_ICONS[job.service];
           return (
             <li key={job.id} className="card animate-fade-up p-4">
@@ -95,10 +134,10 @@ export default function TasksPage() {
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/tasks/${job.id}`} className="block break-words font-semibold hover:text-brand">
+                  <Link href={`/tasks/${job.id}`} className="block break-words text-lg font-semibold hover:text-brand">
                     {job.title}
                   </Link>
-                  <p className="text-sm text-muted">
+                  <p className="text-base text-muted">
                     {t.services[job.service].name} · {formatSom(job.price)} {t.common.som} ·{" "}
                     {new Date(job.createdAt).toLocaleDateString(locale === "en" ? "en-GB" : "ru-RU")}
                     {job.words !== null && ` · ${fill(t.tasks.words, { n: String(job.words) })}`}
@@ -113,12 +152,13 @@ export default function TasksPage() {
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <DownloadButtons files={job.files} />
-                <Link href={`/tasks/${job.id}`} className="btn border border-line">
+                <Link href={`/tasks/${job.id}`} className="btn min-h-12 border border-line">
                   {t.tasks.open}
                 </Link>
                 {!active(job) && (
-                  <button type="button" onClick={() => setRemoving(job)} className="btn ml-auto text-muted hover:text-accent" aria-label={`${t.tasks.delete}: ${job.title}`}>
+                  <button type="button" onClick={() => setRemoving(job)} className="btn ml-auto min-h-12 border border-line text-muted hover:text-accent" aria-label={`${t.tasks.delete}: ${job.title}`}>
                     <Trash2 className="size-4" aria-hidden="true" />
+                    {t.tasks.delete}
                   </button>
                 )}
               </div>
@@ -134,10 +174,10 @@ export default function TasksPage() {
       <Modal open={removing !== null} title={t.tasks.deleteTitle} onClose={() => setRemoving(null)}>
         <p className="text-muted">{t.tasks.deleteText}</p>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={() => setRemoving(null)} className="btn border border-line">
+          <button type="button" onClick={() => setRemoving(null)} className="btn min-h-12 border border-line">
             {t.tasks.cancel}
           </button>
-          <button type="button" onClick={() => void remove()} className="btn bg-accent text-surface">
+          <button type="button" onClick={() => void remove()} className="btn min-h-12 bg-accent text-surface">
             {t.tasks.delete}
           </button>
         </div>

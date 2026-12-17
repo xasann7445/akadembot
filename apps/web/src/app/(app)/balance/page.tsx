@@ -127,16 +127,31 @@ export default function BalancePage() {
   return (
     <div className="space-y-6">
       <PageTitle>{t.nav.balance}</PageTitle>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        {cards.map((card) => (
-          <div key={card.id} className="card p-3 sm:p-5">
-            <p className="truncate text-xs text-muted sm:text-sm">{card.label}</p>
-            <p className="mt-1 text-lg font-bold tabular-nums sm:mt-2 sm:text-2xl" data-testid={`balance-${card.id}`}>
-              {formatSom(card.value)} <span className="text-xs font-medium sm:text-base">{t.common.som}</span>
-            </p>
-          </div>
+      <section aria-label={t.balance.total} className="rounded-3xl bg-brand p-5 text-on-brand shadow-sm sm:p-6">
+        <p className="text-base opacity-90">{cards[0]!.label}</p>
+        <p className="mt-1 text-4xl font-bold tabular-nums" data-testid="balance-total">
+          {formatSom(cards[0]!.value)} <span className="text-lg font-medium">{t.common.som}</span>
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-3">
+          {cards.slice(1).map((card) => (
+            <div key={card.id} className="rounded-2xl bg-white/15 p-3">
+              <dt className="text-base opacity-90">{card.label}</dt>
+              <dd className="text-xl font-bold tabular-nums" data-testid={`balance-${card.id}`}>
+                {formatSom(card.value)} <span className="text-sm font-medium">{t.common.som}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <ol className="card space-y-2 p-4 text-base" aria-label={t.ux.topUpStepsTitle}>
+        {t.ux.topUpSteps.map((step, i) => (
+          <li key={step} className="flex items-center gap-3">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-strong">{i + 1}</span>
+            {step}
+          </li>
         ))}
-      </div>
+      </ol>
 
       <section>
         <h2 className="mb-4 text-center text-xl font-bold lg:text-2xl">{t.topup.title}</h2>
@@ -177,10 +192,10 @@ export default function BalancePage() {
       <section className="card p-5">
         <h2 className="mb-3 font-semibold">{t.topup.history}</h2>
         {!ledger.data && <SkeletonList rows={2} />}
-        {ledger.data?.length === 0 && <p className="text-sm text-muted">{t.topup.historyEmpty}</p>}
+        {ledger.data?.length === 0 && <p className="text-base text-muted">{t.topup.historyEmpty}</p>}
         <ul className="divide-y divide-line">
           {ledger.data?.map((entry) => (
-            <li key={entry.id} className="flex justify-between gap-3 py-2 text-sm">
+            <li key={entry.id} className="flex justify-between gap-3 py-3 text-base">
               <span className="min-w-0">
                 <span className="block font-medium">{entry.type === "ADMIN" ? (entry.amount > 0 ? t.topup.adminAdded : t.topup.adminDeducted) : t.topup.types[entry.type]}</span>
                 <span className="block truncate text-muted">

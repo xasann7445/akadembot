@@ -44,6 +44,12 @@ const uz = {
   viewPdf: "📱 Telefonda koʻrish (PDF)",
   sendBot: "📩 Botga yuborish",
   retry: "Qayta urinish",
+  searchFiles: "Fayl nomi boʻyicha qidirish",
+  filterType: "Turi boʻyicha",
+  all: "Hammasi",
+  nothingFound: "Hech narsa topilmadi. Qidiruvni oʻzgartirib koʻring.",
+  topUpStepsTitle: "Balansni qanday toʻldirish",
+  topUpSteps: ["Summani tanlang", "Kartaga oʻtkazing", "Balans oʻzi toʻladi"],
 };
 export type UxStrings = typeof uz;
 
@@ -92,6 +98,12 @@ const ru: UxStrings = {
   viewPdf: "📱 Смотреть на телефоне (PDF)",
   sendBot: "📩 Отправить боту",
   retry: "Повторить",
+  searchFiles: "Поиск по названию файла",
+  filterType: "По типу",
+  all: "Все",
+  nothingFound: "Ничего не найдено. Измените поиск.",
+  topUpStepsTitle: "Как пополнить баланс",
+  topUpSteps: ["Выберите сумму", "Переведите на карту", "Баланс пополнится сам"],
 };
 
 const en: UxStrings = {
@@ -139,6 +151,12 @@ const en: UxStrings = {
   viewPdf: "📱 View on phone (PDF)",
   sendBot: "📩 Send to the bot",
   retry: "Try again",
+  searchFiles: "Search by file name",
+  filterType: "By type",
+  all: "All",
+  nothingFound: "Nothing found. Try another search.",
+  topUpStepsTitle: "How to top up",
+  topUpSteps: ["Choose an amount", "Transfer to the card", "Your balance tops up by itself"],
 };
 
 export const ux = { uz, ru, en };

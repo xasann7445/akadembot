@@ -88,7 +88,7 @@ button:not(:disabled) {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: 3rem;
   padding: 0 1.1rem;
   border-radius: 0.75rem;
   font-weight: 600;
@@ -170,4 +170,14 @@ button:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .admin-rise, .admin-draw { animation: none; }
   .admin-ui * { transition: none !important; }
+}
+
+/* Hamma animatsiya/oʻtishlar: "harakatni kamaytirish" sozlamasi yoqilgan qurilmalarda deyarli oʻchadi */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

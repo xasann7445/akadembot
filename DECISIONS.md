@@ -259,3 +259,10 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Statistika kartalari** → bosh sahifadan olib tashlandi; "jarayonda" soni faqat 0 dan katta boʻlsa, bitta ixcham xabar sifatida chiqadi.
 - **Yangi `/create` sahifasi** → markaziy "Yaratish" tugmasi xizmatlar roʻyxatiga olib boradi (mavjud `/create/[service]` oqimi oʻzgarmadi).
 - **Ostki menyu "Referal" boʻlmasligi** → tabda 5 joy band; Referal Profil roʻyxatida va kompyuter yon panelida, bildirishnoma havolasi ham /referal. 
+- **Yaratish oqimi 3 bosqichda** → mavjud qadamlar (wizard konfiguratsiyasi, server tekshiruvi, qoralama) oʻzgarmadi; faqat sarlavha 3 bosqichga (Mavzu / Sozlamalar / Tasdiqlash) guruhlanadi: mavzu/aniqlashtirish/manba qadamigacha — 1, summary — 3, qolgani — 2. → Server va chat yordamchisi bir xil konfigni ishlatadi, uni qayta yozish xavfli.
+- **"Qoʻshimcha sozlamalar" ostiga yigʻish qilinmadi** → ixtiyoriy qadamlar (muallif, oʻqituvchi, fan) oʻz oʻrnida qoldi, "Oʻtkazib yuborish" bor. → Bir ekranga birlashtirish qoralama/validatsiya mantiqiga tegadi.
+- **Create tugmasi matni** → "Tasdiqlash va yaratish" (oldin "Toʻlash va yaratish"); narx va yechilishi haqida jumla xulosa ekranida. → Birinchi ish bepul boʻlsa "toʻlash" notoʻgʻri.
+- **Taxminiy vaqt** → xizmat boʻyicha qat'iy matn (1–3 daqiqa va h.k.), real oʻlchovga emas. → Server vaqt bermaydi; qoʻpol baho yetarli.
+- **Telegram MainButton** → ishlatilmadi; BackButton oldindan bor. → Sahifa ichidagi katta tugmalar har yerda ishlaydi, ikkinchi asosiy tugma chalkashtiradi.
+- **Balans** → faqat koʻrinish: katta karta + 3 qadamli izoh; avtomatik toʻlov komponenti va matnlari oʻzgarmadi.
+- **Fayllarim** → qidiruv va tur filtri brauzerda (yuklangan roʻyxat ichida). → API oʻzgarmasin.

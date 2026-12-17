@@ -66,3 +66,40 @@ for (const [device, viewport] of [["mobil", { width: 390, height: 844 }], ["komp
     });
   }
 }
+
+test("fayllarim: qidiruv, tur boʻyicha filtr, oʻchirishdan oldin tasdiq", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "ux-fayllar");
+  await page.goto("/create/essay");
+  await choose(page, "type", /Maktab/);
+  await choose(page, "language", "Oʻzbekcha (lotin)");
+  await stepIs(page, "topic");
+  await page.getByTestId("topic-examples").getByRole("button").nth(1).click();
+  await next(page);
+  await page.getByRole("button", { name: "Ha, shu boʻlsin" }).click({ timeout: 5000 }).catch(() => {});
+  await stepIs(page, "words");
+  await next(page);
+  await stepIs(page, "experience");
+  await skip(page);
+  await stepIs(page, "author");
+  await next(page);
+  await choose(page, "level", "Oʻrtacha");
+  await finishJob(page);
+  await done(page);
+
+  await page.goto("/tasks");
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Fayl nomi boʻyicha qidirish" }).fill("zzzz-yoq");
+  await expect(page.getByText("Hech narsa topilmadi.")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Fayl nomi boʻyicha qidirish" }).fill("");
+  await page.getByRole("button", { name: "Taqdimotlar" }).click();
+  await expect(page.getByText("Hech narsa topilmadi.")).toBeVisible();
+  await page.getByRole("button", { name: "Hujjatlar" }).click();
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await shot(page, "ux-fayllarim-" + (page.viewportSize()!.width < 500 ? "mobil" : "kompyuter") + "-light", true);
+
+  // Oʻchirish: tasdiqsiz oʻchmaydi
+  await page.getByRole("button", { name: /^Oʻchirish:/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bekor qilish" }).click();
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+});
