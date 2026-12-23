@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { api } from "@/lib/api";
 import { readStartParam, routeForStartParam } from "@/lib/start-param";
 import { getBearer, getWebApp, setBearer, type TelegramWebApp } from "@/lib/telegram";
@@ -25,9 +25,13 @@ const COLORS = { light: "#f6f7f4", dark: "#0d1311" };
  * Telegram Mini App: initData bilan avtomatik kirish (Bearer token), Telegram tugmalari,
  * rang va xavfsiz maydonlar. Oddiy brauzerda hech narsa qilmaydi.
  */
-export function MiniAppProvider({ children }: { children: React.ReactNode }) {
+export function MiniAppProvider({ children, landing = false }: { children: React.ReactNode; landing?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
+  // Marshrut daraxtidagi oʻrin: "/" sahifasi uchun null. usePathname dan farqli, middleware "/" ni /home ga yozganda ham
+  // server va brauzerda bir xil (pathname server tomonda "/home", brauzerda "/" boʻlib, hydration xatosi berardi).
+  const segment = useSelectedLayoutSegment();
+  const onLanding = landing && (segment === null || segment === "__PAGE__");
   const { isDark, t } = usePreferences();
   const [app, setApp] = useState<TelegramWebApp | null>(null);
   const [state, setState] = useState<"detect" | "login" | "ready" | "failed">("detect");
@@ -145,6 +149,9 @@ export function MiniAppProvider({ children }: { children: React.ReactNode }) {
 
   const retry = useCallback(() => window.location.reload(), []);
 
+  // Ochiq landing ("/") server tomonda chiziladi: aniqlash tugaguncha ham koʻrinib turadi (SEO va tez LCP).
+  // Mini App ichida esa hozir "login" holatiga oʻtadi va Loading chiqadi.
+  if (state === "detect" && onLanding) return <Context.Provider value={value}>{children}</Context.Provider>;
   if (state === "detect" || state === "login") return <Loading />;
   if (state === "failed") {
     return (

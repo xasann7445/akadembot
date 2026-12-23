@@ -30,7 +30,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await api(path, { method: "POST", body });
-      router.replace("/");
+      router.replace("/home");
     } catch (e) {
       setError(e instanceof ApiError ? e.code : "server_error");
     }
@@ -55,7 +55,7 @@ export default function LoginPage() {
           {failed && <LoadError onRetry={load} />}
           {!config && !failed && <Loading />}
           {config?.telegramBotUsername && (
-            <TelegramLogin onDone={() => router.replace("/")} onError={setError} />
+            <TelegramLogin onDone={() => router.replace("/home")} onError={setError} />
           )}
           {config?.telegramBotUsername && config.googleEnabled && <p className="text-sm text-muted">{t.login.or}</p>}
           {config?.googleEnabled && (

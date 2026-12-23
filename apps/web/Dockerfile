@@ -14,6 +14,9 @@ COPY apps/web apps/web
 # /api proksi manzili BUILD paytida yoziladi: oʻzgarsa qayta build kerak.
 ARG API_URL=http://api.railway.internal:4000
 ENV API_URL=$API_URL
+# Ochiq sayt manzili (canonical, sitemap): Railway oʻzgaruvchisi SITE_URL. BUILD paytida yoziladi.
+ARG SITE_URL=
+ENV SITE_URL=$SITE_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w @akadembot/shared && npm run build -w @akadembot/web
 

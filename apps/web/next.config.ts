@@ -13,6 +13,17 @@ const securityHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  compress: true,
+  // Dinamik sahifalarda metadata (title, description, canonical) <head> ichida boʻlsin: oqim bilan keyin kelmasin.
+  htmlLimitedBots: /.*/,
+  images: {
+    formats: ["image/avif", "image/webp"],
+    // Shablon previewlari API dan /api/templates/... orqali (versiya ?v= bilan) keladi.
+    localPatterns: [{ pathname: "/api/templates/**" }, { pathname: "/**", search: "" }],
+    minimumCacheTTL: 86400,
+    deviceSizes: [384, 640, 828, 1200],
+    imageSizes: [48, 96, 320],
+  },
   async headers() {
     // /api javoblarida API ning oʻz (helmet) sarlavhalari bor.
     return [{ source: "/((?!api/).*)", headers: securityHeaders }];

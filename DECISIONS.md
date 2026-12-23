@@ -302,3 +302,25 @@ Toʻliq roʻyxat: `REPORT.md` → "Ochiq muammolar va ogohlantirishlar".
 - **Havola varianti qoldi** → yuklangan rasm boʻlsa havola maydoni yashiriladi va rasm ustun.
 - **Koʻrish** → forma oldindan koʻrinishi brauzerdagi nusxadan; roʻyxat va tasdiq oynasida `GET /admin/announcements/:id/image` (Bearer bilan, Mini App da ham ishlaydi). Eʼlon oʻchirilganda rasm fayli saqlanadi (eʼlon yozuvi ham saqlanadi).
 - **Yetim fayllar** → rasm yuklab, eʼlon saqlanmasa, fayl diskda qoladi (kichik, tozalash qoʻshilmadi).
+
+## 2026-12-23 — Ochiq sayt va SEO
+
+Hisobot: `SEO_REPORT.md`. To'lov, referal, obuna, ruxsat va admin mantig'iga tegilmadi.
+
+- **"/" ikki xil** → Mini App `/` da ochiladi (bot tugmalari, `e2e/miniapp.spec.ts` shuni kutadi), qidiruv boti esa shu manzilda ochiq sahifa ko'rishi kerak. → `/` `(app)` guruhida qoldi; server ochiq landing chizadi, `RootHome` Mini App ichida (`useMiniApp().active`) o'rniga ilova bosh sahifasini ko'rsatadi. Kirgan brauzer foydalanuvchisiga `middleware` (cookie `ab_session` bor bo'lsa) `/` ni `/home` ga yozadi (URL o'zgarmaydi), shuning uchun kirish/Google/bot "Saytga o'tish" oqimlari o'zgarmadi. Ilova bosh sahifasi komponenti `components/dashboard.tsx` ga ko'chdi (`/home` ham shu).
+- **Obuna/login bloki ochiq sahifani to'smasligi** → `AppFrame` (`(app)` layout): `/` da Mini App bo'lmasa kirish va obuna bloki ulanmaydi. Qolgan hamma `(app)` sahifalar avvalgidek blok ichida. Ochiq sahifalar (`(site)` guruhi) provayderlarsiz, sof server HTML.
+- **Provayderlar ildizdan olib tashlandi** → `PreferencesProvider`/`MiniAppProvider` endi `Providers` orqali `(app)`, `(admin)`, `login` layoutlarida. → Ochiq sahifalar 112 kB JS (faqat Next/React), oldin hammasi ~180 kB edi. `MiniAppProvider` faqat `/` da aniqlash tugaguncha bolalarni ko'rsatadi (SSR uchun); Mini App da darrov "login" holatiga o'tadi.
+- **Katalog uchun yangi ochiq API** → `GET /api/public/catalog` (sessiyasiz, obuna tekshiruvidan oldin): faqat yoqilgan shablonlar (nomi, kategoriya, tavsif, preview) va narxlar. Maxfiy narsa yo'q, 5 daqiqa kesh. Shablon sahifalari va sitemap shundan; admin shablon qo'shsa/yashirsa sayt 10 daqiqada yangilanadi.
+- **Narx matnlarda** → bosh sahifa va xizmat sahifalarida aniq summa yo'q (admin o'zgartiradi, matn eskirmasin); summa faqat `/narxlar` da (katalogdan, API ishlamasa zaxira qiymatlar). Barqaror chegaralar (8–30 slayd, 5–40 bet, 1–3 / 2–4 daqiqa) kod va `ux.eta` dan olindi.
+- **"Birinchi ish bepul"** → matnda "bepul bo'lishi mumkin" deb yozildi; funksiya kodda bor (`freeJobAvailable`), olib tashlansa matnlarni yangilash kerak (`lib/site/content`, `faq.ts`).
+- **Brend** → sayt nomi AkademBot (mavjud), bot `@OsonDarssBot`. "Botda boshlash" → `https://t.me/OsonDarssBot`, "Saytga kirish" → `/home` (kirmagan bo'lsa ilova o'zi `/login` ga yuboradi, kirgan bo'lsa to'g'ri ilovaga).
+- **Domen** → hozircha `akadembotweb-production.up.railway.app`; `SITE_URL` (Railway o'zgaruvchisi, build paytida o'qiladi, `Dockerfile` da `ARG SITE_URL`) o'zgarsa canonical, sitemap, robots, OG hammasi o'zgaradi. Kod ichida boshqa joyda domen yozilmagan.
+- **Yo'naltirish** → `middleware`: `www.` → www'siz va `x-forwarded-proto: http` → https (308), localhost'ga tegmaydi. Railway TLS ni o'zi tugatadi, shuning uchun http→https odatda Railway'da ham bor; kod zaxira.
+- **noindex** → `(app)` va `(admin)` layout metadata `noindex, nofollow`, `login` `noindex, follow`; `/home` ham. `/` o'z metadata bilan indekslanadi. `robots.txt` ilova yo'llarini, `/api/` va `/auth/` ni yopadi.
+- **Streaming metadata** → Next 15.5 dinamik sahifalarda title/description ni `<body>` da oqim bilan beradi (Lighthouse "meta description yo'q" dedi). `htmlLimitedBots: /.*/` bilan hamma uchun `<head>` ga qo'yildi.
+- **Dinamik sahifalar** → `/narxlar`, `/shablonlar`, `/shablonlar/[slug]`, `sitemap.xml` `force-dynamic`: build paytida API yo'q, statik qilinsa bo'sh ro'yxat 1 soatga kesh bo'lib qolardi. API javobi esa Next ichki keshida (10 daqiqa), xato keshlanmaydi.
+- **Shablon sahifalari** → har biri uchun 600+ so'zli noyob matn yozib bo'lmaydi (nomi/tavsifi bazadan). Kategoriya bo'yicha (5 xil) ajratilgan matn + umumiy ko'rsatma + shablon nomi bilan to'ldirilgan bo'limlar (~600 so'z). Bir kategoriyadagi sahifalar o'zaro o'xshash: qidiruv tizimi "yupqa/takroriy" deb baholashi xavfi bor (hisobotda). Slug — bazadagi `slug`.
+- **Matnlar** → o'zbekcha, o'zim yozdim; blog sanalari 2026-12-10…18 deb qo'yildi (sayt yangi, tarixiy sana uydirilmadi, bugundan oldingi hafta ichida). Da'volar faqat kodda bor narsaga tayanadi (slaydlar 8–30, referat 5–40 bet, .pptx/.docx, 5 tagacha manba fayl, tillar).
+- **OG rasm** → `public/og.png` (1200×630), bir marta `sharp` bilan yasalgan statik fayl.
+- **JSON-LD** → Organization, WebSite (hamma ochiq sahifada), SoftwareApplication (bosh sahifa), FAQPage (savol-javob, matn `faq.ts` bilan bir manba), BreadcrumbList (ichki sahifalar), Article (blog).
+- **Ochiq muammo** → `ab_session` cookie bo'lgan, lekin eskirgan foydalanuvchi `/` da ilova bosh sahifasini ko'radi va `/login` ga yo'naltiriladi (oldingi xatti-harakat bilan bir xil). Mehmon landing'ni faqat cookie'siz ko'radi.

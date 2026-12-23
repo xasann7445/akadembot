@@ -80,6 +80,7 @@ Sozlamalar servisning oʻzida turadi.
 |---|---|
 | `API_URL` | `http://akadembotapi.railway.internal:4000`. **Build paytida** yoziladi |
 | `PORT` | `3000` |
+| `SITE_URL` | Ochiq sayt (SEO) manzili, masalan `https://domen.uz` (oxirida `/` siz). **Build paytida** yoziladi: canonical, `sitemap.xml`, `robots.txt`, Open Graph. Qoʻyilmasa Railway manzili. Oʻzgartirgach web qayta build qilinadi. Domen ulash va Search Console: `SEO_REPORT.md` |
 
 Qiymatni oʻzgartirish: `railway variable set NOMI --stdin --service "@akadembot/api"`
 (maxfiy qiymat buyruqlar tarixida qolmaydi). Qiymat maydoniga `NOMI=` ni qoʻshib yubormang:
@@ -88,9 +89,10 @@ Qiymatni oʻzgartirish: `railway variable set NOMI --stdin --service "@akadembot
 ## Deploydan keyin tekshirish
 
 1. `https://akadembotweb-production.up.railway.app/api/health` → `{"ok":true}`
-2. api logida: `API: … (production, AI: groq)`, `telegram: bot xabarlarni tinglayapti`, `Conflict` yoʻq.
-3. Botga `/start` yuboring → logda `telegram: /start ga javob yuborildi`.
-4. Bitta taqdimot yarating, `.pptx` va PDF ni yuklab oling.
+2. `https://akadembotweb-production.up.railway.app/` mehmon sifatida ochiq sahifa (H1 "Taqdimot tayyorlash AI yordamida, 1 daqiqada"), `/sitemap.xml` va `/robots.txt` ochiladi, `/shablonlar` da shablonlar koʻrinadi. Toʻliq tekshiruv: `node apps/web/scripts/seo-audit.mjs https://<sayt>`
+3. api logida: `API: … (production, AI: groq)`, `telegram: bot xabarlarni tinglayapti`, `Conflict` yoʻq.
+4. Botga `/start` yuboring → logda `telegram: /start ga javob yuborildi`.
+5. Bitta taqdimot yarating, `.pptx` va PDF ni yuklab oling.
 
 ## Sinov natijasi (2026-12-06)
 

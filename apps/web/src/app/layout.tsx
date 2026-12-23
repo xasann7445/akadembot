@@ -1,15 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
-import { MiniAppProvider } from "@/components/mini-app";
-import { PreferencesProvider } from "@/components/preferences";
 import { RefCapture } from "@/components/ref-capture";
+import { SITE_NAME, SITE_URL } from "@/lib/site/config";
 import "./globals.css";
 
-const font = Onest({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-app" });
+const font = Onest({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-app", display: "swap" });
 
+// Umumiy SEO: har sahifa oʻz title/description/canonical ini beradi (lib/site/seo.ts).
 export const metadata: Metadata = {
-  title: "AkademBot",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description: "Oʻquvchi va talabalar uchun AI yordamchi: taqdimot, referat va insho.",
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "uz_UZ", images: [{ url: "/og.png", width: 1200, height: 630, alt: `${SITE_NAME}: AI yordamida taqdimot va referat` }] },
+  twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -29,9 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-dvh font-sans antialiased">
         <RefCapture />
-        <PreferencesProvider>
-          <MiniAppProvider>{children}</MiniAppProvider>
-        </PreferencesProvider>
+        {children}
       </body>
     </html>
   );

@@ -1,3 +1,4 @@
+import { publicRoutes } from "./routes/public.js";
 import { templateRoutes } from "./routes/templates.js";
 import { createTemplates } from "./templates/service.js";
 import { setUploadedTemplatesRoot } from "./documents/pptx.js";
@@ -119,6 +120,8 @@ export function createApp(db: Db, env: Env, options: AppOptions = {}) {
   if (env.NODE_ENV === "development") {
     app.use("/api/auth", devAuthRoutes(db, env));
   }
+  // Ochiq sayt (SEO) maʼlumoti: sessiyasiz, obuna tekshiruvidan oldin (faqat GET, maxfiy narsa yoʻq).
+  app.use("/api", publicRoutes(db));
   // Majburiy obuna: pastdagi hamma yoʻllar uchun. Yangi router shu qatordan KEYIN ulansin.
   const subs = bot?.subscriptions ?? null;
   app.use("/api", subscriptionGuard(subs));
