@@ -25,7 +25,7 @@ Hammasi server tomonda chiziladi (login yo'q, obuna bloki yo'q, har birida bitta
 
 \* `apps/web/scripts/seo-audit.mjs` hisoblagan, `<main>` ichidagi so'zlar. Skript sitemap'dagi har bir sahifani tekshiradi: title ≤60, description ≤155, bitta H1, ≥600 so'z, canonical, `lang="uz"`, OG/Twitter, JSON-LD, alt, ichki havolalar soni, takroriy title, buzilgan ichki havolalar. Oxirgi yurish: **15 sahifa, hammasi o'tdi**. Ishga tushirish: `node apps/web/scripts/seo-audit.mjs https://<sayt>`.
 
-Shablon sahifalari soni bazadagi yoqilgan shablonlar soniga teng (lokal sinovda 2 ta sinov shablon bilan tekshirildi).
+Shablon sahifalari soni bazadagi yoqilgan shablonlar soniga teng. Jonli saytda `sitemap.xml` da 52 ta URL (9 ta asosiy + 5 ta maqola + 38 ta shablon); `seo-audit.mjs` hammasini tekshirdi va o'tdi (shablon sahifalari 620–650 so'z).
 
 ## 2. Texnik SEO
 
@@ -33,14 +33,16 @@ Shablon sahifalari soni bazadagi yoqilgan shablonlar soniga teng (lokal sinovda 
 - `sitemap.xml` (barcha ochiq sahifa, blog va shablonlar), `robots.txt` (admin, api, balance, profile va boshqa ilova yo'llari yopiq; sitemap ko'rsatilgan).
 - JSON-LD: Organization + WebSite (hammada), SoftwareApplication (bosh), FAQPage (savol-javob), BreadcrumbList (ichki), Article (blog).
 - Rasmlar `next/image` (AVIF/WebP, lazy, o'lchamli, alt matnli); bosh sahifada tashqi rasm yo'q (SVG), shuning uchun LCP matn.
-- Ochiq sahifalar 112 kB JS (Next/React xolos, hech qanday provayder); `/` 180 kB (Mini App kodi ham shu yerda, lekin shell/dashboard dinamik yuklanadi).
-- `www.` → www'siz, `http` → `https` (308, `middleware.ts`).
+- Ochiq sahifalar ~112 kB JS (Next/React xolos, hech qanday provayder). `/` ~180 kB: Mini App provayderlari shu yerda, lekin ilova shell va dashboard faqat Mini App ichida dinamik yuklanadi.
+- `www.` → www'siz, `http` → `https` (308, `middleware.ts`), faqat `SITE_URL` domeni uchun (aks holda Railway healthcheck ham yo'naltirilib, deploy yiqilardi: birinchi deployda shunday bo'lgan, tuzatilgan va e2e bilan qoplangan).
 - Ilova ichki sahifalari (`(app)`, `/home`, `(admin)`, `/login`) `noindex`, `robots.txt` da ham yopiq.
 - favicon, `manifest.webmanifest` (lang, tavsif, ranglar), 404 sahifa (`noindex`, bosh sahifa havolalari).
 
-## 3. Lighthouse (mobil, lokal production build)
+## 3. Lighthouse (mobil)
 
-Throttling standart (Moto G Power simulyatsiyasi). `localhost` da o'lchandi; haqiqiy domen va Railway tarmog'ida LCP biroz yuqoriroq bo'lishi mumkin.
+Lighthouse 13 (Chrome 159), standart mobil profil (4x CPU, sekin 4G simulyatsiyasi). Bu kompyuterda fonda doim og'ir jarayonlar ishlab turdi (o'yin va boshqalar), shuning uchun **simulyatsiyali ballar yukga qarab o'zgardi** — shuni yashirmay yozaman.
+
+**A. Tinch paytdagi lokal production build (3 ta alohida seriya, 100 ball):**
 
 | Sahifa | Performance | SEO | Accessibility | Best Practices | LCP | CLS | TBT |
 |---|---|---|---|---|---|---|---|
@@ -52,7 +54,11 @@ Throttling standart (Moto G Power simulyatsiyasi). `localhost` da o'lchandi; haq
 | `/savol-javob` | 100 | 100 | 100 | 100 | 0.8 s | 0 | 40 ms |
 | `/blog/taqdimotni-qanday-chiroyli-qilish` | 100 | 100 | 100 | 100 | 0.8 s | 0 | 90 ms |
 
-Birinchi o'lchovda `/shablonlar` SEO 92 chiqdi: Next 15.5 dinamik sahifada `<meta name="description">` ni `<body>` ga oqim bilan beryapti edi. `htmlLimitedBots: /.*/` bilan tuzatildi (hamma uchun `<head>` da).
+**B. Jonli sayt (Railway) deploydan keyin, kompyuter yuki ostida:** SEO **100**, Accessibility **100**, Best Practices **100**, LCP **1.0–1.5 s**, CLS **0** barcha o'lchangan sahifalarda (`/`, `/taqdimot-tayyorlash`, `/shablonlar`, `/shablonlar/biznes-startap`, `/narxlar`). **Performance 73–85** chiqdi: farq faqat TBT dan (680–1600 ms), uning ichida 1.4 s Lighthouse "Unattributable" deb belgilagan brauzer ichki vazifalari. Xuddi shu build'ni simulyatsiyasiz (`--throttling-method=provided`) o'lchaganda: **Performance 100, TBT 0 ms, LCP 0.3–0.5 s**, asosiy oqimdagi umumiy ish 0.2–0.3 s. Skriptlar: faqat Next/React (~112 kB), sahifada o'zimizning JS deyarli yo'q. Ya'ni kod tomonidan muammo ko'rinmaydi, lekin **90+ Performance'ni jonli saytda men tinch mashinada tasdiqlay olmadim**.
+
+Siz qiladigan tekshiruv: https://pagespeed.web.dev da `/`, `/taqdimot-tayyorlash` va `/shablonlar` ni mobil rejimda tekshiring (Google'ning o'z serverida, sizning kompyuteringiz yukisiz). Agar Performance 90 dan past chiqsa, birinchi navbatda shrift (Onest, 3 ta fayl, ~77 kB) va `backdrop-blur` li sticky sarlavhani yengillashtirish mumkin; buni o'lchab ko'rmay o'zgartirmadim.
+
+Birinchi o'lchovda `/shablonlar` SEO 92 chiqqan edi: Next 15.5 dinamik sahifada `<meta name="description">` ni `<body>` ga oqim bilan berayotgan edi. `htmlLimitedBots: /.*/` bilan tuzatildi (hamma uchun `<head>` da). Jonli saytda tekshirilgan: SEO 100.
 
 ## 4. Mavjud ishlar buzilmasligi
 
