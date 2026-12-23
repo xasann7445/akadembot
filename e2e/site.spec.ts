@@ -69,8 +69,16 @@ test("kirgan foydalanuvchi '/' da ilova bosh sahifasini koʻradi", async ({ page
   await expect(page).toHaveURL(/localhost:3200\/$/);
 });
 
-test("www va http bitta manzilga yoʻnaltiriladi", async ({ request }) => {
-  const res = await request.get("/narxlar?a=1", { headers: { host: "www.akadem.example", "x-forwarded-proto": "https" }, maxRedirects: 0 });
-  expect(res.status()).toBe(308);
-  expect(res.headers()["location"]).toBe("https://akadem.example/narxlar?a=1");
+test("www va http bitta manzilga yoʻnaltiriladi; boshqa Host (healthcheck) yoʻnaltirilmaydi", async ({ request }) => {
+  const www = await request.get("/narxlar?a=1", { headers: { host: "www.akadem.example", "x-forwarded-proto": "https" }, maxRedirects: 0 });
+  expect(www.status()).toBe(308);
+  expect(www.headers()["location"]).toBe("https://akadem.example/narxlar?a=1");
+  const http = await request.get("/blog", { headers: { host: "akadem.example", "x-forwarded-proto": "http" }, maxRedirects: 0 });
+  expect(http.status()).toBe(308);
+  expect(http.headers()["location"]).toBe("https://akadem.example/blog");
+  const https = await request.get("/blog", { headers: { host: "akadem.example", "x-forwarded-proto": "https" }, maxRedirects: 0 });
+  expect(https.status()).toBe(200);
+  // Railway healthcheck: boshqa Host va http — 200 boʻlishi shart, aks holda deploy yiqiladi.
+  const health = await request.get("/login", { headers: { host: "healthcheck.railway.app", "x-forwarded-proto": "http" }, maxRedirects: 0 });
+  expect(health.status()).toBe(200);
 });

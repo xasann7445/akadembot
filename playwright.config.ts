@@ -45,7 +45,8 @@ export default defineConfig({
       command: "npm run build -w @akadembot/web && npm run start -w @akadembot/web -- -p 3200",
       url: `${WEB}/login`,
       timeout: 300_000,
-      env: { API_URL: `http://127.0.0.1:${API_PORT}` },
+      // SITE_URL: www/http yoʻnaltirish testi (e2e/site.spec.ts) shu domen uchun ishlaydi.
+      env: { API_URL: `http://127.0.0.1:${API_PORT}`, SITE_URL: "https://akadem.example" },
     },
   ],
 });
